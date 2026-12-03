@@ -10,7 +10,6 @@ import type { Category, Product, ProductAttribute, ProductVariant, Promotion } f
 import {
   fetchAttributes,
   fetchCategoriesPage,
-  fetchProductsPage,
   fetchPromotionsPage,
   fetchVariants,
 } from '../models/productsApi';
@@ -22,6 +21,7 @@ import Modal from '../../../shared/components/Modal';
 import Drawer from '../../../shared/components/Drawer';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
+import TableLoadingState from '../../../shared/components/TableLoadingState';
 import { useRole } from '../../../shared/hooks/useRole';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { usePagination } from '../../../shared/hooks/usePagination';
@@ -39,6 +39,7 @@ const Products: React.FC = () => {
   const { session } = useAuth();
   const { isOwner } = useRole();
   const vm = useProductsViewModel(session?.branchId ?? null);
+  const { productPage } = vm;
   const [activeSection, setActiveSection] = useUrlSection<Section>(
     'section',
     'products',
@@ -74,16 +75,6 @@ const Products: React.FC = () => {
   const [detailTableHeight, setDetailTableHeight] = useState(0);
   const [detailRowHeight, setDetailRowHeight] = useState(0);
   const detailPageSize = useResponsivePageSize(detailTableHeight, detailRowHeight);
-  const productPage = useServerPagination(
-    (page) => fetchProductsPage(page, session?.branchId ?? null, pageSize),
-    pageSize,
-    {
-      fetchSize: pageSize,
-      deps: [session?.branchId ?? '', pageSize],
-      queryKey: ['products', session?.branchId ?? '', String(pageSize)],
-      refetchInterval: 90_000,
-    },
-  );
   const categoriesPage = useServerPagination((page) => fetchCategoriesPage(page, pageSize), pageSize, {
     fetchSize: pageSize,
     deps: [pageSize],
@@ -380,9 +371,11 @@ const Products: React.FC = () => {
               </button>
             )}
           </div>
-          <ViewportTable onFitHeightChange={setTableHeight} onRowHeightChange={setRowHeight}>
-            <div className="flex-1 overflow-x-auto overflow-y-hidden">
-            {productPage.items.length === 0 ? (
+          <ViewportTable>
+            <div className="flex-1 overflow-x-auto" aria-busy={productPage.pageLoading}>
+            {productPage.pageLoading ? (
+              <TableLoadingState columns={isOwner ? 9 : 8} />
+            ) : productPage.items.length === 0 ? (
               <TableEmptyState message="No products yet. Add one to get started" />
             ) : (
             <table className="w-full text-sm">
@@ -489,6 +482,7 @@ const Products: React.FC = () => {
                 totalCount={productPage.totalCount}
                 pageStart={productPage.pageStart}
                 pageEnd={productPage.pageEnd}
+                loading={productPage.pageLoading}
               />
             )}
           </ViewportTable>
