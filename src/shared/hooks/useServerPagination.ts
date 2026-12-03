@@ -22,6 +22,7 @@ interface UseServerPaginationOptions {
   deps?: unknown[];
   queryKey?: string[];
   refetchInterval?: number | false;
+  showPendingPage?: boolean;
 }
 
 export const useServerPagination = <T,>(
@@ -29,7 +30,13 @@ export const useServerPagination = <T,>(
   viewSize: number,
   options: UseServerPaginationOptions = {},
 ) => {
-  const { fetchSize = SERVER_PAGE_SIZE, deps = [], queryKey = [], refetchInterval = false } = options;
+  const {
+    fetchSize = SERVER_PAGE_SIZE,
+    deps = [],
+    queryKey = [],
+    refetchInterval = false,
+    showPendingPage = false,
+  } = options;
 
   const [offset, setOffset] = useState(0);
   const lastChunkData = useRef<ServerPage<T> | null>(null);
@@ -73,11 +80,12 @@ export const useServerPagination = <T,>(
   const totalPages = Math.max(1, Math.ceil(total / size));
   const clampedPage = (p: number) => Math.max(1, Math.min(totalPages, p));
 
-  const displayOffset = isPlaceholder ? settledOffsetRef.current : offset;
+  const pageLoading = isPlaceholder && showPendingPage;
+  const displayOffset = isPlaceholder && !showPendingPage ? settledOffsetRef.current : offset;
   const displayChunk = Math.floor(displayOffset / fetchSize);
   const buffer = data?.items ?? [];
   const localStart = Math.max(0, displayOffset - displayChunk * fetchSize);
-  const items = buffer.slice(localStart, localStart + size);
+  const items = pageLoading ? [] : buffer.slice(localStart, localStart + size);
 
   const goToOffset = useCallback(
     (nextOffset: number) => {
@@ -105,6 +113,7 @@ export const useServerPagination = <T,>(
     pageStart: total === 0 ? 0 : displayOffset + 1,
     pageEnd: Math.min(total, displayOffset + size),
     loading: query.isLoading,
+    pageLoading,
     error,
     goToPage: (p: number) => goToOffset((clampedPage(p) - 1) * size),
     next: () => goToOffset(displayOffset + size),

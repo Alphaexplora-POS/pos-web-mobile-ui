@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import type { Refund, Transaction, TransactionDateRange, TransactionFilters } from '../models/transactionTypes';
 import {
   fetchTransactions,
+  fetchTransactionsPage,
   fetchRefunds,
+  fetchRefundsPage,
   createRefund,
   approveRefund,
   denyRefund,
@@ -13,6 +16,8 @@ import { fetchReasonCodes, fetchPaymentMethods } from '../../configuration/model
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { notifySuccess, notifyError } from '../../../shared/utils/notify';
+
+const HISTORY_PAGE_SIZE = 20;
 
 export const useTransactionsViewModel = () => {
   const { session } = useAuth();
@@ -27,6 +32,22 @@ export const useTransactionsViewModel = () => {
   const [error, setError] = useState<string | null>(null);
 
   const filters: TransactionFilters = { range, startDate, endDate };
+  const paginationOptions = {
+    fetchSize: HISTORY_PAGE_SIZE,
+    deps: [range, startDate, endDate],
+    refetchInterval: 90_000,
+    showPendingPage: true,
+  };
+  const txPage = useServerPagination(
+    (page) => fetchTransactionsPage(page, filters, HISTORY_PAGE_SIZE),
+    HISTORY_PAGE_SIZE,
+    { ...paginationOptions, queryKey: ['transactions', range, startDate, endDate, String(HISTORY_PAGE_SIZE)] },
+  );
+  const refundPage = useServerPagination(
+    (page) => fetchRefundsPage(page, filters, HISTORY_PAGE_SIZE),
+    HISTORY_PAGE_SIZE,
+    { ...paginationOptions, queryKey: ['refunds', range, startDate, endDate, String(HISTORY_PAGE_SIZE)] },
+  );
 
   const load = useCallback(async () => {
     setError(null);
@@ -138,6 +159,8 @@ export const useTransactionsViewModel = () => {
     applyCustomDateRange,
     transactions,
     refunds,
+    txPage,
+    refundPage,
     reasonCodes,
     paymentMethods,
     isLoading,

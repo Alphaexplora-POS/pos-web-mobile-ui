@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import type { Branch } from '../../../shared/models/branchTypes';
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import type {
@@ -18,6 +19,7 @@ import {
   updateCategory,
   setCategoryActive,
   fetchProducts,
+  fetchProductsPage,
   getCachedProducts,
   createProduct,
   updateProduct,
@@ -38,6 +40,8 @@ import {
 } from '../models/productsApi';
 import { notifySuccess } from '../../../shared/utils/notify';
 
+const PRODUCTS_PAGE_SIZE = 20;
+
 export const useProductsViewModel = (managerBranchId?: string | null) => {
   const [categories, setCategories] = useState<Category[]>(getCachedCategories);
   const [products, setProducts] = useState<Product[]>(getCachedProducts);
@@ -50,6 +54,18 @@ export const useProductsViewModel = (managerBranchId?: string | null) => {
     () => getCachedCategories().length === 0 || getCachedProducts().length === 0 || getCachedPromotions().length === 0,
   );
   const [error, setError] = useState<string | null>(null);
+
+  const productPage = useServerPagination(
+    (page) => fetchProductsPage(page, managerBranchId, PRODUCTS_PAGE_SIZE),
+    PRODUCTS_PAGE_SIZE,
+    {
+      fetchSize: PRODUCTS_PAGE_SIZE,
+      deps: [managerBranchId ?? ''],
+      queryKey: ['products', managerBranchId ?? '', String(PRODUCTS_PAGE_SIZE)],
+      refetchInterval: 90_000,
+      showPendingPage: true,
+    },
+  );
 
   const load = useCallback(async () => {
     setError(null);
@@ -203,6 +219,7 @@ export const useProductsViewModel = (managerBranchId?: string | null) => {
   return {
     categories,
     products,
+    productPage,
     promotions,
     variants,
     attributes,

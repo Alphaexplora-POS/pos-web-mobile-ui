@@ -5,6 +5,7 @@ interface PaginationProps {
   totalCount: number;
   pageStart: number;
   pageEnd: number;
+  loading?: boolean;
 }
 
 const pageWindow = (current: number, total: number): (number | '…')[] => {
@@ -26,6 +27,7 @@ const Pagination: React.FC<PaginationProps> = ({
   totalCount,
   pageStart,
   pageEnd,
+  loading,
 }) => {
   if (totalCount === 0) return null;
 
@@ -35,11 +37,15 @@ const Pagination: React.FC<PaginationProps> = ({
 
   return (
     <div className="mt-auto flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-ink-muted">
-        Showing <span className="font-medium text-ink-secondary">{pageStart}</span>
-        {'–'}
-        <span className="font-medium text-ink-secondary">{pageEnd}</span> of{' '}
-        <span className="font-medium text-ink-secondary">{totalCount}</span>
+      <p className="text-sm text-ink-muted" role={loading === undefined ? undefined : 'status'}>
+        {loading ? `Loading page ${page}…` : (
+          <>
+            Showing <span className="font-medium text-ink-secondary">{pageStart}</span>
+            {'–'}
+            <span className="font-medium text-ink-secondary">{pageEnd}</span> of{' '}
+            <span className="font-medium text-ink-secondary">{totalCount}</span>
+          </>
+        )}
       </p>
       <nav className="flex items-center justify-center gap-1.5 sm:justify-start" aria-label="Pagination">
         <button

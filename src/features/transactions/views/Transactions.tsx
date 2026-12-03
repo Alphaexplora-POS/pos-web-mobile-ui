@@ -16,12 +16,10 @@ import Select from '../../../shared/components/Select';
 import { useAuth } from '../../../features/auth/hooks/useAuth';
 import { useRole } from '../../../shared/hooks/useRole';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
-import { useServerPagination } from '../../../shared/hooks/useServerPagination';
+import TableLoadingState from '../../../shared/components/TableLoadingState';
 import Pagination from '../../../shared/components/Pagination';
 import { useUrlSection } from '../../../shared/hooks/useUrlSection';
-import { useResponsivePageSize } from '../../../shared/hooks/useResponsivePageSize';
 import ViewportTable from '../../../shared/components/ViewportTable';
-import { fetchTransactionsPage, fetchRefundsPage } from '../models/transactionsApi';
 
 const statusChip: Record<RefundStatus, string> = {
   pending_approval: 'bg-warning/10 text-warning',
@@ -245,6 +243,7 @@ const RefundActions: React.FC<{
 
 const Transactions: React.FC = () => {
   const vm = useTransactionsViewModel();
+  const { txPage, refundPage } = vm;
   const { session } = useAuth();
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useUrlSection<'history' | 'refunds'>(
@@ -253,31 +252,6 @@ const Transactions: React.FC = () => {
     (v) => (v === 'refunds' ? 'refunds' : 'history'),
   );
   const { isOwner } = useRole();
-
-  const [tableHeight, setTableHeight] = useState<number>(0);
-  const [rowHeight, setRowHeight] = useState<number>(0);
-
-  const pageSize = useResponsivePageSize(tableHeight, rowHeight);
-  const txPage = useServerPagination(
-    (page) => fetchTransactionsPage(page, { range: vm.range, startDate: vm.startDate, endDate: vm.endDate }, pageSize),
-    pageSize,
-    {
-      fetchSize: pageSize,
-      deps: [vm.range, vm.startDate, vm.endDate, pageSize],
-      queryKey: ['transactions', vm.range, vm.startDate, vm.endDate, String(pageSize)],
-      refetchInterval: 90_000,
-    },
-  );
-  const refundPage = useServerPagination(
-    (page) => fetchRefundsPage(page, { range: vm.range, startDate: vm.startDate, endDate: vm.endDate }, pageSize),
-    pageSize,
-    {
-      fetchSize: pageSize,
-      deps: [vm.range, vm.startDate, vm.endDate, pageSize],
-      queryKey: ['refunds', vm.range, vm.startDate, vm.endDate, String(pageSize)],
-      refetchInterval: 90_000,
-    },
-  );
 
   const selectedTx = txPage.items.find((t) => t.id === selectedTxId);
   const approvedByName = session ? `${session.firstName} ${session.lastName}`.trim() : 'Staff';
@@ -354,9 +328,11 @@ const Transactions: React.FC = () => {
                 {txPage.totalCount} found
               </span>
             </h2>
-            <ViewportTable onFitHeightChange={setTableHeight} onRowHeightChange={setRowHeight}>
-              <div className="flex-1 overflow-x-auto overflow-y-hidden">
-                {txPage.items.length === 0 ? (
+            <ViewportTable>
+              <div className="flex-1 overflow-x-auto" aria-busy={txPage.pageLoading}>
+                {txPage.pageLoading ? (
+                  <TableLoadingState columns={8} />
+                ) : txPage.items.length === 0 ? (
                   <TableEmptyState message="No transactions in this period" />
                 ) : (
                 <table className="w-full text-base">
@@ -403,6 +379,7 @@ const Transactions: React.FC = () => {
                   totalCount={txPage.totalCount}
                   pageStart={txPage.pageStart}
                   pageEnd={txPage.pageEnd}
+                  loading={txPage.pageLoading}
                 />
               )}
             </ViewportTable>
@@ -429,9 +406,11 @@ const Transactions: React.FC = () => {
       ) : (
         <div className="bg-white rounded-lg border border-line p-6">
           <h2 className="text-lg font-semibold text-ink-primary mb-4">Refund History</h2>
-          <ViewportTable onFitHeightChange={setTableHeight} onRowHeightChange={setRowHeight}>
-            <div className="flex-1 overflow-x-auto overflow-y-hidden">
-              {refundPage.items.length === 0 ? (
+          <ViewportTable>
+            <div className="flex-1 overflow-x-auto" aria-busy={refundPage.pageLoading}>
+              {refundPage.pageLoading ? (
+                <TableLoadingState columns={isOwner ? 7 : 6} />
+              ) : refundPage.items.length === 0 ? (
                   <TableEmptyState message="No refunds in this period" />
                 ) : (
               <table className="w-full text-base">
@@ -494,6 +473,7 @@ const Transactions: React.FC = () => {
                 totalCount={refundPage.totalCount}
                 pageStart={refundPage.pageStart}
                 pageEnd={refundPage.pageEnd}
+                loading={refundPage.pageLoading}
               />
             )}
             </ViewportTable>
