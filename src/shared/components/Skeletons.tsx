@@ -64,6 +64,22 @@ const SkeletonSection: React.FC<{ action?: boolean; children?: React.ReactNode }
 
 
 
+export const ProductCardSkeletons = () => (
+  <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-4" role="status">
+    <span className="sr-only">Loading products</span>
+    {Array.from({ length: 5 }, (_, i) => (
+      <div key={i} aria-hidden="true" className="overflow-hidden rounded-lg border border-line bg-white">
+        <Skeleton className="aspect-square" />
+        <div className="space-y-3 p-4">
+          <Skeleton className="h-4 w-3/4 rounded" />
+          <Skeleton className="h-3 w-1/2 rounded" />
+          <Skeleton className="h-4 w-1/3 rounded" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
 export const ProductsSkeleton: React.FC<{ isOwner?: boolean }> = ({ isOwner = false }) => (
   <PageLayout title="Product Management">
     <div className="mb-6 inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">
@@ -71,16 +87,12 @@ export const ProductsSkeleton: React.FC<{ isOwner?: boolean }> = ({ isOwner = fa
         <Skeleton key={t} className="h-8 w-24 rounded-md" />
       ))}
     </div>
-    <SkeletonSection action={isOwner}>
-      <SkeletonTable
-        headers={
-          isOwner
-            ? ['Name', 'Category', 'Price', 'Variant', 'Attributes', 'Status', '', 'Summarize']
-            : ['Name', 'Category', 'Price', 'Variant', 'Attributes', 'Status', 'Summarize']
-        }
-        rows={5}
-      />
-    </SkeletonSection>
+    {isOwner && (
+      <div className="mb-4 flex justify-end">
+        <Skeleton className="h-10 w-28 rounded-md" />
+      </div>
+    )}
+    <ProductCardSkeletons />
   </PageLayout>
 );
 

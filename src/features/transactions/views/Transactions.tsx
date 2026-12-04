@@ -3,12 +3,11 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Spinner from '../../../shared/components/Spinner';
-import type { RefundStatus } from '../models/transactionTypes';
+import type { RefundDraft, RefundStatus } from '../models/transactionTypes';
 import { useTransactionsViewModel } from '../viewModels/useTransactionsViewModel';
 import TransactionDetail from './TransactionDetail';
 import PageLayout from '../../../shared/components/PageLayout';
 import Modal from '../../../shared/components/Modal';
-import { sanitizeDecimal } from '../../../shared/utils/numeric';
 import { TransactionsSkeleton } from '../../../shared/components/Skeletons';
 import ErrorState from '../../../shared/components/ErrorState';
 import { formatAmount } from '../../../shared/utils/formatCurrency';
@@ -97,11 +96,10 @@ const CustomDateRangeForm: React.FC<{
 };
 
 const NewRefundForm: React.FC<{
-  transactionId: string;
   maxAmount: number;
   reasonCodes: { id: string; name: string }[];
-  onSubmit: (input: { transactionId: string; amount: number; reasonId: string }) => Promise<void>;
-}> = ({ transactionId, maxAmount, reasonCodes, onSubmit }) => {
+  onSubmit: (draft: RefundDraft) => Promise<void>;
+}> = ({ maxAmount, reasonCodes, onSubmit }) => {
   const [amount, setAmount] = useState(String(maxAmount));
   const [reasonId, setReasonId] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -109,20 +107,10 @@ const NewRefundForm: React.FC<{
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const value = Number(amount);
-    if (!value || value <= 0 || value > maxAmount) {
-      setError(`Amount must be between 0.01 and ${formatAmount(maxAmount)}`);
-      return;
-    }
-    if (!reasonId) {
-      setError('Select a reason');
-      return;
-    }
     setError(null);
     setSubmitting(true);
     try {
-      await onSubmit({ transactionId, amount: value, reasonId });
-      setReasonId('');
+      await onSubmit({ amount, reasonId });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create refund');
     } finally {
@@ -131,10 +119,10 @@ const NewRefundForm: React.FC<{
   };
 
   return (
-    <form onSubmit={submit} className="mt-4 border-t pt-4 space-y-3">
+    <form noValidate onSubmit={submit} className="mt-4 border-t pt-4 space-y-3">
       <h4 className="font-semibold text-ink-primary">Process Refund</h4>
       <div className="flex gap-2">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <label className="block text-sm text-ink-secondary">Amount</label>
           <input
             type="number"
@@ -142,12 +130,12 @@ const NewRefundForm: React.FC<{
             max={maxAmount}
             step="0.01"
             value={amount}
-            onChange={(e) => setAmount(sanitizeDecimal(e.target.value))}
+            onChange={(e) => setAmount(e.target.value)}
             required
             className="mt-1 w-full rounded-md border border-line px-3 py-2"
           />
         </div>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <label className="block text-sm text-ink-secondary">Reason</label>
           <Select
             value={reasonId}
@@ -155,10 +143,11 @@ const NewRefundForm: React.FC<{
             options={reasonCodes.map((r) => ({ value: r.id, label: r.name }))}
             placeholder="Select reason"
             className="mt-1 w-full"
+            overlay
           />
         </div>
       </div>
-      {error && <p className="text-sm text-error">{error}</p>}
+      {error && <p role="alert" className="text-sm text-error">{error}</p>}
       <LoadingButton loading={submitting} loadingLabel="Creating…">
         Create Refund
       </LoadingButton>
@@ -265,8 +254,6 @@ const Transactions: React.FC = () => {
     txPage.refetch();
     refundPage.refetch();
   }} />;
-
-  const refundReasonCodes = vm.reasonCodes.filter((r) => r.type === 'refund' && r.isActive);
 
   return (
     <PageLayout title="Transaction History">
@@ -390,11 +377,11 @@ const Transactions: React.FC = () => {
               <TransactionDetail transaction={selectedTx} />
               {isOwner && (
                 <NewRefundForm
-                  transactionId={selectedTx.id}
                   maxAmount={selectedTx.total}
-                  reasonCodes={refundReasonCodes}
+                  reasonCodes={vm.refundReasons}
                   onSubmit={async (input) => {
-                    await vm.createRefund(input, selectedTx);
+                    await vm.createRefund(selectedTx, input);
+                    setSelectedTxId((current) => current === selectedTx.id ? null : current);
                     txPage.reset();
                     refundPage.reset();
                   }}

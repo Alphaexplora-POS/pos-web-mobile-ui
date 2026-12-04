@@ -40,6 +40,11 @@ export interface Refund {
   status: RefundStatus;
 }
 
+export interface RefundDraft {
+  amount: string;
+  reasonId: string;
+}
+
 export interface CreateRefundInput {
   transactionId: string;
   amount: number;

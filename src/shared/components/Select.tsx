@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface SelectOption<T extends string | number = string> {
   value: T;
@@ -15,6 +16,7 @@ interface SelectProps<T extends string | number> {
   className?: string;
   name?: string;
   title?: string;
+  overlay?: boolean;
 }
 
 const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
@@ -51,10 +53,13 @@ function Select<T extends string | number>({
   className = '',
   name,
   title,
+  overlay = false,
 }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const enabledOptions = useMemo(() => options.filter((o) => !o.disabled), [options]);
   const selected = useMemo(
@@ -65,7 +70,8 @@ function Select<T extends string | number>({
   useEffect(() => {
     if (!open) return;
     const onMouseDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false);
       }
     };
@@ -80,18 +86,55 @@ function Select<T extends string | number>({
     };
   }, [open]);
 
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!open || !overlay || !trigger || !menu) return;
+
+    const positionMenu = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const gap = 4;
+      const viewportPadding = 8;
+      const heightBelow = window.innerHeight - anchor.bottom - gap - viewportPadding;
+      const heightAbove = anchor.top - gap - viewportPadding;
+      menu.style.width = `${anchor.width}px`;
+      const preferredHeight = Math.min(menu.scrollHeight + 2, 240);
+      const opensAbove = heightBelow < preferredHeight && heightAbove > heightBelow;
+      const availableHeight = opensAbove ? heightAbove : heightBelow;
+      menu.style.left = `${anchor.left}px`;
+      menu.style.top = opensAbove ? 'auto' : `${anchor.bottom + gap}px`;
+      menu.style.bottom = opensAbove ? `${window.innerHeight - anchor.top + gap}px` : 'auto';
+      menu.style.maxHeight = `${Math.max(0, Math.min(availableHeight, 240))}px`;
+    };
+
+    const closeOnAnchorScroll = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(trigger)) setOpen(false);
+    };
+
+    positionMenu();
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', closeOnAnchorScroll, true);
+    return () => {
+      window.removeEventListener('resize', positionMenu);
+      window.removeEventListener('scroll', closeOnAnchorScroll, true);
+    };
+  }, [enabledOptions, open, overlay]);
+
   const triggerKeyDown = (e: React.KeyboardEvent) => {
     if (disabled) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setOpen(true);
-      const idx = selected ? enabledOptions.findIndex((o) => o.value === selected.value) : -1;
-      setHighlight(e.key === 'ArrowDown' ? (idx + 1) % enabledOptions.length : Math.max(idx - 1, 0));
+      const count = enabledOptions.length;
+      if (!count) return;
+      const current = open && highlight >= 0 ? highlight : enabledOptions.findIndex((o) => o.value === value);
+      const next = e.key === 'ArrowDown' ? (current + 1) % count : (Math.max(0, current) - 1 + count) % count;
+      setHighlight(next);
+      menuRef.current?.children[next]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (open && highlight >= 0 && enabledOptions[highlight]) {
-        onChange(enabledOptions[highlight].value);
-        setOpen(false);
+        selectOption(enabledOptions[highlight]);
       } else {
         setOpen(!open);
       }
@@ -101,11 +144,61 @@ function Select<T extends string | number>({
   const selectOption = (opt: SelectOption<T>) => {
     onChange(opt.value);
     setOpen(false);
+    if (overlay) triggerRef.current?.focus({ preventScroll: true });
   };
 
+  const menu = open && (
+    <div
+      ref={menuRef}
+      role="listbox"
+      className={`overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg ${
+        overlay ? 'fixed z-[60] overscroll-contain' : 'absolute left-0 right-0 z-20 mt-1 max-h-60'
+      }`}
+    >
+      {enabledOptions.length === 0 && (
+        <p className="px-3 py-2 text-sm text-ink-muted">No options</p>
+      )}
+      {enabledOptions.map((opt, i) => {
+        const isSelected = opt.value === value;
+        const isHighlighted = i === highlight;
+        return (
+          <button
+            key={String(opt.value)}
+            type="button"
+            role="option"
+            aria-selected={isSelected}
+            onMouseEnter={overlay ? undefined : () => setHighlight(i)}
+            onMouseMove={overlay ? () => setHighlight(i) : undefined}
+            onClick={() => selectOption(opt)}
+            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm ${
+              isHighlighted ? 'bg-brand-light' : ''
+            } ${isSelected ? 'font-medium text-brand' : 'text-ink-primary'}`}
+          >
+            <span className={overlay ? 'min-w-0 break-words' : 'truncate'}>{opt.label}</span>
+            {isSelected && <CheckIcon />}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div ref={rootRef} className={`relative ${className}`}>
+    <div
+      ref={rootRef}
+      className={`relative ${className}`}
+      onKeyDown={(e) => {
+        if (!overlay || !open) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+          triggerRef.current?.focus({ preventScroll: true });
+        }
+        if (e.key === 'Tab') setOpen(false);
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         name={name}
         title={title}
@@ -126,36 +219,7 @@ function Select<T extends string | number>({
         <ChevronIcon open={open} />
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          className="absolute left-0 right-0 z-20 mt-1 max-h-60 overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg"
-        >
-          {enabledOptions.length === 0 && (
-            <p className="px-3 py-2 text-sm text-ink-muted">No options</p>
-          )}
-          {enabledOptions.map((opt, i) => {
-            const isSelected = opt.value === value;
-            const isHighlighted = i === highlight;
-            return (
-              <button
-                key={String(opt.value)}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                onMouseEnter={() => setHighlight(i)}
-                onClick={() => selectOption(opt)}
-                className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm ${
-                  isHighlighted ? 'bg-brand-light' : ''
-                } ${isSelected ? 'font-medium text-brand' : 'text-ink-primary'}`}
-              >
-                <span className="truncate">{opt.label}</span>
-                {isSelected && <CheckIcon />}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {menu && (overlay ? createPortal(menu, rootRef.current?.closest('[role="dialog"]') ?? document.body) : menu)}
     </div>
   );
 }
