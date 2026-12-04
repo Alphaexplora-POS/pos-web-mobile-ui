@@ -1,19 +1,21 @@
 import { useState, useEffect, useCallback } from 'react';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { usePagination } from '../../../shared/hooks/usePagination';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import type { Branch } from '../../../shared/models/branchTypes';
 import { fetchBranches } from '../../../shared/models/branchesApi';
+import { queryClient } from '../../../shared/models/queryClient';
 import type {
   Category,
   CreateProductInput,
   CreatePromoInput,
   CreateVariantInput,
   Product,
-  ProductAttribute,
-  ProductVariant,
   Promotion,
 } from '../models/productTypes';
 import {
   fetchCategories,
+  fetchCategoriesPage,
   getCachedCategories,
   createCategory,
   updateCategory,
@@ -32,6 +34,7 @@ import {
   createAttribute,
   updateAttribute,
   fetchPromotions,
+  fetchPromotionsPage,
   getCachedPromotions,
   createPromotion,
   updatePromotion,
@@ -42,14 +45,30 @@ import { notifySuccess } from '../../../shared/utils/notify';
 
 const PRODUCTS_PAGE_SIZE = 20;
 
-export const useProductsViewModel = (managerBranchId?: string | null) => {
+interface ProductsViewOptions {
+  managerBranchId: string | null;
+  tablePageSize: number;
+  detailPageSize: number;
+  showActivePromotions: boolean;
+  detailProductId: string | null;
+  detailSection: 'variants' | 'attributes' | null;
+}
+
+const variantsKey = (productId: string | null) => ['product-variants', productId] as const;
+const attributesKey = (productId: string | null) => ['product-attributes', productId] as const;
+
+export const useProductsViewModel = ({
+  managerBranchId,
+  tablePageSize,
+  detailPageSize,
+  showActivePromotions,
+  detailProductId,
+  detailSection,
+}: ProductsViewOptions) => {
   const [categories, setCategories] = useState<Category[]>(getCachedCategories);
   const [products, setProducts] = useState<Product[]>(getCachedProducts);
   const [promotions, setPromotions] = useState<Promotion[]>(getCachedPromotions);
-  const [variants, setVariants] = useState<Record<string, ProductVariant[]>>({});
-  const [attributes, setAttributes] = useState<Record<string, ProductAttribute[]>>({});
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [detailsLoading, setDetailsLoading] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState<boolean>(
     () => getCachedCategories().length === 0 || getCachedProducts().length === 0 || getCachedPromotions().length === 0,
   );
@@ -66,6 +85,34 @@ export const useProductsViewModel = (managerBranchId?: string | null) => {
       showPendingPage: true,
     },
   );
+  const categoriesPage = useServerPagination((page) => fetchCategoriesPage(page, tablePageSize), tablePageSize, {
+    fetchSize: tablePageSize,
+    deps: [tablePageSize],
+    queryKey: ['categories', String(tablePageSize)],
+    refetchInterval: 90_000,
+  });
+  const promotionsPage = useServerPagination(
+    (page) => fetchPromotionsPage(page, showActivePromotions, tablePageSize),
+    tablePageSize,
+    {
+      fetchSize: tablePageSize,
+      deps: [showActivePromotions, tablePageSize],
+      queryKey: ['promotions', showActivePromotions ? 'active' : 'inactive', String(tablePageSize)],
+      refetchInterval: 90_000,
+    },
+  );
+  const variantQuery = useQuery({
+    queryKey: variantsKey(detailProductId),
+    queryFn: detailProductId ? () => fetchVariants(detailProductId) : skipToken,
+  });
+  const attributeQuery = useQuery({
+    queryKey: attributesKey(detailProductId),
+    queryFn: detailProductId ? () => fetchAttributes(detailProductId) : skipToken,
+  });
+  const variants = variantQuery.data ?? [];
+  const attributes = attributeQuery.data ?? [];
+  const variantPagination = usePagination(detailSection === 'variants' ? variants : [], detailPageSize);
+  const attributePagination = usePagination(detailSection === 'attributes' ? attributes : [], detailPageSize);
 
   const load = useCallback(async () => {
     setError(null);
@@ -103,20 +150,20 @@ export const useProductsViewModel = (managerBranchId?: string | null) => {
     loadBranches();
   }, [loadBranches]);
 
-  const loadProductDetails = useCallback(async (productId: string) => {
-    setDetailsLoading((prev) => ({ ...prev, [productId]: true }));
-    const [v, a] = await Promise.allSettled([
-      fetchVariants(productId),
-      fetchAttributes(productId),
-    ]);
-    if (v.status === 'fulfilled') {
-      setVariants((prev) => ({ ...prev, [productId]: v.value }));
+  const retryDetails = () => {
+    if (detailProductId) {
+      void variantQuery.refetch();
+      void attributeQuery.refetch();
     }
-    if (a.status === 'fulfilled') {
-      setAttributes((prev) => ({ ...prev, [productId]: a.value }));
-    }
-    setDetailsLoading((prev) => ({ ...prev, [productId]: false }));
-  }, []);
+  };
+
+  const retry = () => {
+    void load();
+    productPage.refetch();
+    categoriesPage.refetch();
+    promotionsPage.refetch();
+    retryDetails();
+  };
 
   const handleCreateCategory = async (name: string, parentId: string | null) => {
     await createCategory(name, parentId);
@@ -168,31 +215,31 @@ export const useProductsViewModel = (managerBranchId?: string | null) => {
     }
     await createVariant(productId, { ...input, branchId });
     notifySuccess('Variant added');
-    void loadProductDetails(productId);
+    void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
   };
 
   const handleUpdateVariant = async (productId: string, variantId: string, input: Partial<CreateVariantInput>) => {
     await updateVariant(productId, variantId, input);
     notifySuccess('Variant updated');
-    void loadProductDetails(productId);
+    void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
   };
 
   const handleSetVariantActive = async (productId: string, variantId: string, isActive: boolean) => {
     await setVariantActive(productId, variantId, isActive);
     notifySuccess(isActive ? 'Variant activated' : 'Variant deactivated');
-    void loadProductDetails(productId);
+    void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
   };
 
   const handleCreateAttribute = async (productId: string, attributeKey: string, attributeValue: string) => {
     await createAttribute(productId, attributeKey, attributeValue);
     notifySuccess('Attribute added');
-    void loadProductDetails(productId);
+    void queryClient.invalidateQueries({ queryKey: attributesKey(productId) });
   };
 
   const handleUpdateAttribute = async (productId: string, id: string, attributeKey: string, attributeValue: string) => {
     await updateAttribute(productId, id, attributeKey, attributeValue);
     notifySuccess('Attribute updated');
-    void loadProductDetails(productId);
+    void queryClient.invalidateQueries({ queryKey: attributesKey(productId) });
   };
 
   const handleCreatePromotion = async (input: CreatePromoInput) => {
@@ -220,15 +267,22 @@ export const useProductsViewModel = (managerBranchId?: string | null) => {
     categories,
     products,
     productPage,
+    categoriesPage,
+    promotionsPage,
     promotions,
     variants,
     attributes,
+    variantPagination,
+    attributePagination,
+    variantsLoading: variantQuery.isLoading,
+    attributesLoading: attributeQuery.isLoading,
+    variantsError: variantQuery.error?.message,
+    attributesError: attributeQuery.error?.message,
     branches,
     isLoading,
-    detailsLoading,
     error,
-    refresh: load,
-    loadProductDetails,
+    retry,
+    retryDetails,
     createCategory: handleCreateCategory,
     updateCategory: handleUpdateCategory,
     setCategoryActive: handleSetCategoryActive,

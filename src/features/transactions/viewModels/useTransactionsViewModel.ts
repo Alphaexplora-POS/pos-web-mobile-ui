@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
-import type { Refund, Transaction, TransactionDateRange, TransactionFilters } from '../models/transactionTypes';
+import type { Refund, RefundDraft, Transaction, TransactionDateRange, TransactionFilters } from '../models/transactionTypes';
 import {
   fetchTransactions,
   fetchTransactionsPage,
@@ -15,7 +15,10 @@ import type { ReasonCode, PaymentMethod } from '../../configuration/models/confi
 import { fetchReasonCodes, fetchPaymentMethods } from '../../configuration/models/configApi';
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { notifySuccess, notifyError } from '../../../shared/utils/notify';
+import { formatAmount } from '../../../shared/utils/formatCurrency';
+import { notifySuccess } from '../../../shared/utils/notify';
+
+const HISTORY_PAGE_SIZE = 20;
 
 const HISTORY_PAGE_SIZE = 20;
 
@@ -27,6 +30,7 @@ export const useTransactionsViewModel = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [reasonCodes, setReasonCodes] = useState<ReasonCode[]>([]);
+  const refundReasons = reasonCodes.filter((reason) => reason.type === 'refund' && reason.isActive);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -104,42 +108,46 @@ export const useTransactionsViewModel = () => {
     }
   };
 
-  const submitRefund = (input: { transactionId: string; amount: number; reasonId: string }, txOverride?: Transaction) => {
-    const tx = txOverride ?? transactions.find((t) => t.id === input.transactionId);
-    if (!tx) {
-      const error = new Error('Transaction not found');
-      notifyError(error);
-      throw error;
+  const submitRefund = async (tx: Transaction, draft: RefundDraft) => {
+    const amount = Number(draft.amount);
+    if (!Number.isFinite(amount) || amount < 0.01 || amount > tx.total) {
+      throw new Error(`Amount must be between 0.01 and ${formatAmount(tx.total)}`);
     }
-    const reason = reasonCodes.find((r) => r.id === input.reasonId);
-    return run(
-      () =>
-        createRefund({
-          ...input,
-          originalClientId: tx.clientId ?? tx.id,
-          branchId: tx.branchId,
-          sessionId: tx.sessionId ?? '',
-          employeeId: tx.employeeId ?? '',
-          employeeName: tx.employeeName ?? '',
-          initiatedBy: session?.userId ?? '',
-          initiatedByName: session ? `${session.firstName} ${session.lastName}`.trim() : '',
-          subtotal: tx.subtotal,
-          discountTotal: tx.discountTotal,
-          reasonLabel: reason?.name,
-          refundType: 'full',
-          refundItems: tx.items.map((item) => ({
-            transactionItemId: item.id ?? '',
-            productVariantId: item.productVariantId ?? item.productId ?? '',
-            productName: item.productName,
-            variantLabel: item.variantSku,
-            unitPrice: item.unitPrice,
-            quantityReturned: item.quantity,
-            refundAmount: Math.round(item.unitPrice * item.quantity * 100) / 100,
-            restock: true,
-          })),
-        }),
-      'Refund submitted for approval'
-    );
+    if (!/^\d+(?:\.\d{1,2})?$/.test(draft.amount)) {
+      throw new Error('Enter an amount with up to two decimal places');
+    }
+    const reason = refundReasons.find(({ id }) => id === draft.reasonId);
+    if (!reason) {
+      throw new Error('Select a reason');
+    }
+    await createRefund({
+      transactionId: tx.id,
+      amount,
+      reasonId: reason.id,
+      originalClientId: tx.clientId ?? tx.id,
+      branchId: tx.branchId,
+      sessionId: tx.sessionId ?? '',
+      employeeId: tx.employeeId ?? '',
+      employeeName: tx.employeeName ?? '',
+      initiatedBy: session?.userId ?? '',
+      initiatedByName: session ? `${session.firstName} ${session.lastName}`.trim() : '',
+      subtotal: tx.subtotal,
+      discountTotal: tx.discountTotal,
+      reasonLabel: reason.name,
+      refundType: 'full',
+      refundItems: tx.items.map((item) => ({
+        transactionItemId: item.id ?? '',
+        productVariantId: item.productVariantId ?? item.productId ?? '',
+        productName: item.productName,
+        variantLabel: item.variantSku,
+        unitPrice: item.unitPrice,
+        quantityReturned: item.quantity,
+        refundAmount: Math.round(item.unitPrice * item.quantity * 100) / 100,
+        restock: true,
+      })),
+    });
+    notifySuccess('Refund submitted for approval');
+    void load();
   };
 
   const handleApproveRefund = (id: string, approvedByName: string) =>
@@ -161,7 +169,7 @@ export const useTransactionsViewModel = () => {
     refunds,
     txPage,
     refundPage,
-    reasonCodes,
+    refundReasons,
     paymentMethods,
     isLoading,
     error,
