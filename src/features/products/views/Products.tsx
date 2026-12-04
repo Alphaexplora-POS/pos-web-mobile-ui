@@ -14,6 +14,7 @@ import ErrorState from '../../../shared/components/ErrorState';
 import Modal from '../../../shared/components/Modal';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
+import TableLoadingState from '../../../shared/components/TableLoadingState';
 import { useRole } from '../../../shared/hooks/useRole';
 import { useAuth } from '../../auth/hooks/useAuth';
 import Pagination from '../../../shared/components/Pagination';

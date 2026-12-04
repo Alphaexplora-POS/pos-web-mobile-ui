@@ -20,6 +20,8 @@ import { notifySuccess } from '../../../shared/utils/notify';
 
 const HISTORY_PAGE_SIZE = 20;
 
+const HISTORY_PAGE_SIZE = 20;
+
 export const useTransactionsViewModel = () => {
   const { session } = useAuth();
   const [range, setRange] = useState<TransactionDateRange>('today');
