@@ -34,7 +34,7 @@ interface RawTransaction {
   employeeId: string;
   employeeName: string;
   orNumber?: string | null;
-  invoiceNumber?: string | null;
+  prNumber?: string | null;
   subtotal: string | number;
   totalDiscount: string | number;
   totalAmount: string | number;
@@ -86,7 +86,8 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
   employeeId: raw.employeeId,
   employeeName: raw.employeeName,
   orNumber: raw.orNumber ?? undefined,
-  invoiceNumber: raw.invoiceNumber ?? undefined,
+  prNumber: raw.prNumber ?? undefined,
+  status: raw.status ?? 'completed',
   items: (raw.items ?? []).map(toTransactionItem),
   subtotal: num(raw.subtotal),
   discountTotal: num(raw.totalDiscount),
@@ -191,6 +192,20 @@ export const fetchTransactionsPage = async (
   );
   const transactions = (data.transactions ?? []).map(toTransaction);
   return toServerPage<Transaction>({ ...data, transactions }, 'transactions');
+};
+
+// CSV export: every transaction matching the filters, not only the page on screen.
+const EXPORT_PAGE_SIZE = 100; // the API's maximum page size
+const EXPORT_MAX_ROWS = 10_000;
+
+export const fetchAllTransactions = async (filters: TransactionFilters): Promise<Transaction[]> => {
+  const all: Transaction[] = [];
+  for (let page = 1; ; page += 1) {
+    const { items, total } = await fetchTransactionsPage(page, filters, EXPORT_PAGE_SIZE);
+    all.push(...items);
+    if (items.length < EXPORT_PAGE_SIZE || all.length >= total || all.length >= EXPORT_MAX_ROWS) break;
+  }
+  return all;
 };
 
 export const fetchTransactionById = async (id: string): Promise<Transaction> => {

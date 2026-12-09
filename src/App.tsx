@@ -30,7 +30,7 @@ const Analytics = lazy(() => import('./features/analytics/views/Analytics'));
 const Configuration = lazy(() => import('./features/configuration/views/Configuration'));
 import NotFound from './shared/components/NotFound';
 
-const ALL_ROLES: Role[] = ['owner', 'branch_manager'];
+const ALL_ROLES: Role[] = ['owner', 'area_manager', 'branch_manager'];
 
 const HomeRedirect: React.FC = () => {
   const { session, isLoading } = useAuth();

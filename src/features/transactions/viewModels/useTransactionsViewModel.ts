@@ -4,6 +4,7 @@ import type { Refund, RefundDraft, Transaction, TransactionDateRange, Transactio
 import {
   fetchTransactions,
   fetchTransactionsPage,
+  fetchAllTransactions,
   fetchRefunds,
   fetchRefundsPage,
   createRefund,
@@ -16,9 +17,9 @@ import { fetchReasonCodes, fetchPaymentMethods } from '../../configuration/model
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { formatAmount } from '../../../shared/utils/formatCurrency';
-import { notifySuccess } from '../../../shared/utils/notify';
-
-const HISTORY_PAGE_SIZE = 20;
+import { notifySuccess, notifyError } from '../../../shared/utils/notify';
+import { downloadTextFile } from '../../../shared/utils/downloadFile';
+import { transactionsToCsv, transactionsCsvFileName } from '../models/transactionsCsv';
 
 const HISTORY_PAGE_SIZE = 20;
 
@@ -150,6 +151,25 @@ export const useTransactionsViewModel = () => {
     void load();
   };
 
+  // Export uses the same date filter as the table (Today / Week / Month / Custom range).
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const exportTransactionsCsv = async () => {
+    setIsExporting(true);
+    try {
+      const rows = await fetchAllTransactions(filters);
+      if (rows.length === 0) {
+        notifyError(new Error('No transactions to export for this period'));
+        return;
+      }
+      downloadTextFile(transactionsToCsv(rows), transactionsCsvFileName(filters));
+      notifySuccess(`Exported ${rows.length} transaction${rows.length === 1 ? '' : 's'}`);
+    } catch (err) {
+      notifyError(err, 'Export failed');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleApproveRefund = (id: string, approvedByName: string) =>
     run(() => approveRefund(id, session?.userId ?? '', approvedByName), 'Refund approved');
 
@@ -178,5 +198,7 @@ export const useTransactionsViewModel = () => {
     approveRefund: handleApproveRefund,
     denyRefund: handleDenyRefund,
     completeRefund: handleCompleteRefund,
+    isExporting,
+    exportTransactionsCsv,
   };
 };

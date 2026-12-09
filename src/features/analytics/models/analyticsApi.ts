@@ -23,6 +23,8 @@ interface OverviewBranchRow {
   disc_range?: unknown;
   net_range?: unknown;
   refund_range?: unknown;
+  refunds_exceeded_sales_today?: boolean;
+  refunds_exceeded_sales_range?: boolean;
 }
 
 interface OverviewRankingItem {
@@ -64,6 +66,8 @@ const toBranch = (row: OverviewBranchRow, rankings: OverviewBranchRanking[]): Br
     salesMonthly: num(row.net_range),
     transactionCountToday: num(row.tx_today),
     transactionCountMonthly: num(row.tx_range),
+    refundsExceededToday: row.refunds_exceeded_sales_today ?? num(row.net_today) < 0,
+    refundsExceededMonthly: row.refunds_exceeded_sales_range ?? num(row.net_range) < 0,
     topProducts: topFrom(branchRanking),
   };
 };
@@ -82,6 +86,9 @@ export const fetchAnalyticsOverview = async (): Promise<AnalyticsData> => {
     }),
     zeroMetrics(),
   );
+  // POS-BE-10: across all branches, refunds exceed sales exactly when the combined net is negative.
+  metrics.refundsExceededToday = metrics.salesToday < 0;
+  metrics.refundsExceededMonthly = metrics.salesMonthly < 0;
 
   const allItems = branchRankings.flatMap((r) => r.products ?? []);
 
@@ -105,6 +112,8 @@ export const fetchBranchAnalytics = async (branchId: string): Promise<AnalyticsD
       salesMonthly: branch.salesMonthly,
       transactionCountToday: branch.transactionCountToday ?? 0,
       transactionCountMonthly: branch.transactionCountMonthly ?? 0,
+      refundsExceededToday: branch.refundsExceededToday,
+      refundsExceededMonthly: branch.refundsExceededMonthly,
     },
     topProducts: branch.topProducts,
     branchComparison: overview.branchComparison,

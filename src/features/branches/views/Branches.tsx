@@ -29,7 +29,8 @@ type ConfirmState = {
 
 const Branches: React.FC = () => {
   const vm = useBranchesViewModel();
-  const { isOwner } = useRole();
+  // Area managers see and manage every branch's employees; creating/editing branches is owner-only.
+  const { isTenantWide: isOwner, isOwner: isWorkspaceOwner } = useRole();
   const { session } = useAuth();
   const loading = vm.isLoading;
   const [activeSection, setActiveSection] = useUrlSection<'branches' | 'employees'>(
@@ -147,7 +148,7 @@ const Branches: React.FC = () => {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-ink-primary">Branches</h2>
               <div className="flex items-center gap-2">
-                {isOwner && (
+                {isWorkspaceOwner && (
                   <button
                     className="bg-brand text-white px-4 py-1.5 rounded-md hover:bg-brand-dark transition-colors"
                     onClick={() => setBranchModal({ mode: 'create' })}
@@ -191,7 +192,7 @@ const Branches: React.FC = () => {
                       <span className={`text-xs px-2 py-1 rounded ${b.isActive ? 'bg-success-light text-success' : 'bg-surface-hover text-ink-muted'}`}>
                         {b.isActive ? 'Active' : 'Inactive'}
                       </span>
-                      {isOwner && (
+                      {isWorkspaceOwner && (
                         <button
                           className="text-xs px-3 py-1 rounded-md border border-line text-ink-secondary hover:bg-canvas transition-colors"
                           onClick={(e) => {
@@ -202,7 +203,7 @@ const Branches: React.FC = () => {
                           Edit
                         </button>
                       )}
-                      {isOwner && (
+                      {isWorkspaceOwner && (
                         <button
                           className={`text-xs px-2.5 py-1 rounded-md text-white transition-colors ${
                             b.isActive ? 'bg-error hover:opacity-90' : 'bg-success hover:opacity-90'
@@ -355,14 +356,14 @@ const Branches: React.FC = () => {
         </div>
       )}
 
-      {isOwner && branchModal && (
+      {isWorkspaceOwner && branchModal && (
         <Modal
           title={branchModal.mode === 'edit' ? 'Edit Branch' : 'Add Branch'}
           onClose={() => setBranchModal(null)}
         >
           <BranchForm
             key={branchModal.mode === 'edit' ? branchModal.branch.id : 'new'}
-            isOwner={isOwner}
+            isOwner={isWorkspaceOwner}
             initial={branchModal.mode === 'edit' ? branchModal.branch : undefined}
             onSubmit={async (data) => {
               if (branchModal.mode === 'edit') {

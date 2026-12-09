@@ -18,12 +18,12 @@ interface SidebarItem {
 }
 
 const ITEMS: SidebarItem[] = [
-  { to: '/analytics', label: 'Analytics', icon: 'analytics', roles: ['owner', 'branch_manager'] },
-  { to: '/branches', label: 'Branches & Employees', icon: 'branches', roles: ['owner', 'branch_manager'] },
-  { to: '/products', label: 'Product Management', icon: 'products', roles: ['owner', 'branch_manager'] },
-  { to: '/inventory', label: 'Global Inventory', icon: 'inventory', roles: ['owner', 'branch_manager'] },
-  { to: '/transactions', label: 'Transaction History', icon: 'transactions', roles: ['owner', 'branch_manager'] },
-  { to: '/configuration', label: 'Settings', icon: 'config', roles: ['owner', 'branch_manager'] },
+  { to: '/analytics', label: 'Analytics', icon: 'analytics', roles: ['owner', 'area_manager', 'branch_manager'] },
+  { to: '/branches', label: 'Branches & Employees', icon: 'branches', roles: ['owner', 'area_manager', 'branch_manager'] },
+  { to: '/products', label: 'Product Management', icon: 'products', roles: ['owner', 'area_manager', 'branch_manager'] },
+  { to: '/inventory', label: 'Global Inventory', icon: 'inventory', roles: ['owner', 'area_manager', 'branch_manager'] },
+  { to: '/transactions', label: 'Transaction History', icon: 'transactions', roles: ['owner', 'area_manager', 'branch_manager'] },
+  { to: '/configuration', label: 'Settings', icon: 'config', roles: ['owner', 'area_manager', 'branch_manager'] },
   { to: '/super-admin/pending', label: 'Pending Approvals', icon: 'branches', roles: ['superadmin'] },
 ];
 
@@ -35,7 +35,7 @@ const SidebarLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [loggingOut, setLoggingOut] = useState(false);
 
   const visibleItems = ITEMS.filter((item) => item.roles.includes(role));
-  const branchesLabel = role === 'owner' ? 'Branches & Employees' : 'Employees';
+  const branchesLabel = role === 'owner' || role === 'area_manager' ? 'Branches & Employees' : 'Employees';
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -56,7 +56,13 @@ const SidebarLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
                 role === 'owner' || role === 'superadmin' ? 'bg-brand text-white' : 'bg-white/10 text-white'
               }`}
             >
-              {role === 'owner' ? 'Owner' : role === 'superadmin' ? 'Super Admin' : 'Branch Manager'}
+              {role === 'owner'
+                ? 'Owner'
+                : role === 'superadmin'
+                  ? 'Super Admin'
+                  : role === 'area_manager'
+                    ? 'Area Manager'
+                    : 'Branch Manager'}
             </span>
           </div>
           {session && (

@@ -240,7 +240,8 @@ const Transactions: React.FC = () => {
     'history',
     (v) => (v === 'refunds' ? 'refunds' : 'history'),
   );
-  const { isOwner } = useRole();
+  // Owner and area manager can refund / approve across branches (checked again on the server).
+  const { isTenantWide: isOwner } = useRole();
 
   const selectedTx = txPage.items.find((t) => t.id === selectedTxId);
   const approvedByName = session ? `${session.firstName} ${session.lastName}`.trim() : 'Staff';
@@ -309,12 +310,23 @@ const Transactions: React.FC = () => {
       {activeTab === 'history' ? (
         <div className="space-y-6">
           <div className="bg-white rounded-lg border border-line p-6">
-            <h2 className="text-lg font-semibold text-ink-primary mb-4">
-              Transactions
-              <span className="ml-2 text-sm font-normal text-ink-muted">
-                {txPage.totalCount} found
-              </span>
-            </h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-ink-primary">
+                Transactions
+                <span className="ml-2 text-sm font-normal text-ink-muted">
+                  {txPage.totalCount} found
+                </span>
+              </h2>
+              <LoadingButton
+                type="button"
+                loading={vm.isExporting}
+                loadingLabel="Exporting..."
+                onClick={() => void vm.exportTransactionsCsv()}
+                className="text-sm"
+              >
+                Export CSV
+              </LoadingButton>
+            </div>
             <ViewportTable>
               <div className="flex-1 overflow-x-auto" aria-busy={txPage.pageLoading}>
                 {txPage.pageLoading ? (
@@ -328,7 +340,7 @@ const Transactions: React.FC = () => {
                       <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Branch</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">Cashier</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">OR No.</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted">Invoice No.</th>
+                      <th className="py-3 text-left font-semibold text-ink-muted" title="Provisional Receipt No.">PR No.</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">Items</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">Payment</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">Date</th>
@@ -347,11 +359,16 @@ const Transactions: React.FC = () => {
                         <td className="py-3.5 pl-4 font-medium text-ink-primary">{t.branchName}</td>
                         <td className="py-3.5 text-ink-secondary">{t.employeeName || '—'}</td>
                         <td className="py-3.5 text-ink-secondary">{t.orNumber || '—'}</td>
-                        <td className="py-3.5 text-ink-secondary">{t.invoiceNumber || '—'}</td>
+                        <td className="py-3.5 text-ink-secondary">{t.prNumber || '—'}</td>
                         <td className="py-3.5 text-ink-secondary">{t.items.length} items</td>
                         <td className="py-3.5 text-ink-secondary">{t.paymentMethod}</td>
                         <td className="py-3.5 text-ink-secondary">{new Date(t.timestamp).toLocaleString()}</td>
-                        <td className="py-3.5 pr-4 font-semibold text-ink-primary">{formatAmount(t.total)}</td>
+                        <td className="py-3.5 pr-4 font-semibold text-ink-primary whitespace-nowrap">
+                          <span className={t.status === 'voided' ? 'line-through text-ink-muted' : ''}>{formatAmount(t.total)}</span>
+                          {t.status === 'voided' && (
+                            <span className="ml-2 text-xs font-medium px-2 py-0.5 rounded bg-error/10 text-error">Voided</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -375,7 +392,7 @@ const Transactions: React.FC = () => {
           {selectedTx && (
             <Modal title="Transaction Details" size="lg" onClose={() => setSelectedTxId(null)}>
               <TransactionDetail transaction={selectedTx} />
-              {isOwner && (
+              {isOwner && selectedTx.status !== 'voided' && (
                 <NewRefundForm
                   maxAmount={selectedTx.total}
                   reasonCodes={vm.refundReasons}

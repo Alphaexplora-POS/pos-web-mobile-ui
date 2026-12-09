@@ -6,6 +6,8 @@ import type { Role } from '../models/userTypes';
 interface RoleContextValue {
   role: Role;
   isOwner: boolean;
+  /** Owner or area manager: sees every branch of the workspace (billing/branch setup stay owner-only). */
+  isTenantWide: boolean;
   isSuperAdmin: boolean;
 }
 
@@ -17,7 +19,12 @@ export const RoleProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   return (
     <RoleContext.Provider
-      value={{ role, isOwner: role === 'owner', isSuperAdmin: role === 'superadmin' }}
+      value={{
+        role,
+        isOwner: role === 'owner',
+        isTenantWide: role === 'owner' || role === 'area_manager',
+        isSuperAdmin: role === 'superadmin',
+      }}
     >
       {children}
     </RoleContext.Provider>

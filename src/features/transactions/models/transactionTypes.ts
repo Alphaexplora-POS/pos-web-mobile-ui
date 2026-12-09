@@ -20,7 +20,10 @@ export interface Transaction {
   employeeId?: string;
   employeeName?: string;
   orNumber?: string;
-  invoiceNumber?: string;
+  /** Provisional Receipt number (POS-BE-08, was invoiceNumber). */
+  prNumber?: string;
+  /** Server status, e.g. 'completed' or 'voided'. */
+  status: string;
   items: TransactionItem[];
   subtotal: number;
   discountTotal: number;
@@ -92,7 +95,7 @@ export interface CreateSaleInput {
   employeeName: string;
   customerName?: string;
   orNumber?: string;
-  invoiceNumber?: string;
+  prNumber?: string;
   items: PosItemLine[];
   paymentMethodId: string;
   paymentMethodName: string;

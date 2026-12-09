@@ -5,7 +5,7 @@ export interface User {
   role: 'admin' | 'staff' | 'member';
 }
 
-export type Role = 'superadmin' | 'owner' | 'branch_manager';
+export type Role = 'superadmin' | 'owner' | 'area_manager' | 'branch_manager';
 
 export interface AppConfig {
   apiBaseUrl: string;

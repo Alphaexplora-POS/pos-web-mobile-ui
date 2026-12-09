@@ -1,6 +1,6 @@
-export type AuthRole = 'superadmin' | 'owner' | 'manager';
+export type AuthRole = 'superadmin' | 'owner' | 'area_manager' | 'manager';
 
-export type SessionRole = 'superadmin' | 'owner' | 'branch_manager';
+export type SessionRole = 'superadmin' | 'owner' | 'area_manager' | 'branch_manager';
 
 export interface Tenant {
   id: string;
