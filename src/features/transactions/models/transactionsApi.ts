@@ -195,15 +195,20 @@ export const fetchTransactionsPage = async (
 };
 
 // CSV export: every transaction matching the filters, not only the page on screen.
+// Refuses (no partial file) when the period has more than maxRows transactions.
 const EXPORT_PAGE_SIZE = 100; // the API's maximum page size
-const EXPORT_MAX_ROWS = 10_000;
 
-export const fetchAllTransactions = async (filters: TransactionFilters): Promise<Transaction[]> => {
+export const fetchAllTransactions = async (filters: TransactionFilters, maxRows: number): Promise<Transaction[]> => {
   const all: Transaction[] = [];
   for (let page = 1; ; page += 1) {
     const { items, total } = await fetchTransactionsPage(page, filters, EXPORT_PAGE_SIZE);
+    if (page === 1 && total > maxRows) {
+      throw new Error(
+        `Too many transactions to export (${total.toLocaleString()}, limit ${maxRows.toLocaleString()}). Choose a shorter date range.`,
+      );
+    }
     all.push(...items);
-    if (items.length < EXPORT_PAGE_SIZE || all.length >= total || all.length >= EXPORT_MAX_ROWS) break;
+    if (items.length < EXPORT_PAGE_SIZE || all.length >= total) break;
   }
   return all;
 };

@@ -19,7 +19,12 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import { formatAmount } from '../../../shared/utils/formatCurrency';
 import { notifySuccess, notifyError } from '../../../shared/utils/notify';
 import { downloadTextFile } from '../../../shared/utils/downloadFile';
-import { transactionsToCsv, transactionsCsvFileName } from '../models/transactionsCsv';
+import {
+  transactionsToCsv,
+  transactionsCsvFileName,
+  exportRangeError,
+  EXPORT_MAX_ROWS,
+} from '../models/transactionsCsv';
 
 const HISTORY_PAGE_SIZE = 20;
 
@@ -154,9 +159,14 @@ export const useTransactionsViewModel = () => {
   // Export uses the same date filter as the table (Today / Week / Month / Custom range).
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const exportTransactionsCsv = async () => {
+    const rangeError = exportRangeError(filters);
+    if (rangeError) {
+      notifyError(new Error(rangeError));
+      return;
+    }
     setIsExporting(true);
     try {
-      const rows = await fetchAllTransactions(filters);
+      const rows = await fetchAllTransactions(filters, EXPORT_MAX_ROWS);
       if (rows.length === 0) {
         notifyError(new Error('No transactions to export for this period'));
         return;

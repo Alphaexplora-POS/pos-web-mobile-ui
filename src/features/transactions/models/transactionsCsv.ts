@@ -61,6 +61,29 @@ export const transactionsToCsv = (transactions: Transaction[]): string => {
   return `\uFEFF${[HEADERS.map(textCell), ...rows].map((row) => row.join(',')).join('\r\n')}\r\n`;
 };
 
+// Export limits (agreed with the team): at most 2 months per export, at most 10,000 rows.
+export const EXPORT_MAX_MONTHS = 2;
+export const EXPORT_MAX_ROWS = 10_000;
+
+// Same day N months later, clamped to the month's last day (e.g. Dec 31 + 2 months = Feb 28/29).
+const addMonths = (ymd: string, months: number): string => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, lastDay));
+  return target.toISOString().slice(0, 10);
+};
+
+// Today / Week / Month are always within the limit; a custom range may span at most
+// EXPORT_MAX_MONTHS months (e.g. Oct 1 – Nov 30 is fine, Oct 1 – Dec 1 is not).
+export const exportRangeError = (filters: TransactionFilters): string | null => {
+  if (filters.range !== 'custom' || !filters.startDate || !filters.endDate) return null;
+  if (filters.endDate >= addMonths(filters.startDate, EXPORT_MAX_MONTHS)) {
+    return `Export up to ${EXPORT_MAX_MONTHS} months at a time. Choose a shorter date range.`;
+  }
+  return null;
+};
+
 // The file name says which filter was exported, e.g. transactions_week_2026-12-09.csv
 export const transactionsCsvFileName = (filters: TransactionFilters): string =>
   filters.range === 'custom'
