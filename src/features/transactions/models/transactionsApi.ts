@@ -167,6 +167,7 @@ export const fetchTransactions = async (filters: TransactionFilters): Promise<Tr
   const params = new URLSearchParams();
   if (dateFrom) params.set('date_from', dateFrom);
   if (dateTo) params.set('date_to', dateTo);
+  if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
   params.set('limit', '100');
   const data = await apiRequest<{ transactions: RawTransaction[] }>(
     `/transaction/sales?${params.toString()}`,
@@ -184,6 +185,7 @@ export const fetchTransactionsPage = async (
   const params = new URLSearchParams();
   if (dateFrom) params.set('date_from', dateFrom);
   if (dateTo) params.set('date_to', dateTo);
+  if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
   params.set('page', String(page));
   params.set('limit', String(limit));
   params.set('sortDirection', 'desc');
@@ -223,6 +225,7 @@ export const fetchRefunds = async (filters: TransactionFilters): Promise<Refund[
   const params = new URLSearchParams();
   if (dateFrom) params.set('date_from', dateFrom);
   if (dateTo) params.set('date_to', dateTo);
+  if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
   params.set('limit', '100');
   const data = await apiRequest<{ refunds: RawRefund[] }>(`/refund/refunds?${params.toString()}`, CACHE_OPTIONS);
   return (data.refunds ?? []).map(toRefund);
@@ -237,6 +240,7 @@ export const fetchRefundsPage = async (
   const params = new URLSearchParams();
   if (dateFrom) params.set('date_from', dateFrom);
   if (dateTo) params.set('date_to', dateTo);
+  if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
   params.set('page', String(page));
   params.set('limit', String(limit));
   params.set('sortDirection', 'desc');

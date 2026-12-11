@@ -281,6 +281,21 @@ const Transactions: React.FC = () => {
             active={vm.range === 'custom'}
             onApply={vm.applyCustomDateRange}
           />
+          {/* WEB-01: Owner / Area Manager can narrow the history to one branch */}
+          {isOwner && vm.branches.length > 1 && (
+            <div className="w-56">
+              <Select
+                value={vm.branchId}
+                onChange={vm.setBranchId}
+                options={[
+                  { value: '', label: 'All branches' },
+                  ...vm.branches.map((b) => ({ value: b.id, label: b.name })),
+                ]}
+                placeholder="All branches"
+                title="Filter by branch"
+              />
+            </div>
+          )}
         </div>
       </div>
 

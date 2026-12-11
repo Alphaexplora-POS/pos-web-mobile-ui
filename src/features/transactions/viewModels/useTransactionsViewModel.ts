@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import type { Refund, RefundDraft, Transaction, TransactionDateRange, TransactionFilters } from '../models/transactionTypes';
+import type { Branch } from '../../../shared/models/branchTypes';
 import {
   fetchTransactions,
   fetchTransactionsPage,
@@ -33,6 +34,9 @@ export const useTransactionsViewModel = () => {
   const [range, setRange] = useState<TransactionDateRange>('today');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  // WEB-01: branch filter ('' = all branches the user can see)
+  const [branchId, setBranchId] = useState<string>('');
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [reasonCodes, setReasonCodes] = useState<ReasonCode[]>([]);
@@ -41,22 +45,22 @@ export const useTransactionsViewModel = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const filters: TransactionFilters = { range, startDate, endDate };
+  const filters: TransactionFilters = { range, startDate, endDate, branchId };
   const paginationOptions = {
     fetchSize: HISTORY_PAGE_SIZE,
-    deps: [range, startDate, endDate],
+    deps: [range, startDate, endDate, branchId],
     refetchInterval: 90_000,
     showPendingPage: true,
   };
   const txPage = useServerPagination(
     (page) => fetchTransactionsPage(page, filters, HISTORY_PAGE_SIZE),
     HISTORY_PAGE_SIZE,
-    { ...paginationOptions, queryKey: ['transactions', range, startDate, endDate, String(HISTORY_PAGE_SIZE)] },
+    { ...paginationOptions, queryKey: ['transactions', range, startDate, endDate, branchId, String(HISTORY_PAGE_SIZE)] },
   );
   const refundPage = useServerPagination(
     (page) => fetchRefundsPage(page, filters, HISTORY_PAGE_SIZE),
     HISTORY_PAGE_SIZE,
-    { ...paginationOptions, queryKey: ['refunds', range, startDate, endDate, String(HISTORY_PAGE_SIZE)] },
+    { ...paginationOptions, queryKey: ['refunds', range, startDate, endDate, branchId, String(HISTORY_PAGE_SIZE)] },
   );
 
   const load = useCallback(async () => {
@@ -68,6 +72,7 @@ export const useTransactionsViewModel = () => {
         fetchBranches(),
         fetchRefunds(filters),
       ]);
+      setBranches(branchData);
       const branchMap = new Map(branchData.map((b) => [b.id, b.name]));
       setTransactions(txData.map((t) => ({ ...t, branchName: t.branchName || branchMap.get(t.branchId) || '' })));
       setRefunds(refundData);
@@ -76,7 +81,7 @@ export const useTransactionsViewModel = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [range, startDate, endDate]);
+  }, [range, startDate, endDate, branchId]);
 
   useEffect(() => {
     load();
@@ -171,7 +176,8 @@ export const useTransactionsViewModel = () => {
         notifyError(new Error('No transactions to export for this period'));
         return;
       }
-      downloadTextFile(transactionsToCsv(rows), transactionsCsvFileName(filters));
+      const branchName = branches.find((b) => b.id === branchId)?.name;
+      downloadTextFile(transactionsToCsv(rows), transactionsCsvFileName(filters, branchName));
       notifySuccess(`Exported ${rows.length} transaction${rows.length === 1 ? '' : 's'}`);
     } catch (err) {
       notifyError(err, 'Export failed');
@@ -195,6 +201,9 @@ export const useTransactionsViewModel = () => {
     startDate,
     endDate,
     applyCustomDateRange,
+    branchId,
+    setBranchId,
+    branches,
     transactions,
     refunds,
     txPage,

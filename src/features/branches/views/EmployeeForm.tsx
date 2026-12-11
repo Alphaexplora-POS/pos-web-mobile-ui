@@ -103,7 +103,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
       {error && <p className="text-sm text-error">{error}</p>}
       {isEditing ? (
         <p className="text-sm text-ink-muted">
-          Editing employee, name and PIN can change. Role and branch are fixed.
+          Editing employee, name and PIN can change. Role is fixed. To change the branch, use Move in the employee list.
         </p>
       ) : (
         <div className="flex gap-4">
@@ -139,7 +139,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
           disabled={isEditing}
         />
         {isEditing && (
-          <p className="text-xs text-ink-muted mt-1">Branch is permanent and cannot be changed.</p>
+          <p className="text-xs text-ink-muted mt-1">Use Move in the employee list to change the branch.</p>
         )}
       </div>
       {!isEditing && role === 'branch_manager' && (

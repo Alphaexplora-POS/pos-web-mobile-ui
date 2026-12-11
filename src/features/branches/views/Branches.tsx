@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useBranchesViewModel } from '../viewModels/useBranchesViewModel';
 import BranchForm from './BranchForm';
 import EmployeeForm from './EmployeeForm';
+import MoveEmployeeForm from './MoveEmployeeForm';
 import type { EmployeeRole, Branch, Employee } from '../models/branchTypes';
 import PageLayout from '../../../shared/components/PageLayout';
 import { BranchesSkeleton } from '../../../shared/components/Skeletons';
@@ -42,6 +43,8 @@ const Branches: React.FC = () => {
   const [branchModal, setBranchModal] = useState<BranchModalState>(null);
   const [employeeModal, setEmployeeModal] = useState<{ mode: 'create' } | { mode: 'edit'; employee: Employee } | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  // WEB-03: employee being moved to another branch
+  const [moveEmployee, setMoveEmployee] = useState<Employee | null>(null);
   const [roleFilter, setRoleFilter] = useState<EmployeeRole | 'all'>('all');
   const [tableHeight, setTableHeight] = useState<number>(0);
   const [rowHeight, setRowHeight] = useState<number>(0);
@@ -314,6 +317,15 @@ const Branches: React.FC = () => {
                               </svg>
                               Edit
                             </button>
+                            {tenantBranches.some((b) => b.isActive && b.id !== e.branchId) && (
+                              <button
+                                className="text-sm px-3 py-1.5 rounded-lg border border-line text-ink-primary hover:border-brand hover:bg-brand-light hover:text-brand transition-colors"
+                                onClick={() => setMoveEmployee(e)}
+                                title="Move to another branch"
+                              >
+                                Move
+                              </button>
+                            )}
                             <button
                               className={`text-xs px-2.5 py-1 rounded-md text-white transition-colors ${
                                 e.isActive
@@ -394,6 +406,21 @@ const Branches: React.FC = () => {
                 await vm.createEmployee(data);
               }
               setEmployeeModal(null);
+            }}
+          />
+        </Modal>
+      )}
+
+      {isOwner && moveEmployee && (
+        <Modal title="Move Employee to Another Branch" onClose={() => setMoveEmployee(null)}>
+          <MoveEmployeeForm
+            key={moveEmployee.id}
+            employee={moveEmployee}
+            branches={tenantBranches}
+            onCancel={() => setMoveEmployee(null)}
+            onSubmit={async (branchId, pin) => {
+              await vm.moveEmployee(moveEmployee.id, branchId, pin);
+              setMoveEmployee(null);
             }}
           />
         </Modal>

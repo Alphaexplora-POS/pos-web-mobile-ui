@@ -108,6 +108,16 @@ export const updateEmployee = async (id: string, input: CreateEmployeeInput): Pr
   return toEmployee(data);
 };
 
+// WEB-03 / POS-BE-05: move an employee to another branch (Owner / Area Manager only).
+// pin is optional; it is only needed when the current PIN is already used in the target branch.
+export const reassignEmployeeBranch = async (id: string, branchId: string, pin?: string): Promise<void> => {
+  await apiRequest<unknown>(`/identity/employees/${id}/branch`, {
+    method: 'PATCH',
+    body: JSON.stringify({ branchId, ...(pin ? { pin } : {}) }),
+  });
+  invalidateEmployeesCache();
+};
+
 export const deactivateEmployee = async (id: string): Promise<void> => {
   await apiRequest<unknown>(`/identity/employees/${id}/deactivate`, { method: 'POST' });
   invalidateEmployeesCache();

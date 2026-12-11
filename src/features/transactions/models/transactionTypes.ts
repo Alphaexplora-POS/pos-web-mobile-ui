@@ -122,4 +122,6 @@ export interface TransactionFilters {
   range: TransactionDateRange;
   startDate?: string;
   endDate?: string;
+  /** WEB-01: limit to one branch ('' or missing = every branch the user can see). */
+  branchId?: string;
 }

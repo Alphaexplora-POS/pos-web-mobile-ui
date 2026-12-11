@@ -11,6 +11,7 @@ import {
   updateEmployee,
   deactivateEmployee,
   activateEmployee,
+  reassignEmployeeBranch,
 } from '../models/branchesApi';
 import { notifySuccess } from '../../../shared/utils/notify';
 
@@ -74,6 +75,13 @@ export const useBranchesViewModel = () => {
     await load();
   };
 
+  // WEB-03: move an employee to another branch
+  const handleMoveEmployee = async (id: string, branchId: string, pin?: string) => {
+    await reassignEmployeeBranch(id, branchId, pin);
+    notifySuccess('Employee moved to the new branch');
+    await load();
+  };
+
   const handleDeactivateEmployee = async (id: string) => {
     await deactivateEmployee(id);
     notifySuccess('Employee deactivated');
@@ -98,6 +106,7 @@ export const useBranchesViewModel = () => {
     activateBranch: handleActivateBranch,
     createEmployee: handleCreateEmployee,
     updateEmployee: handleUpdateEmployee,
+    moveEmployee: handleMoveEmployee,
     deactivateEmployee: handleDeactivateEmployee,
     activateEmployee: handleActivateEmployee,
   };

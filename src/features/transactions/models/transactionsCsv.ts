@@ -84,8 +84,17 @@ export const exportRangeError = (filters: TransactionFilters): string | null => 
   return null;
 };
 
-// The file name says which filter was exported, e.g. transactions_week_2026-12-09.csv
-export const transactionsCsvFileName = (filters: TransactionFilters): string =>
-  filters.range === 'custom'
-    ? `transactions_${filters.startDate || 'start'}_to_${filters.endDate || 'end'}.csv`
-    : `transactions_${filters.range}_${todayInBusinessTimeZone()}.csv`;
+const slug = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+// The file name says which filter was exported, e.g. transactions_week_2026-12-09.csv or,
+// with a branch selected, transactions_main-branch_week_2026-12-09.csv
+export const transactionsCsvFileName = (filters: TransactionFilters, branchName?: string): string => {
+  const branchPart = filters.branchId && branchName ? `_${slug(branchName) || 'branch'}` : '';
+  return filters.range === 'custom'
+    ? `transactions${branchPart}_${filters.startDate || 'start'}_to_${filters.endDate || 'end'}.csv`
+    : `transactions${branchPart}_${filters.range}_${todayInBusinessTimeZone()}.csv`;
+};
