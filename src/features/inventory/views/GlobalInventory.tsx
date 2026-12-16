@@ -17,6 +17,7 @@ import Pagination from '../../../shared/components/Pagination';
 import { useUrlSection } from '../../../shared/hooks/useUrlSection';
 import { useResponsivePageSize } from '../../../shared/hooks/useResponsivePageSize';
 import ViewportTable from '../../../shared/components/ViewportTable';
+import PurchaseOrders from '../../purchasing/views/PurchaseOrders';
 import { fetchInventoryPage, fetchInventoryAuditLogsPage } from '../models/inventoryApi';
 
 const stockClass = (qty: number) => {
@@ -263,10 +264,10 @@ const GlobalInventory: React.FC = () => {
   const { session } = useAuth();
   const vm = useInventoryViewModel(isOwner, session?.branchId ?? null);
 const [adjustModalOpen, setAdjustModalOpen] = useState(false);
-  const [activeSection, setActiveSection] = useUrlSection<'stock' | 'audit'>(
+  const [activeSection, setActiveSection] = useUrlSection<'stock' | 'audit' | 'orders'>(
     'section',
     'stock',
-    (v) => (v === 'audit' ? 'audit' : 'stock'),
+    (v) => (v === 'audit' || v === 'orders' ? v : 'stock'),
   );
   const [tableHeight, setTableHeight] = useState<number>(0);
   const [rowHeight, setRowHeight] = useState<number>(0);
@@ -296,7 +297,7 @@ const [adjustModalOpen, setAdjustModalOpen] = useState(false);
 
   if (loading)
     return <InventorySkeleton title={isOwner ? 'Global Inventory' : 'Branch Inventory'} />;
-  const loadError = vm.error ?? (activeSection === 'stock' ? stockPage.error : auditPage.error);
+  const loadError = vm.error ?? (activeSection === 'stock' ? stockPage.error : activeSection === 'audit' ? auditPage.error : null);
   if (loadError) return <ErrorState message={loadError} onRetry={() => {
     void vm.refresh();
     stockPage.refetch();
@@ -330,7 +331,19 @@ const [adjustModalOpen, setAdjustModalOpen] = useState(false);
           >
             Audit Log
           </button>
+          <button
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+              activeSection === 'orders'
+                ? 'bg-brand text-white'
+                : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-hover'
+            }`}
+            onClick={() => setActiveSection('orders')}
+          >
+            Purchase Orders
+          </button>
         </div>
+
+        {activeSection === 'orders' && <PurchaseOrders />}
 
         {activeSection === 'stock' && (
         <>
