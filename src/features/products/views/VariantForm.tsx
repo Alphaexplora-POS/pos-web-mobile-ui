@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { CreateVariantInput, Product, ProductVariant } from '../models/productTypes';
 import { variantSchema, firstZodMessage } from '../../../shared/validation/schemas';
 import LoadingButton from '../../../shared/components/LoadingButton';
+import Spinner from '../../../shared/components/Spinner';
+import { uploadVariantImage } from '../models/productsApi';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 
 interface VariantFormProps {
@@ -21,7 +23,10 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
   const [sku, setSku] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [priceOverride, setPriceOverride] = useState('');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (editingVariant) {
@@ -30,17 +35,44 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       setSku(editingVariant.sku);
       setCostPrice(editingVariant.costPrice != null ? String(editingVariant.costPrice) : '');
       setPriceOverride(editingVariant.priceOverride != null ? String(editingVariant.priceOverride) : '');
+      setImageUrl(editingVariant.imageUrl ?? null);
     } else {
       setSize('');
       setColor('');
       setSku('');
       setCostPrice('');
       setPriceOverride('');
+      setImageUrl(null);
     }
+    if (fileRef.current) fileRef.current.value = '';
   }, [editingVariant]);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const previousUrl = imageUrl;
+    const previewUrl = URL.createObjectURL(file);
+    setImageUrl(previewUrl);
+    setUploading(true);
+    try {
+      setImageUrl(await uploadVariantImage(file));
+      toast.success('Image uploaded');
+    } catch {
+      setImageUrl(previousUrl);
+      toast.error('Image upload failed');
+    } finally {
+      setUploading(false);
+      URL.revokeObjectURL(previewUrl);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) {
+      toast.error('Please wait for the image to finish uploading');
+      return;
+    }
     const check = variantSchema.safeParse({
       sku,
       size: size || null,
@@ -58,6 +90,8 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       sku,
       costPrice: isOwner && costPrice !== '' ? Number(costPrice) : undefined,
       priceOverride: isOwner && priceOverride !== '' ? Number(priceOverride) : undefined,
+      // null clears an existing image on edit; omitted on create when none was chosen
+      imageUrl: imageUrl ?? (editingVariant ? null : undefined),
     };
     setSubmitting(true);
     try {
@@ -73,6 +107,63 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
 
   return (
     <form className="space-y-4" onSubmit={submit}>
+      <div>
+        <label className="block text-sm text-ink-secondary mb-1.5">Variant Image</label>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            className={`relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border-2 bg-canvas transition-colors disabled:opacity-50 ${
+              imageUrl ? 'border-line' : 'border-dashed border-line-strong hover:border-brand'
+            }`}
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            title={imageUrl ? 'Click to change image' : 'Click to upload image'}
+          >
+            {imageUrl ? (
+              <img src={imageUrl} alt="Variant preview" className={`h-full w-full object-cover ${uploading ? 'opacity-50' : ''}`} />
+            ) : (
+              <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-ink-muted">
+                <span className="text-3xl leading-none">+</span>
+                <span className="text-[11px] font-medium">Upload</span>
+              </span>
+            )}
+            {uploading && (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/40">
+                <Spinner />
+              </span>
+            )}
+          </button>
+          <div className="space-y-1.5">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-canvas disabled:opacity-50"
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+              >
+                {imageUrl ? 'Change' : 'Choose image'}
+              </button>
+              {imageUrl && !uploading && (
+                <button
+                  type="button"
+                  className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-error hover:bg-error hover:text-white"
+                  onClick={() => setImageUrl(null)}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-ink-muted">JPG, PNG, WEBP, GIF, AVIF · max 25MB</p>
+          </div>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          className="hidden"
+          onChange={handleFile}
+        />
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm text-ink-secondary">Size</label>

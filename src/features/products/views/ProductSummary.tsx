@@ -1,3 +1,4 @@
+import VariantThumb from './VariantThumb';
 import { useEffect, useRef } from 'react';
 import type { Product, ProductAttribute, ProductVariant } from '../models/productTypes';
 import Drawer from '../../../shared/components/Drawer';
@@ -103,7 +104,10 @@ export default function ProductSummary({
             <ul className="divide-y divide-line rounded-lg border border-line">
               {variants.slice(0, 4).map((variant) => (
                 <li key={variant.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
-                  <span className="break-all text-sm font-medium text-ink-primary">{variant.size ?? variant.color ?? 'Default'}</span>
+                  <span className="flex items-center gap-2 break-all text-sm font-medium text-ink-primary">
+                    <VariantThumb url={variant.imageUrl} size="sm" />
+                    {variant.size ?? variant.color ?? 'Default'}
+                  </span>
                   <span className="break-all text-xs text-ink-muted">{variant.sku}</span>
                 </li>
               ))}

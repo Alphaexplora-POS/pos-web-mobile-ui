@@ -23,6 +23,7 @@ export interface ProductVariant {
   sku: string;
   costPrice?: number;
   priceOverride?: number;
+  imageUrl?: string | null;
   isActive: boolean;
 }
 
@@ -69,6 +70,8 @@ export interface CreateVariantInput {
   sku: string;
   costPrice?: number;
   priceOverride?: number;
+  /** Set to null to remove the variant's image. */
+  imageUrl?: string | null;
 }
 
 export interface CreatePromoInput {

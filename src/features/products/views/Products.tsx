@@ -4,6 +4,7 @@ import CategoryForm from './CategoryForm';
 import ProductForm from './ProductForm';
 import PromoForm from './PromoForm';
 import VariantForm from './VariantForm';
+import VariantThumb from './VariantThumb';
 import AttributeForm from './AttributeForm';
 import ProductCard from './ProductCard';
 import ProductSummary from './ProductSummary';
@@ -14,7 +15,6 @@ import ErrorState from '../../../shared/components/ErrorState';
 import Modal from '../../../shared/components/Modal';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
-import TableLoadingState from '../../../shared/components/TableLoadingState';
 import { useRole } from '../../../shared/hooks/useRole';
 import { useAuth } from '../../auth/hooks/useAuth';
 import Pagination from '../../../shared/components/Pagination';
@@ -154,7 +154,10 @@ const Products: React.FC = () => {
                 {variantPagination.pageItems.map((v) => (
                   <tr key={v.id} className="border-b border-line last:border-0 hover:bg-canvas transition-colors">
                     <td className="py-3.5 pl-4 font-medium text-ink-primary">
-                      {v.size ?? v.color ?? 'Default'}
+                      <div className="flex items-center gap-3">
+                        <VariantThumb url={v.imageUrl} />
+                        <span>{v.size ?? v.color ?? 'Default'}</span>
+                      </div>
                     </td>
                     <td className="py-3.5">{v.sku}</td>
                     {isOwner && (
