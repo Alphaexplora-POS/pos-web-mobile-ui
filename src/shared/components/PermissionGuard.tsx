@@ -14,7 +14,7 @@ const PermissionGuard: React.FC<PermissionGuardProps> = ({
 }) => {
   const { role } = useRole();
 
-  if (role === 'owner' && allowOwner) return <>{children}</>;
+  if ((role === 'owner' || role === 'area_manager') && allowOwner) return <>{children}</>;
   if (role === 'branch_manager' && allowBranchManager) return <>{children}</>;
   return null;
 };

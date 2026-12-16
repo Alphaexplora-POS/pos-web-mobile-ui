@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useBranchesViewModel } from '../viewModels/useBranchesViewModel';
 import BranchForm from './BranchForm';
 import EmployeeForm from './EmployeeForm';
+import MoveEmployeeForm from './MoveEmployeeForm';
 import type { EmployeeRole, Branch, Employee } from '../models/branchTypes';
 import PageLayout from '../../../shared/components/PageLayout';
 import { BranchesSkeleton } from '../../../shared/components/Skeletons';
@@ -29,7 +30,8 @@ type ConfirmState = {
 
 const Branches: React.FC = () => {
   const vm = useBranchesViewModel();
-  const { isOwner } = useRole();
+  // Area managers see and manage every branch's employees; creating/editing branches is owner-only.
+  const { isTenantWide: isOwner, isOwner: isWorkspaceOwner } = useRole();
   const { session } = useAuth();
   const loading = vm.isLoading;
   const [activeSection, setActiveSection] = useUrlSection<'branches' | 'employees'>(
@@ -41,6 +43,8 @@ const Branches: React.FC = () => {
   const [branchModal, setBranchModal] = useState<BranchModalState>(null);
   const [employeeModal, setEmployeeModal] = useState<{ mode: 'create' } | { mode: 'edit'; employee: Employee } | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  // WEB-03: employee being moved to another branch
+  const [moveEmployee, setMoveEmployee] = useState<Employee | null>(null);
   const [roleFilter, setRoleFilter] = useState<EmployeeRole | 'all'>('all');
   const [tableHeight, setTableHeight] = useState<number>(0);
   const [rowHeight, setRowHeight] = useState<number>(0);
@@ -147,7 +151,7 @@ const Branches: React.FC = () => {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-ink-primary">Branches</h2>
               <div className="flex items-center gap-2">
-                {isOwner && (
+                {isWorkspaceOwner && (
                   <button
                     className="bg-brand text-white px-4 py-1.5 rounded-md hover:bg-brand-dark transition-colors"
                     onClick={() => setBranchModal({ mode: 'create' })}
@@ -191,7 +195,7 @@ const Branches: React.FC = () => {
                       <span className={`text-xs px-2 py-1 rounded ${b.isActive ? 'bg-success-light text-success' : 'bg-surface-hover text-ink-muted'}`}>
                         {b.isActive ? 'Active' : 'Inactive'}
                       </span>
-                      {isOwner && (
+                      {isWorkspaceOwner && (
                         <button
                           className="text-xs px-3 py-1 rounded-md border border-line text-ink-secondary hover:bg-canvas transition-colors"
                           onClick={(e) => {
@@ -202,7 +206,7 @@ const Branches: React.FC = () => {
                           Edit
                         </button>
                       )}
-                      {isOwner && (
+                      {isWorkspaceOwner && (
                         <button
                           className={`text-xs px-2.5 py-1 rounded-md text-white transition-colors ${
                             b.isActive ? 'bg-error hover:opacity-90' : 'bg-success hover:opacity-90'
@@ -313,6 +317,15 @@ const Branches: React.FC = () => {
                               </svg>
                               Edit
                             </button>
+                            {tenantBranches.some((b) => b.isActive && b.id !== e.branchId) && (
+                              <button
+                                className="text-sm px-3 py-1.5 rounded-lg border border-line text-ink-primary hover:border-brand hover:bg-brand-light hover:text-brand transition-colors"
+                                onClick={() => setMoveEmployee(e)}
+                                title="Move to another branch"
+                              >
+                                Move
+                              </button>
+                            )}
                             <button
                               className={`text-xs px-2.5 py-1 rounded-md text-white transition-colors ${
                                 e.isActive
@@ -355,14 +368,14 @@ const Branches: React.FC = () => {
         </div>
       )}
 
-      {isOwner && branchModal && (
+      {isWorkspaceOwner && branchModal && (
         <Modal
           title={branchModal.mode === 'edit' ? 'Edit Branch' : 'Add Branch'}
           onClose={() => setBranchModal(null)}
         >
           <BranchForm
             key={branchModal.mode === 'edit' ? branchModal.branch.id : 'new'}
-            isOwner={isOwner}
+            isOwner={isWorkspaceOwner}
             initial={branchModal.mode === 'edit' ? branchModal.branch : undefined}
             onSubmit={async (data) => {
               if (branchModal.mode === 'edit') {
@@ -393,6 +406,21 @@ const Branches: React.FC = () => {
                 await vm.createEmployee(data);
               }
               setEmployeeModal(null);
+            }}
+          />
+        </Modal>
+      )}
+
+      {isOwner && moveEmployee && (
+        <Modal title="Move Employee to Another Branch" onClose={() => setMoveEmployee(null)}>
+          <MoveEmployeeForm
+            key={moveEmployee.id}
+            employee={moveEmployee}
+            branches={tenantBranches}
+            onCancel={() => setMoveEmployee(null)}
+            onSubmit={async (branchId, pin) => {
+              await vm.moveEmployee(moveEmployee.id, branchId, pin);
+              setMoveEmployee(null);
             }}
           />
         </Modal>

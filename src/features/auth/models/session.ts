@@ -3,6 +3,7 @@ import type { AuthSession, Profile, SessionRole } from './authTypes';
 const WEB_ROLES: Record<string, SessionRole> = {
   superadmin: 'superadmin',
   owner: 'owner',
+  area_manager: 'area_manager',
   manager: 'branch_manager',
 };
 

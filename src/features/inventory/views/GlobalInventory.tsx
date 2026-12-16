@@ -258,7 +258,8 @@ const AdjustStockForm: React.FC<{
 };
 
 const GlobalInventory: React.FC = () => {
-  const { isOwner } = useRole();
+  // Owner and area manager both see every branch's stock.
+  const { isTenantWide: isOwner } = useRole();
   const { session } = useAuth();
   const vm = useInventoryViewModel(isOwner, session?.branchId ?? null);
 const [adjustModalOpen, setAdjustModalOpen] = useState(false);

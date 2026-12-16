@@ -9,7 +9,12 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-ink-primary">Transaction Details</h3>
+        <h3 className="text-lg font-semibold text-ink-primary">
+          Transaction Details
+          {transaction.status === 'voided' && (
+            <span className="ml-2 align-middle text-xs px-2 py-1 rounded bg-error/10 text-error">Voided</span>
+          )}
+        </h3>
         <span className="text-sm text-ink-muted">
           {new Date(transaction.timestamp).toLocaleString()}
         </span>
@@ -21,11 +26,11 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
             {' · '}Cashier: <span className="font-medium text-ink-primary">{transaction.employeeName}</span>
           </>
         ) : null}
-        {transaction.orNumber || transaction.invoiceNumber ? (
+        {transaction.orNumber || transaction.prNumber ? (
           <>
             <br />
             OR No.: <span className="font-medium text-ink-primary">{transaction.orNumber || '—'}</span>
-            {' · '}Invoice No.: <span className="font-medium text-ink-primary">{transaction.invoiceNumber || '—'}</span>
+            {' · '}PR No.: <span className="font-medium text-ink-primary">{transaction.prNumber || '—'}</span>
           </>
         ) : null}
       </p>

@@ -9,8 +9,15 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import Select from '../../../shared/components/Select';
 import type { TopProduct } from '../models/analyticsTypes';
 
+// POS-BE-10: net sales are shown as-is; this note explains a negative figure.
+const RefundNote: React.FC<{ show?: boolean }> = ({ show }) =>
+  show ? (
+    <p className="text-xs text-warning mt-2">Refunds were higher than sales for this period, so net sales is negative.</p>
+  ) : null;
+
 const Analytics: React.FC = () => {
-  const { isOwner } = useRole();
+  // Owner and area manager both get the all-branches view.
+  const { isTenantWide: isOwner } = useRole();
   const { session } = useAuth();
   const [selectedBranch, setSelectedBranch] = useState<string>('');
   const [selectedTopProducts, setSelectedTopProducts] = useState<TopProduct[]>([]);
@@ -54,6 +61,7 @@ const Analytics: React.FC = () => {
             <p className="text-sm text-ink-muted mt-1">
               {data.metrics.transactionCountToday} transactions
             </p>
+            <RefundNote show={data.metrics.refundsExceededToday} />
           </div>
           <div className="bg-white rounded-lg border border-line p-6">
             <h3 className="text-sm text-ink-muted">Sales Monthly</h3>
@@ -63,6 +71,7 @@ const Analytics: React.FC = () => {
             <p className="text-sm text-ink-muted mt-1">
               {data.metrics.transactionCountMonthly} transactions
             </p>
+            <RefundNote show={data.metrics.refundsExceededMonthly} />
           </div>
         </div>
         <div className="bg-white rounded-lg border border-line p-6">
@@ -84,6 +93,7 @@ const Analytics: React.FC = () => {
           <p className="text-sm text-ink-muted mt-1">
             {data.metrics.transactionCountToday} transactions
           </p>
+          <RefundNote show={data.metrics.refundsExceededToday} />
         </div>
         <div className="bg-white rounded-lg border border-line p-6">
           <h3 className="text-sm text-ink-muted">Sales Monthly</h3>
@@ -93,6 +103,7 @@ const Analytics: React.FC = () => {
           <p className="text-sm text-ink-muted mt-1">
             {data.metrics.transactionCountMonthly} transactions
           </p>
+          <RefundNote show={data.metrics.refundsExceededMonthly} />
         </div>
       </div>
 
