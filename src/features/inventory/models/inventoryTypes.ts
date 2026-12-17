@@ -45,3 +45,54 @@ export interface InventoryFilters {
   branchId?: string;
   productId?: string;
 }
+
+export type StockLevel = 'ok' | 'low' | 'out';
+
+/** One product in the Global Inventory list, with stock totals over the selected branch(es). */
+export interface InventoryProduct {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  basePrice: number | null;
+  isActive: boolean;
+  categoryName: string;
+  variantCount: number;
+  totalQuantity: number;
+  outOfStockCount: number;
+  lowStockCount: number;
+}
+
+export interface VariantBranchStock {
+  branchId: string;
+  branchName: string;
+  quantity: number;
+}
+
+export interface InventoryVariant {
+  id: string;
+  productId: string;
+  sku: string;
+  label: string;
+  imageUrl: string | null;
+  isActive: boolean;
+  stocks: VariantBranchStock[];
+  totalQuantity: number;
+}
+
+export interface InventoryProductDetail extends Omit<InventoryProduct, 'variantCount' | 'totalQuantity' | 'outOfStockCount' | 'lowStockCount'> {
+  variants: InventoryVariant[];
+}
+
+export interface ProductVariantStock {
+  branches: { id: string; name: string }[];
+  products: InventoryProductDetail[];
+}
+
+export interface InventoryBulkAdjustInput {
+  branchId: string;
+  action: InventoryAdjustAction;
+  reasonId: string;
+  notes?: string;
+  performedBy: string;
+  items: { productVariantId: string; quantity: number }[];
+}

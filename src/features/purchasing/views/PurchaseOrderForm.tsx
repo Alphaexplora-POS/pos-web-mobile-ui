@@ -1,0 +1,190 @@
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import Select from '../../../shared/components/Select';
+import LoadingButton from '../../../shared/components/LoadingButton';
+import Spinner from '../../../shared/components/Spinner';
+import { formatCurrency } from '../../../shared/utils/formatCurrency';
+import { sanitizeDecimal } from '../../../shared/utils/numeric';
+import type { Branch } from '../../../shared/models/branchTypes';
+import type { CreatePurchaseOrderInput, VariantOption } from '../models/purchaseOrderTypes';
+
+interface Line {
+  key: number;
+  optionKey: string;
+  qty: string;
+  unitCost: string;
+}
+
+interface PurchaseOrderFormProps {
+  branches: Branch[];
+  /** Fixed branch for branch managers; owners / area managers pick one. */
+  lockedBranchId?: string | null;
+  options: VariantOption[];
+  optionsLoading: boolean;
+  onSubmit: (input: CreatePurchaseOrderInput) => Promise<void>;
+  onDone: () => void;
+}
+
+const inputClass = 'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm';
+let nextKey = 1;
+const emptyLine = (): Line => ({ key: nextKey++, optionKey: '', qty: '', unitCost: '' });
+
+const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedBranchId, options, optionsLoading, onSubmit, onDone }) => {
+  const [branchId, setBranchId] = useState(lockedBranchId ?? '');
+  const [supplierName, setSupplierName] = useState('');
+  const [expectedDate, setExpectedDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const [submitting, setSubmitting] = useState(false);
+
+  const total = useMemo(
+    () => lines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.unitCost) || 0), 0),
+    [lines],
+  );
+
+  const patchLine = (key: number, patch: Partial<Line>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!branchId) return void toast.error('Please choose a branch');
+    if (lines.some((l) => !l.optionKey)) return void toast.error('Choose a product for every row');
+    const byKey = new Map(options.map((o) => [o.key, o]));
+    const items = lines.map((l) => {
+      const opt = byKey.get(l.optionKey);
+      return {
+        productVariantId: opt?.productVariantId ?? undefined,
+        productId: opt?.productVariantId ? undefined : opt?.productId,
+        expectedQty: Number(l.qty),
+        unitCost: Number(l.unitCost),
+      };
+    });
+    if (items.some((i) => !Number.isInteger(i.expectedQty) || i.expectedQty < 1)) {
+      return void toast.error('Quantities must be whole numbers of at least 1');
+    }
+    if (items.some((i) => !Number.isFinite(i.unitCost) || i.unitCost < 0)) return void toast.error('Enter a valid cost for every row');
+    if (new Set(lines.map((l) => l.optionKey)).size !== lines.length) {
+      return void toast.error('Each product can only appear once per order');
+    }
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        branchId,
+        supplierName: supplierName.trim() || undefined,
+        expectedDate: expectedDate || undefined,
+        notes: notes.trim() || undefined,
+        items,
+      });
+      onDone();
+    } catch {
+      /* the API client already showed the error toast */
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const takenKeys = new Set(lines.map((l) => l.optionKey).filter(Boolean));
+
+  return (
+    <form className="space-y-4" onSubmit={submit}>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <label className="block text-sm text-ink-secondary">Branch</label>
+          <Select
+            value={branchId}
+            onChange={setBranchId}
+            options={branches.map((b) => ({ value: b.id, label: b.name }))}
+            placeholder="Select branch"
+            disabled={Boolean(lockedBranchId)}
+            className="mt-1 w-full"
+          />
+        </div>
+        <div>
+          <label className="block text-sm text-ink-secondary">Supplier</label>
+          <input className={inputClass} placeholder="Supplier name" value={supplierName} maxLength={160} onChange={(e) => setSupplierName(e.target.value)} />
+        </div>
+        <div>
+          <label className="block text-sm text-ink-secondary">Expected delivery date</label>
+          <input className={inputClass} type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
+        </div>
+        <div>
+          <label className="block text-sm text-ink-secondary">Notes</label>
+          <input className={inputClass} placeholder="Optional" value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-ink-primary">Items</h3>
+          {optionsLoading && <Spinner />}
+        </div>
+        {!optionsLoading && options.length === 0 && (
+          <p className="mt-1 text-xs text-ink-muted">No products yet. Add products in Product Management first.</p>
+        )}
+        <div className="mt-2 space-y-2">
+          {lines.map((l) => (
+            <div key={l.key} className="grid grid-cols-12 items-end gap-2">
+              <div className="col-span-12 md:col-span-6">
+                <Select
+                  value={l.optionKey}
+                  onChange={(v) => patchLine(l.key, { optionKey: v })}
+                  options={options.map((o) => ({ value: o.key, label: o.label, disabled: takenKeys.has(o.key) && o.key !== l.optionKey }))}
+                  placeholder="Select product"
+                  disabled={optionsLoading}
+                  className="w-full"
+                />
+              </div>
+              <input
+                className={`${inputClass} col-span-5 md:col-span-2 mt-0`}
+                inputMode="numeric"
+                placeholder="Qty"
+                aria-label="Quantity"
+                value={l.qty}
+                onChange={(e) => patchLine(l.key, { qty: e.target.value.replace(/\D/g, '') })}
+              />
+              <input
+                className={`${inputClass} col-span-5 md:col-span-3 mt-0`}
+                inputMode="decimal"
+                placeholder="Unit cost"
+                aria-label="Unit cost"
+                value={l.unitCost}
+                onChange={(e) => patchLine(l.key, { unitCost: sanitizeDecimal(e.target.value) })}
+              />
+              <button
+                type="button"
+                className="col-span-2 md:col-span-1 rounded-md border border-line py-2 text-sm text-ink-muted hover:bg-canvas disabled:opacity-40"
+                onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                disabled={lines.length === 1}
+                aria-label="Remove item"
+                title="Remove item"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="mt-3 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink-secondary hover:bg-canvas"
+          onClick={() => setLines((ls) => [...ls, emptyLine()])}
+        >
+          + Add item
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-line pt-4">
+        <p className="text-sm text-ink-secondary">
+          Order total: <span className="font-semibold text-ink-primary">{formatCurrency(total)}</span>
+        </p>
+        <div className="flex gap-2">
+          <button type="button" className="rounded-md border border-line px-4 py-2 text-ink-secondary hover:bg-canvas disabled:opacity-50" onClick={onDone} disabled={submitting}>
+            Cancel
+          </button>
+          <LoadingButton loading={submitting} loadingLabel="Saving…">Save Purchase Order</LoadingButton>
+        </div>
+      </div>
+    </form>
+  );
+};
+
+export default PurchaseOrderForm;

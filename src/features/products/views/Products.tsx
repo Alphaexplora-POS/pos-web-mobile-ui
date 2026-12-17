@@ -4,8 +4,11 @@ import CategoryForm from './CategoryForm';
 import ProductForm from './ProductForm';
 import PromoForm from './PromoForm';
 import VariantForm from './VariantForm';
+import VariantThumb from './VariantThumb';
 import AttributeForm from './AttributeForm';
 import ProductCard from './ProductCard';
+import ProductTable from './ProductTable';
+import ViewModeToggle, { parseViewMode, type ViewMode } from '../../../shared/components/ViewModeToggle';
 import ProductSummary from './ProductSummary';
 import type { Category, Product, ProductAttribute, ProductVariant, Promotion } from '../models/productTypes';
 import PageLayout from '../../../shared/components/PageLayout';
@@ -14,7 +17,6 @@ import ErrorState from '../../../shared/components/ErrorState';
 import Modal from '../../../shared/components/Modal';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
-import TableLoadingState from '../../../shared/components/TableLoadingState';
 import { useRole } from '../../../shared/hooks/useRole';
 import { useAuth } from '../../auth/hooks/useAuth';
 import Pagination from '../../../shared/components/Pagination';
@@ -37,6 +39,7 @@ const Products: React.FC = () => {
     'products',
     (v) => (v === 'categories' || v === 'promotions' ? v : 'products'),
   );
+  const [viewMode, setViewMode] = useUrlSection<ViewMode>('view', 'grid', parseViewMode);
   const [summarizeProductId, setSummarizeProductId] = useState<string | null>(null);
   const catalogSection = useRef<HTMLElement>(null);
   const [categoryModal, setCategoryModal] = useState<CategoryModalState>(null);
@@ -154,7 +157,10 @@ const Products: React.FC = () => {
                 {variantPagination.pageItems.map((v) => (
                   <tr key={v.id} className="border-b border-line last:border-0 hover:bg-canvas transition-colors">
                     <td className="py-3.5 pl-4 font-medium text-ink-primary">
-                      {v.size ?? v.color ?? 'Default'}
+                      <div className="flex items-center gap-3">
+                        <VariantThumb url={v.imageUrl} />
+                        <span>{v.size ?? v.color ?? 'Default'}</span>
+                      </div>
                     </td>
                     <td className="py-3.5">{v.sku}</td>
                     {isOwner && (
@@ -288,8 +294,9 @@ const Products: React.FC = () => {
 
       {activeSection === 'products' && !productDetailView && (
         <section ref={catalogSection} aria-label="Products" className="space-y-4">
-          {isOwner && (
-            <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            {isOwner && (
               <button
                 type="button"
                 className="rounded-md bg-brand px-4 py-2 text-white transition-colors hover:bg-brand-dark"
@@ -297,15 +304,25 @@ const Products: React.FC = () => {
               >
                 Add Product
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {productPage.pageLoading ? (
-            <ProductCardSkeletons />
+            viewMode === 'table' ? (
+              <SkeletonTable headers={['Product', 'Category', 'Base Price', 'Variants', 'Status']} rows={6} />
+            ) : (
+              <ProductCardSkeletons />
+            )
           ) : productPage.items.length === 0 ? (
             <p className="rounded-lg border border-line bg-white p-8 text-center text-sm text-ink-muted">
               {isOwner ? 'No products yet. Add one to get started.' : 'No products yet.'}
             </p>
+          ) : viewMode === 'table' ? (
+            <ProductTable
+              products={productPage.items}
+              categoryName={categoryName}
+              onOpen={(product) => setSummarizeProductId(product.id)}
+            />
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-4">
               {productPage.items.map((product) => (

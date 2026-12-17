@@ -53,6 +53,7 @@ interface RawVariant {
   color: string | null;
   priceOverride: number | string | null;
   costPrice: number | string | null;
+  imageUrl?: string | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -79,6 +80,7 @@ const toProduct = (raw: RawProduct): Product => ({
   imageUrl: raw.imageUrl ?? undefined,
   categoryId: raw.categoryId,
   isActive: raw.isActive,
+  variantCount: raw.variants ? raw.variants.length : undefined,
 });
 
 const toVariant = (raw: RawVariant): ProductVariant => ({
@@ -89,6 +91,7 @@ const toVariant = (raw: RawVariant): ProductVariant => ({
   color: raw.color ?? undefined,
   costPrice: raw.costPrice != null ? Number(raw.costPrice) : undefined,
   priceOverride: raw.priceOverride != null ? Number(raw.priceOverride) : undefined,
+  imageUrl: raw.imageUrl ?? null,
   isActive: raw.isActive,
 });
 
@@ -230,6 +233,9 @@ export const uploadProductImage = async (file: File): Promise<string> => {
   return data.imageUrl;
 };
 
+/** Variant images use the same upload endpoint as product images (POS-BE-03: variants store the returned URL). */
+export const uploadVariantImage = uploadProductImage;
+
 export const fetchVariants = async (productId: string): Promise<ProductVariant[]> => {
   const data = await apiRequest<{ data: RawVariant[] }>(
     `/catalog/products/${productId}/variants`,
@@ -248,6 +254,7 @@ export const createVariant = async (productId: string, input: CreateVariantInput
       color: input.color,
       priceOverride: input.priceOverride,
       costPrice: input.costPrice,
+      imageUrl: input.imageUrl,
     }),
   });
   invalidateProductCaches();

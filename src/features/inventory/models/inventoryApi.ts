@@ -1,4 +1,12 @@
-import type { InventoryAdjustInput, InventoryAuditLog, InventoryFilters, InventoryItem } from './inventoryTypes';
+import type {
+  InventoryAdjustInput,
+  InventoryAuditLog,
+  InventoryBulkAdjustInput,
+  InventoryFilters,
+  InventoryItem,
+  InventoryProduct,
+  ProductVariantStock,
+} from './inventoryTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
 
@@ -160,4 +168,102 @@ export const fetchInventoryAuditLogs = async (filters?: InventoryFilters): Promi
     CACHE_OPTIONS,
   );
   return (data.auditLogs ?? []).map(toAuditLog);
+};
+
+
+interface RawInventoryProduct {
+  id: string;
+  name: string;
+  image_url: string | null;
+  base_price: number | null;
+  is_active: boolean;
+  category_name: string | null;
+  variant_count: number;
+  total_quantity: number;
+  out_of_stock_count: number;
+  low_stock_count: number;
+}
+
+const toInventoryProduct = (raw: RawInventoryProduct): InventoryProduct => ({
+  id: raw.id,
+  name: raw.name,
+  imageUrl: raw.image_url ?? null,
+  basePrice: raw.base_price == null ? null : Number(raw.base_price),
+  isActive: raw.is_active,
+  categoryName: raw.category_name ?? 'No category',
+  variantCount: Number(raw.variant_count ?? 0),
+  totalQuantity: Number(raw.total_quantity ?? 0),
+  outOfStockCount: Number(raw.out_of_stock_count ?? 0),
+  lowStockCount: Number(raw.low_stock_count ?? 0),
+});
+
+/** Per-product stock list; no branchId = every branch the user may see, combined. */
+export const fetchInventoryProductsPage = async (
+  page: number,
+  branchId?: string,
+  limit: number = SERVER_PAGE_SIZE,
+): Promise<ServerPage<InventoryProduct>> => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (branchId) params.set('branchId', branchId);
+  const data = await apiRequest<{ products: RawInventoryProduct[] }>(`/inventory/products?${params.toString()}`);
+  const products = (data.products ?? []).map(toInventoryProduct);
+  return toServerPage<InventoryProduct>({ ...data, products }, 'products');
+};
+
+interface RawVariantStock {
+  branches: { id: string; name: string }[];
+  products: (Omit<RawInventoryProduct, 'variant_count' | 'total_quantity' | 'out_of_stock_count' | 'low_stock_count'> & {
+    variants: {
+      id: string;
+      product_id: string;
+      sku: string;
+      label: string | null;
+      size: string | null;
+      color: string | null;
+      image_url: string | null;
+      is_active: boolean;
+      total_quantity: number;
+      stocks: { branch_id: string; branch_name: string; quantity: number }[];
+    }[];
+  })[];
+}
+
+/** Variants of the given products with per-branch stock. */
+export const fetchProductVariantStock = async (
+  productIds: string[],
+  branchId?: string,
+): Promise<ProductVariantStock> => {
+  const params = new URLSearchParams({ productIds: productIds.join(',') });
+  if (branchId) params.set('branchId', branchId);
+  const data = await apiRequest<RawVariantStock>(`/inventory/products/variants?${params.toString()}`);
+  return {
+    branches: data.branches ?? [],
+    products: (data.products ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      imageUrl: p.image_url ?? null,
+      basePrice: p.base_price == null ? null : Number(p.base_price),
+      isActive: p.is_active,
+      categoryName: p.category_name ?? 'No category',
+      variants: p.variants.map((v) => ({
+        id: v.id,
+        productId: v.product_id,
+        sku: v.sku,
+        label: [v.size, v.color].filter(Boolean).join(' · ') || v.label || 'Default',
+        imageUrl: v.image_url ?? null,
+        isActive: v.is_active,
+        totalQuantity: Number(v.total_quantity ?? 0),
+        stocks: v.stocks.map((s) => ({ branchId: s.branch_id, branchName: s.branch_name, quantity: Number(s.quantity) })),
+      })),
+    })),
+  };
+};
+
+/** All-or-nothing bulk adjustment for one branch. */
+export const bulkAdjustInventory = async (input: InventoryBulkAdjustInput): Promise<void> => {
+  await apiRequest<unknown>('/inventory/adjust/bulk', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  invalidateCache('GET /inventory');
 };
