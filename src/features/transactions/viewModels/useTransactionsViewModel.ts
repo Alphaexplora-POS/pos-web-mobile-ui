@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import type { Refund, RefundDraft, Transaction, TransactionDateRange, TransactionFilters } from '../models/transactionTypes';
 import type { Branch } from '../../../shared/models/branchTypes';
@@ -29,6 +30,11 @@ import {
 
 const HISTORY_PAGE_SIZE = 20;
 
+const EMPTY_BRANCHES: Branch[] = [];
+const EMPTY_REFUNDS: Refund[] = [];
+const EMPTY_REASONS: ReasonCode[] = [];
+const EMPTY_PAYMENTS: PaymentMethod[] = [];
+
 export const useTransactionsViewModel = () => {
   const { session } = useAuth();
   const [range, setRange] = useState<TransactionDateRange>('today');
@@ -36,14 +42,6 @@ export const useTransactionsViewModel = () => {
   const [endDate, setEndDate] = useState<string>('');
   // WEB-01: branch filter ('' = all branches the user can see)
   const [branchId, setBranchId] = useState<string>('');
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [refunds, setRefunds] = useState<Refund[]>([]);
-  const [reasonCodes, setReasonCodes] = useState<ReasonCode[]>([]);
-  const refundReasons = reasonCodes.filter((reason) => reason.type === 'refund' && reason.isActive);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
 
   const filters: TransactionFilters = { range, startDate, endDate, branchId };
   const paginationOptions = {
@@ -63,34 +61,32 @@ export const useTransactionsViewModel = () => {
     { ...paginationOptions, queryKey: ['refunds', range, startDate, endDate, branchId, String(HISTORY_PAGE_SIZE)] },
   );
 
+  // Sales change often: keep them fresh for 30 s; reference lists use the 5 min default.
+  const filterKey = `${range}|${startDate}|${endDate}|${branchId}`;
+  const salesQuery = useResource(`/transaction/sales?all=${filterKey}`, () => fetchTransactions(filters), { staleTime: 30_000 });
+  const refundsQuery = useResource(`/refund/refunds?all=${filterKey}`, () => fetchRefunds(filters), { staleTime: 30_000 });
+  const branchesQuery = useResource('/identity/branches', fetchBranches);
+  const reasonsQuery = useResource('/reference/reason-codes', fetchReasonCodes);
+  const paymentsQuery = useResource('/reference/payment-methods', fetchPaymentMethods);
+
+  const branches: Branch[] = branchesQuery.data ?? EMPTY_BRANCHES;
+  const refunds: Refund[] = refundsQuery.data ?? EMPTY_REFUNDS;
+  const reasonCodes: ReasonCode[] = reasonsQuery.data ?? EMPTY_REASONS;
+  const paymentMethods: PaymentMethod[] = paymentsQuery.data ?? EMPTY_PAYMENTS;
+  const transactions: Transaction[] = useMemo(() => {
+    const branchMap = new Map(branches.map((b) => [b.id, b.name]));
+    return (salesQuery.data ?? []).map((t) => ({ ...t, branchName: t.branchName || branchMap.get(t.branchId) || '' }));
+  }, [salesQuery.data, branches]);
+  const isLoading = salesQuery.isPending || refundsQuery.isPending || branchesQuery.isPending;
+  const refundReasons = reasonCodes.filter((reason) => reason.type === 'refund' && reason.isActive);
+  const [actionError, setError] = useState<string | null>(null);
+  const error = actionError ?? errorMessage(salesQuery.error ?? refundsQuery.error ?? branchesQuery.error);
+
+  const { refetch: refetchSales } = salesQuery;
+  const { refetch: refetchRefunds } = refundsQuery;
   const load = useCallback(async () => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      const [txData, branchData, refundData] = await Promise.all([
-        fetchTransactions(filters),
-        fetchBranches(),
-        fetchRefunds(filters),
-      ]);
-      setBranches(branchData);
-      const branchMap = new Map(branchData.map((b) => [b.id, b.name]));
-      setTransactions(txData.map((t) => ({ ...t, branchName: t.branchName || branchMap.get(t.branchId) || '' })));
-      setRefunds(refundData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [range, startDate, endDate, branchId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  useEffect(() => {
-    fetchReasonCodes().then(setReasonCodes).catch(() => setReasonCodes([]));
-    fetchPaymentMethods().then(setPaymentMethods).catch(() => setPaymentMethods([]));
-  }, []);
+    await Promise.all([refetchSales(), refetchRefunds()]);
+  }, [refetchSales, refetchRefunds]);
 
   const applyCustomDateRange = (start: Date | null, end: Date | null): string | null => {
     if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {

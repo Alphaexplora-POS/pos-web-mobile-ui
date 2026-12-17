@@ -18,17 +18,27 @@ import SessionExpiredModal from './features/auth/components/SessionExpiredModal'
 import SessionGate from './features/auth/components/SessionGate';
 import type { Role } from './shared/models/userTypes';
 import { roleHome } from './shared/utils/roleHome';
+import { pageLoaders } from './shared/models/prefetch';
 
 const Login = lazy(() => import('./features/auth/views/Login'));
 const Register = lazy(() => import('./features/auth/views/Register'));
-const PendingApprovals = lazy(() => import('./features/superadmin/views/PendingApprovals'));
-const Branches = lazy(() => import('./features/branches/views/Branches'));
-const Products = lazy(() => import('./features/products/views/Products'));
-const GlobalInventory = lazy(() => import('./features/inventory/views/GlobalInventory'));
-const Transactions = lazy(() => import('./features/transactions/views/Transactions'));
-const Analytics = lazy(() => import('./features/analytics/views/Analytics'));
-const Configuration = lazy(() => import('./features/configuration/views/Configuration'));
+const PendingApprovals = lazy(pageLoaders['/super-admin/pending']);
+const Branches = lazy(pageLoaders['/branches']);
+const Products = lazy(pageLoaders['/products']);
+const GlobalInventory = lazy(pageLoaders['/inventory']);
+const Transactions = lazy(pageLoaders['/transactions']);
+const Analytics = lazy(pageLoaders['/analytics']);
+const Configuration = lazy(pageLoaders['/configuration']);
 import NotFound from './shared/components/NotFound';
+
+// Public website: its own chunk (landing feature), never downloaded by the admin, and the admin's
+// page code is never downloaded by website visitors.
+const landing = () => import('./features/landing');
+const SiteLayout = lazy(() => landing().then((m) => ({ default: m.SiteLayout })));
+const HomePage = lazy(() => landing().then((m) => ({ default: m.HomePage })));
+const AboutPage = lazy(() => landing().then((m) => ({ default: m.AboutPage })));
+const ServicesPage = lazy(() => landing().then((m) => ({ default: m.ServicesPage })));
+const ContactPage = lazy(() => landing().then((m) => ({ default: m.ContactPage })));
 
 const ALL_ROLES: Role[] = ['owner', 'area_manager', 'branch_manager'];
 
@@ -58,16 +68,16 @@ const ProtectedLayout: React.FC<{ roles: Role[]; children: React.ReactNode }> = 
   return <SidebarLayout>{children}</SidebarLayout>;
 };
 
-const App: React.FC = () => {
+/** Admin app: waits for the session check, then routes by role. */
+const AdminApp: React.FC = () => {
   return (
-    <AuthProvider>
       <SessionGate>
       <RoleProvider>
         <Toaster
           position="top-right"
           closeButton
           toastOptions={{
-            style: { background: '#1B2A47', color: '#ffffff', border: '1px solid rgba(255,255,255,0.1)' },
+            style: { background: '#1F2B44', color: '#ffffff', border: '1px solid rgba(255,255,255,0.1)' },
           }}
         />
         <SessionExpiredModal />
@@ -158,13 +168,33 @@ const App: React.FC = () => {
               </ProtectedLayout>
             }
           />
-          <Route path="/" element={<HomeRedirect />} />
           <Route path="*" element={<HomeRedirect />} />
         </Routes>
       </RoleProvider>
       </SessionGate>
-    </AuthProvider>
   );
 };
+
+const SiteFallback: React.FC = () => <div className="min-h-screen bg-parchment" />;
+
+const App: React.FC = () => (
+  <AuthProvider>
+    <Routes>
+      <Route
+        element={
+          <Suspense fallback={<SiteFallback />}>
+            <SiteLayout />
+          </Suspense>
+        }
+      >
+        <Route index element={<HomePage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="services" element={<ServicesPage />} />
+        <Route path="contact" element={<ContactPage />} />
+      </Route>
+      <Route path="*" element={<AdminApp />} />
+    </Routes>
+  </AuthProvider>
+);
 
 export default App;

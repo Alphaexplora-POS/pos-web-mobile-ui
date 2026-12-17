@@ -5,10 +5,12 @@ interface ProductTableProps {
   products: Product[];
   categoryName: (product: Product) => string;
   onOpen: (product: Product) => void;
+  /** Rows that just changed after a save; they glow briefly. */
+  flashIds?: Set<string>;
 }
 
 /** Table alternative to the product card grid. Clicking a row opens the same Product Summary. */
-export default function ProductTable({ products, categoryName, onOpen }: ProductTableProps) {
+export default function ProductTable({ products, categoryName, onOpen, flashIds }: ProductTableProps) {
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-white">
       <table className="w-full text-base">
@@ -26,7 +28,7 @@ export default function ProductTable({ products, categoryName, onOpen }: Product
             <tr
               key={product.id}
               data-product-id={product.id}
-              className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas"
+              className={`cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas ${flashIds?.has(product.id) ? 'animate-flash' : ''}`}
               onClick={() => onOpen(product)}
             >
               <td className="py-3 pl-4">

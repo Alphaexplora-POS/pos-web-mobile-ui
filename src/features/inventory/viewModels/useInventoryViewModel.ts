@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import type { InventoryBulkAdjustInput } from '../models/inventoryTypes';
 import { bulkAdjustInventory } from '../models/inventoryApi';
 import { fetchBranches } from '../../../shared/models/branchesApi';
@@ -11,26 +12,21 @@ import { notifySuccess } from '../../../shared/utils/notify';
 
 /** Reference data for Global Inventory (branches, reasons, employees) and the bulk adjust action. */
 export const useInventoryViewModel = (isOwner: boolean, managerBranchId?: string | null) => {
-  const [branches, setBranches] = useState<Branch[]>([]);
+  const branchesQuery = useResource('/identity/branches', fetchBranches);
+  const reasonsQuery = useResource('/reference/reason-codes', fetchReasonCodes);
+  const employeesQuery = useResource('/identity/employees', fetchEmployees);
+  const branches: Branch[] = branchesQuery.data ?? [];
+  const reasonCodes: ReasonCode[] = reasonsQuery.data ?? [];
+  const employees: Employee[] = employeesQuery.data ?? [];
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
-  const [reasonCodes, setReasonCodes] = useState<ReasonCode[]>([]);
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const error = errorMessage(branchesQuery.error);
+  const { refetch: refetchBranches } = branchesQuery;
+  const { refetch: refetchReasons } = reasonsQuery;
+  const { refetch: refetchEmployees } = employeesQuery;
 
   const loadReference = useCallback(async () => {
-    setError(null);
-    const [b, r, e] = await Promise.allSettled([fetchBranches(), fetchReasonCodes(), fetchEmployees()]);
-    setBranches(b.status === 'fulfilled' ? b.value : []);
-    setReasonCodes(r.status === 'fulfilled' ? r.value : []);
-    setEmployees(e.status === 'fulfilled' ? e.value : []);
-    if (b.status === 'rejected') {
-      setError(b.reason instanceof Error ? b.reason.message : 'Failed to load branches');
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadReference();
-  }, [loadReference]);
+    await Promise.all([refetchBranches(), refetchReasons(), refetchEmployees()]);
+  }, [refetchBranches, refetchReasons, refetchEmployees]);
 
   // Branch-scoped users always work on their own branch.
   useEffect(() => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useServerPagination, SERVER_PAGE_SIZE } from '../../../shared/hooks/useServerPagination';
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import { useQuery } from '@tanstack/react-query';
+import { useResource } from '../../../shared/hooks/useResource';
 import {
   PURCHASE_ORDERS_KEY,
   createPurchaseOrder,
@@ -29,7 +30,7 @@ export const usePurchaseOrdersViewModel = (managerBranchId?: string | null) => {
     },
   );
 
-  const branchesQuery = useQuery({ queryKey: ['branches', 'for-purchasing'], queryFn: fetchBranches, staleTime: 5 * 60_000 });
+  const branchesQuery = useResource('/identity/branches', fetchBranches);
   const branches = (branchesQuery.data ?? []).filter((b) => b.isActive);
 
   const optionsQuery = useQuery({ queryKey: [PURCHASE_ORDERS_KEY, 'options'], queryFn: fetchVariantOptions, staleTime: 60_000 });

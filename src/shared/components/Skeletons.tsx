@@ -198,20 +198,11 @@ export const TransactionsSkeleton: React.FC = () => (
 
 export const AnalyticsSkeleton: React.FC<{ title: string; owner?: boolean }> = ({ title, owner }) => (
   <PageLayout title={title}>
-    {!owner && (
-      <div className="mb-6 bg-white rounded-lg border border-line p-4 flex items-center gap-2">
-        <Skeleton className="h-3 w-20 rounded" />
-        <Skeleton className="h-3 w-40 rounded" />
-      </div>
-    )}
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      {Array.from({ length: 2 }).map((_, i) => (
-        <div key={i} className="bg-white rounded-lg border border-line p-6">
-          <Skeleton className="h-3 w-24 rounded" />
-          <Skeleton className="h-8 w-32 mt-2 rounded" />
-          <Skeleton className="h-3 w-28 mt-2 rounded" />
-        </div>
-      ))}
+    <div className="rounded-[28px] bg-navy p-6 sm:p-8" aria-hidden="true">
+      <div className="h-3 w-28 animate-pulse rounded bg-white/15" />
+      <div className="mt-6 h-3 w-20 animate-pulse rounded bg-white/15" />
+      <div className="mt-3 h-12 w-56 animate-pulse rounded-lg bg-white/15" />
+      <div className="mt-3 h-3 w-24 animate-pulse rounded bg-white/15" />
     </div>
     <div className={`grid grid-cols-1 ${owner ? 'xl:grid-cols-3 gap-6 mt-6' : 'mt-6'}`}>
       <div className={`bg-white rounded-lg border border-line p-6 ${owner ? 'xl:col-span-2' : ''}`}>

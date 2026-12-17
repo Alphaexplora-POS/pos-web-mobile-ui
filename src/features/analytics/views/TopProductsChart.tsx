@@ -15,6 +15,7 @@ const TopProductsChart: React.FC<TopProductsChartProps> = ({ topProducts }) => {
   const [rowHeight, setRowHeight] = useState<number>(0);
   const pageSize = useResponsivePageSize(tableHeight, rowHeight);
   const pagination = usePagination(topProducts, pageSize);
+  const best = Math.max(0, ...topProducts.map((p) => p.sales));
 
   if (!topProducts.length) {
     return (
@@ -29,12 +30,14 @@ const TopProductsChart: React.FC<TopProductsChartProps> = ({ topProducts }) => {
       <div className="flex-1 space-y-2">
         {pagination.pageItems.map((p) => {
           return (
-            <div
-              key={p.productName}
-              className="flex items-center justify-between gap-4 py-2 border-b border-line/60 last:border-b-0 text-sm"
-            >
-              <span className="font-medium text-ink-primary truncate">{p.productName}</span>
-              <span className="text-ink-secondary shrink-0">{formatAmount(p.sales)}</span>
+            <div key={p.productName} className="border-b border-line/60 py-2 text-sm last:border-b-0">
+              <div className="flex items-center justify-between gap-4">
+                <span className="truncate font-medium text-ink-primary">{p.productName}</span>
+                <span className="shrink-0 tabular-nums text-ink-secondary">{formatAmount(p.sales)}</span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-parchment-200" aria-hidden="true">
+                <div className="h-full rounded-full bg-lagoon" style={{ width: `${best > 0 ? Math.max(2, (p.sales / best) * 100) : 0}%` }} />
+              </div>
             </div>
           );
         })}

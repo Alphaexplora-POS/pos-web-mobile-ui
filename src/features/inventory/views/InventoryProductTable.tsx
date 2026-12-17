@@ -9,6 +9,8 @@ interface InventoryProductTableProps {
   onToggleSelect: (id: string) => void;
   onToggleAll: () => void;
   onOpen: (product: InventoryProduct) => void;
+  /** Rows that just changed after a save; they glow briefly. */
+  flashIds?: Set<string>;
 }
 
 export default function InventoryProductTable({
@@ -18,6 +20,7 @@ export default function InventoryProductTable({
   onToggleSelect,
   onToggleAll,
   onOpen,
+  flashIds,
 }: InventoryProductTableProps) {
   const allSelected = products.length > 0 && products.every((p) => selectedIds.has(p.id));
   return (
@@ -50,7 +53,7 @@ export default function InventoryProductTable({
               key={p.id}
               className={`cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas ${
                 selectedIds.has(p.id) ? 'bg-brand-light/40' : ''
-              }`}
+              } ${flashIds?.has(p.id) ? 'animate-flash' : ''}`}
               onClick={() => onOpen(p)}
             >
               {canSelect && (

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import ErrorState from '../../../shared/components/ErrorState';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
 import { SkeletonTable } from '../../../shared/components/Skeletons';
 import VariantThumb from '../../products/views/VariantThumb';
 import { fetchProductVariantStock } from '../models/inventoryApi';
-import type { ProductVariantStock } from '../models/inventoryTypes';
 import { stockClass } from './stockLevel';
 
 interface InventoryProductDetailProps {
@@ -21,21 +21,15 @@ const secondaryBtn = 'rounded-md border border-line px-4 py-2 text-sm font-mediu
 
 /** Stock for every variant of one product, with per-variant and multi-variant adjust. */
 export default function InventoryProductDetail({ productId, branchId, reloadKey, onBack, onAdjust }: InventoryProductDetailProps) {
-  const [data, setData] = useState<ProductVariantStock | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
+  // Shows the saved copy instantly on revisit; refreshed after 30 s or right after a stock change.
+  const query = useResource(
+    `/inventory/products/variants?ids=${productId}&branch=${branchId ?? ''}`,
+    () => fetchProductVariantStock([productId], branchId ?? undefined),
+    { staleTime: 30_000 },
+  );
+  const data = query.data ?? null;
+  const error = errorMessage(query.error);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    let cancelled = false;
-    setError(null);
-    fetchProductVariantStock([productId], branchId ?? undefined)
-      .then((d) => !cancelled && setData(d))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Failed to load product stock'));
-    return () => {
-      cancelled = true;
-    };
-  }, [productId, branchId, reloadKey, retryKey]);
 
   useEffect(() => setSelected(new Set()), [productId, branchId, reloadKey]);
 
@@ -64,7 +58,7 @@ export default function InventoryProductDetail({ productId, branchId, reloadKey,
       </button>
 
       {error ? (
-        <ErrorState message={error} onRetry={() => setRetryKey((k) => k + 1)} />
+        <ErrorState message={error} onRetry={() => void query.refetch()} />
       ) : (
         <>
           <div className="mb-4 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">

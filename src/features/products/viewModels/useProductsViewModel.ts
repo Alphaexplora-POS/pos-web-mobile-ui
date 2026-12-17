@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
+import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { usePagination } from '../../../shared/hooks/usePagination';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
@@ -16,13 +17,11 @@ import type {
 import {
   fetchCategories,
   fetchCategoriesPage,
-  getCachedCategories,
   createCategory,
   updateCategory,
   setCategoryActive,
   fetchProducts,
   fetchProductsPage,
-  getCachedProducts,
   createProduct,
   updateProduct,
   setProductActive,
@@ -35,7 +34,6 @@ import {
   updateAttribute,
   fetchPromotions,
   fetchPromotionsPage,
-  getCachedPromotions,
   createPromotion,
   updatePromotion,
   setPromotionActive,
@@ -65,14 +63,18 @@ export const useProductsViewModel = ({
   detailProductId,
   detailSection,
 }: ProductsViewOptions) => {
-  const [categories, setCategories] = useState<Category[]>(getCachedCategories);
-  const [products, setProducts] = useState<Product[]>(getCachedProducts);
-  const [promotions, setPromotions] = useState<Promotion[]>(getCachedPromotions);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(
-    () => getCachedCategories().length === 0 || getCachedProducts().length === 0 || getCachedPromotions().length === 0,
+  const categoriesQuery = useResource('/catalog/categories?limit=100', fetchCategories);
+  const productsQuery = useResource(`/catalog/products?limit=100&branch=${managerBranchId ?? ''}`, () =>
+    fetchProducts(managerBranchId),
   );
-  const [error, setError] = useState<string | null>(null);
+  const promotionsQuery = useResource('/promotion/promotions?limit=100', fetchPromotions);
+  const branchesQuery = useResource('/identity/branches', fetchBranches);
+  const categories: Category[] = categoriesQuery.data ?? [];
+  const products: Product[] = productsQuery.data ?? [];
+  const promotions: Promotion[] = promotionsQuery.data ?? [];
+  const branches: Branch[] = branchesQuery.data ?? [];
+  const isLoading = categoriesQuery.isPending || productsQuery.isPending || promotionsQuery.isPending;
+  const error = errorMessage(categoriesQuery.error ?? productsQuery.error ?? promotionsQuery.error);
 
   const productPage = useServerPagination(
     (page) => fetchProductsPage(page, managerBranchId, PRODUCTS_PAGE_SIZE),
@@ -114,41 +116,13 @@ export const useProductsViewModel = ({
   const variantPagination = usePagination(detailSection === 'variants' ? variants : [], detailPageSize);
   const attributePagination = usePagination(detailSection === 'attributes' ? attributes : [], detailPageSize);
 
+  const { refetch: refetchCategories } = categoriesQuery;
+  const { refetch: refetchProducts } = productsQuery;
+  const { refetch: refetchPromotions } = promotionsQuery;
+  // Saves already clear the API cache; this refetches the lists the page shows.
   const load = useCallback(async () => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      const [catData, prodData, promoData] = await Promise.all([
-        fetchCategories(),
-        fetchProducts(managerBranchId),
-        fetchPromotions(),
-      ]);
-      setCategories(catData);
-      setProducts(prodData);
-      setPromotions(promoData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [managerBranchId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const loadBranches = useCallback(async () => {
-    try {
-      const data = await fetchBranches();
-      setBranches(data);
-    } catch {
-      setBranches([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadBranches();
-  }, [loadBranches]);
+    await Promise.all([refetchCategories(), refetchProducts(), refetchPromotions()]);
+  }, [refetchCategories, refetchProducts, refetchPromotions]);
 
   const retryDetails = () => {
     if (detailProductId) {

@@ -21,6 +21,7 @@ import InventoryProductCard from './InventoryProductCard';
 import InventoryProductTable from './InventoryProductTable';
 import InventoryProductDetail from './InventoryProductDetail';
 import BulkAdjustForm from './BulkAdjustForm';
+import { useChangedKeys } from '../../../shared/hooks/useChangedKeys';
 
 const PRODUCTS_PAGE_SIZE = 20;
 
@@ -78,6 +79,7 @@ const GlobalInventory: React.FC = () => {
   );
 
   const title = isOwner ? 'Global Inventory' : 'Branch Inventory';
+  const flashIds = useChangedKeys(stockPage.items, (p) => p.id);
   const loading = (stockPage.loading || auditPage.loading) && stockPage.totalCount === 0 && auditPage.totalCount === 0;
 
   if (loading) return <InventorySkeleton title={title} />;
@@ -202,12 +204,13 @@ const GlobalInventory: React.FC = () => {
                 canSelect
                 onToggleSelect={(id) => toggleProduct(id, stockPage.items.find((p) => p.id === id)?.name ?? '')}
                 onToggleAll={togglePage}
+                flashIds={flashIds}
                 onOpen={(p) => setOpenProductId(p.id)}
               />
             ) : (
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-4">
                 {stockPage.items.map((p) => (
-                  <li key={p.id} className="min-w-0">
+                  <li key={p.id} className={`min-w-0 rounded-lg ${flashIds.has(p.id) ? 'animate-flash' : ''}`}>
                     <InventoryProductCard
                       product={p}
                       selected={selectedProducts.has(p.id)}

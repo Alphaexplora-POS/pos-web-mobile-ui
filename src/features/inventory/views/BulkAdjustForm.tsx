@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Select from '../../../shared/components/Select';
@@ -7,7 +8,7 @@ import { SkeletonList } from '../../../shared/components/Skeletons';
 import { sanitizeInteger } from '../../../shared/utils/numeric';
 import VariantThumb from '../../products/views/VariantThumb';
 import { fetchProductVariantStock } from '../models/inventoryApi';
-import type { InventoryAdjustAction, InventoryBulkAdjustInput, ProductVariantStock } from '../models/inventoryTypes';
+import type { InventoryAdjustAction, InventoryBulkAdjustInput } from '../models/inventoryTypes';
 import { stockClass } from './stockLevel';
 
 interface BulkAdjustFormProps {
@@ -46,9 +47,6 @@ export default function BulkAdjustForm({
   onSubmit,
   onDone,
 }: BulkAdjustFormProps) {
-  const [data, setData] = useState<ProductVariantStock | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const [branchId, setBranchId] = useState(defaultBranchId ?? (branches.length === 1 ? branches[0].id : ''));
   const [action, setAction] = useState<InventoryAdjustAction>('stock_in');
   const [reasonId, setReasonId] = useState('');
@@ -64,17 +62,15 @@ export default function BulkAdjustForm({
   }, [branchId, defaultBranchId, branches]);
 
   const productKey = productIds.join(',');
-  useEffect(() => {
-    let cancelled = false;
-    setLoadError(null);
-    // All visible branches, so switching the branch updates "current" without refetching.
-    fetchProductVariantStock(productKey.split(','))
-      .then((d) => !cancelled && setData(d))
-      .catch((e) => !cancelled && setLoadError(e instanceof Error ? e.message : 'Failed to load variants'));
-    return () => {
-      cancelled = true;
-    };
-  }, [productKey, reloadKey]);
+  // All visible branches, so switching the branch updates "Now" without refetching.
+  // staleTime 0: show the saved copy at once but always re-check current stock.
+  const query = useResource(
+    `/inventory/products/variants?ids=${productKey}&branch=`,
+    () => fetchProductVariantStock(productIds),
+    { staleTime: 0 },
+  );
+  const data = query.data ?? null;
+  const loadError = errorMessage(query.error);
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -140,7 +136,7 @@ export default function BulkAdjustForm({
     }
   };
 
-  if (loadError) return <ErrorState message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />;
+  if (loadError) return <ErrorState message={loadError} onRetry={() => void query.refetch()} />;
 
   return (
     <form onSubmit={submit} className="space-y-4">

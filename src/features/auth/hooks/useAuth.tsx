@@ -72,7 +72,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     if (!session) return;
-    if (session.role !== 'superadmin') prefetchAppData();
+    if (session.role !== 'superadmin') prefetchAppData(session.branchId);
     const check = async () => {
       const me = await fetchMe();
       if (sessionRef.current !== session) return;

@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
+import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import type { Branch, CreateBranchInput, CreateEmployeeInput, Employee } from '../models/branchTypes';
 import {
   fetchBranches,
@@ -16,28 +17,19 @@ import {
 import { notifySuccess } from '../../../shared/utils/notify';
 
 export const useBranchesViewModel = () => {
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const branchesQuery = useResource('/identity/branches', fetchBranches);
+  const employeesQuery = useResource('/identity/employees', fetchEmployees);
+  const branches: Branch[] = branchesQuery.data ?? [];
+  const employees: Employee[] = employeesQuery.data ?? [];
+  const isLoading = branchesQuery.isPending || employeesQuery.isPending;
+  const error = errorMessage(branchesQuery.error ?? employeesQuery.error);
+  const { refetch: refetchBranches } = branchesQuery;
+  const { refetch: refetchEmployees } = employeesQuery;
 
+  // Saves already clear the API cache; refetch so the page shows the change before resolving.
   const load = useCallback(async () => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      const [branchData, empData] = await Promise.all([fetchBranches(), fetchEmployees()]);
-      setBranches(branchData);
-      setEmployees(empData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+    await Promise.all([refetchBranches(), refetchEmployees()]);
+  }, [refetchBranches, refetchEmployees]);
 
   const handleCreateBranch = async (input: CreateBranchInput) => {
     await createBranch(input);

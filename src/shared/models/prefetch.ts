@@ -1,5 +1,65 @@
+import { queryClient } from './queryClient';
 import { fetchBranches } from './branchesApi';
+import { REFERENCE_STALE_MS, resourceKey } from '../hooks/useResource';
 import { fetchCategories, fetchProducts, fetchPromotions } from '../../features/products/models/productsApi';
+import { fetchEmployees } from '../../features/branches/models/branchesApi';
+import { fetchPaymentMethods, fetchReasonCodes } from '../../features/configuration/models/configApi';
+
+// Page code, loaded on demand. App.tsx builds its lazy routes from these, and the sidebar
+// calls them on hover so the code is usually ready before the click.
+export const pageLoaders = {
+  '/analytics': () => import('../../features/analytics/views/Analytics'),
+  '/branches': () => import('../../features/branches/views/Branches'),
+  '/products': () => import('../../features/products/views/Products'),
+  '/inventory': () => import('../../features/inventory/views/GlobalInventory'),
+  '/transactions': () => import('../../features/transactions/views/Transactions'),
+  '/configuration': () => import('../../features/configuration/views/Configuration'),
+  '/super-admin/pending': () => import('../../features/superadmin/views/PendingApprovals'),
+} as const;
+
+export type PagePath = keyof typeof pageLoaders;
+
+// Same keys and fetchers as the pages' useResource calls, so a prefetched list renders instantly.
+const resources = (branchId: string | null) => ({
+  branches: ['/identity/branches', fetchBranches] as const,
+  employees: ['/identity/employees', fetchEmployees] as const,
+  reasons: ['/reference/reason-codes', fetchReasonCodes] as const,
+  payments: ['/reference/payment-methods', fetchPaymentMethods] as const,
+  categories: ['/catalog/categories?limit=100', fetchCategories] as const,
+  products: [`/catalog/products?limit=100&branch=${branchId ?? ''}`, () => fetchProducts(branchId)] as const,
+  promotions: ['/promotion/promotions?limit=100', fetchPromotions] as const,
+});
+type ResourceName = keyof ReturnType<typeof resources>;
+
+const PAGE_DATA: Partial<Record<PagePath, ResourceName[]>> = {
+  '/branches': ['branches', 'employees'],
+  '/products': ['categories', 'products', 'promotions', 'branches'],
+  '/inventory': ['branches', 'reasons', 'employees'],
+  '/transactions': ['branches', 'reasons', 'payments'],
+  '/configuration': ['payments', 'reasons'],
+};
+
+const prefetchResources = (names: ResourceName[], branchId: string | null): void => {
+  const all = resources(branchId);
+  names.forEach((name) => {
+    const [path, fetcher] = all[name];
+    // Skipped when the cached copy is still fresh, so hovering costs nothing after the first time.
+    void queryClient.prefetchQuery({
+      queryKey: resourceKey(path),
+      queryFn: fetcher as () => Promise<unknown>,
+      staleTime: REFERENCE_STALE_MS,
+    });
+  });
+};
+
+/** Warm a page's code and its reference data (called on sidebar hover/focus). */
+export const prefetchPage = (path: string, branchId: string | null): void => {
+  const loader = pageLoaders[path as PagePath];
+  if (!loader) return;
+  void loader();
+  const names = PAGE_DATA[path as PagePath];
+  if (names) prefetchResources(names, branchId);
+};
 
 let prefetched = false;
 
@@ -7,13 +67,9 @@ export const resetAppPrefetch = (): void => {
   prefetched = false;
 };
 
-export const prefetchAppData = (): void => {
+/** After sign-in: warm the lists most pages share. */
+export const prefetchAppData = (branchId: string | null = null): void => {
   if (prefetched) return;
   prefetched = true;
-  void Promise.allSettled([
-    fetchCategories(),
-    fetchProducts(),
-    fetchPromotions(),
-    fetchBranches(),
-  ]);
+  prefetchResources(['branches', 'categories', 'products', 'promotions', 'reasons'], branchId);
 };

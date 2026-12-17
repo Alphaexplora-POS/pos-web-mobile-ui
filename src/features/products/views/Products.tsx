@@ -23,6 +23,7 @@ import Pagination from '../../../shared/components/Pagination';
 import { useUrlSection } from '../../../shared/hooks/useUrlSection';
 import { useResponsivePageSize } from '../../../shared/hooks/useResponsivePageSize';
 import ViewportTable from '../../../shared/components/ViewportTable';
+import { useChangedKeys } from '../../../shared/hooks/useChangedKeys';
 
 type CategoryModalState = { mode: 'create' } | { mode: 'edit'; category: Category } | null;
 type Section = 'products' | 'categories' | 'promotions';
@@ -81,6 +82,7 @@ const Products: React.FC = () => {
 
   const { productPage, categoriesPage, promotionsPage, variantPagination, attributePagination } = vm;
   const loading = productPage.loading && productPage.totalCount === 0;
+  const flashIds = useChangedKeys(productPage.items, (p) => p.id);
 
   const summarizeProduct = productPage.items.find((p) => p.id === summarizeProductId);
   const editingProduct = productPage.items.find((p) => p.id === editingProductId) ?? null;
@@ -321,12 +323,13 @@ const Products: React.FC = () => {
             <ProductTable
               products={productPage.items}
               categoryName={categoryName}
+              flashIds={flashIds}
               onOpen={(product) => setSummarizeProductId(product.id)}
             />
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-4">
               {productPage.items.map((product) => (
-                <li key={product.id} className="min-w-0">
+                <li key={product.id} className={`min-w-0 rounded-lg ${flashIds.has(product.id) ? 'animate-flash' : ''}`}>
                   <ProductCard
                     product={product}
                     categoryName={categoryName(product)}

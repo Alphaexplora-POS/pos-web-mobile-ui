@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
+import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import type { PaymentMethod, ReasonCode, ReasonCodeType } from '../models/configTypes';
 import {
   fetchPaymentMethods,
@@ -13,31 +14,18 @@ import {
 import { notifySuccess } from '../../../shared/utils/notify';
 
 export const useConfigViewModel = () => {
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-  const [reasonCodes, setReasonCodes] = useState<ReasonCode[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const paymentsQuery = useResource('/reference/payment-methods', fetchPaymentMethods);
+  const reasonsQuery = useResource('/reference/reason-codes', fetchReasonCodes);
+  const paymentMethods: PaymentMethod[] = paymentsQuery.data ?? [];
+  const reasonCodes: ReasonCode[] = reasonsQuery.data ?? [];
+  const isLoading = paymentsQuery.isPending || reasonsQuery.isPending;
+  const error = errorMessage(paymentsQuery.error ?? reasonsQuery.error);
+  const { refetch: refetchPayments } = paymentsQuery;
+  const { refetch: refetchReasons } = reasonsQuery;
 
   const load = useCallback(async () => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      const [payments, reasons] = await Promise.all([
-        fetchPaymentMethods(),
-        fetchReasonCodes(),
-      ]);
-      setPaymentMethods(payments);
-      setReasonCodes(reasons);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+    await Promise.all([refetchPayments(), refetchReasons()]);
+  }, [refetchPayments, refetchReasons]);
 
   const handleCreatePaymentMethod = async (name: string, type: string) => {
     await createPaymentMethod(name, type);
