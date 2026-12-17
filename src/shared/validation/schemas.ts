@@ -58,5 +58,5 @@ export const paymentMethodSchema = z.object({
 
 export const reasonCodeSchema = z.object({
   label: z.string().min(1, 'Please enter a label').max(200, 'Label is too long'),
-  type: z.enum(['refund', 'inventory']),
+  type: z.enum(['refund', 'inventory', 'cash', 'shift']),
 });

@@ -9,7 +9,7 @@ export interface PaymentMethod {
   isActive: boolean;
 }
 
-export type ReasonCodeType = 'refund' | 'inventory';
+export type ReasonCodeType = 'refund' | 'inventory' | 'cash' | 'shift';
 
 export interface ReasonCode {
   id: string;

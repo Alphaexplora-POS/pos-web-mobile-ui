@@ -13,6 +13,7 @@ export const pageLoaders = {
   '/products': () => import('../../features/products/views/Products'),
   '/inventory': () => import('../../features/inventory/views/GlobalInventory'),
   '/transactions': () => import('../../features/transactions/views/Transactions'),
+  '/terminals': () => import('../../features/terminals/views/Terminals'),
   '/configuration': () => import('../../features/configuration/views/Configuration'),
   '/super-admin/pending': () => import('../../features/superadmin/views/PendingApprovals'),
   '/super-admin/analytics-sync': () => import('../../features/superadmin/views/AnalyticsSync'),

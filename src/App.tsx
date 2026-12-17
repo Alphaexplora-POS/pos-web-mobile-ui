@@ -29,6 +29,7 @@ const Products = lazy(pageLoaders['/products']);
 const GlobalInventory = lazy(pageLoaders['/inventory']);
 const Transactions = lazy(pageLoaders['/transactions']);
 const Analytics = lazy(pageLoaders['/analytics']);
+const Terminals = lazy(pageLoaders['/terminals']);
 const Configuration = lazy(pageLoaders['/configuration']);
 import NotFound from './shared/components/NotFound';
 
@@ -145,6 +146,16 @@ const AdminApp: React.FC = () => {
               <ProtectedLayout roles={ALL_ROLES}>
                 <WithSkeleton fallback={<TransactionsSkeleton />}>
                   <Transactions />
+                </WithSkeleton>
+              </ProtectedLayout>
+            }
+          />
+          <Route
+            path="/terminals"
+            element={
+              <ProtectedLayout roles={ALL_ROLES}>
+                <WithSkeleton fallback={<BranchesSkeleton />}>
+                  <Terminals />
                 </WithSkeleton>
               </ProtectedLayout>
             }
