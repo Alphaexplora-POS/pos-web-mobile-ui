@@ -15,6 +15,7 @@ export const pageLoaders = {
   '/transactions': () => import('../../features/transactions/views/Transactions'),
   '/configuration': () => import('../../features/configuration/views/Configuration'),
   '/super-admin/pending': () => import('../../features/superadmin/views/PendingApprovals'),
+  '/super-admin/analytics-sync': () => import('../../features/superadmin/views/AnalyticsSync'),
 } as const;
 
 export type PagePath = keyof typeof pageLoaders;

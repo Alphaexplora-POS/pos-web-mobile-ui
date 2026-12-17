@@ -32,6 +32,7 @@ const ITEMS: SidebarItem[] = [
   { to: '/transactions', label: 'Transaction History', short: 'Sales', icon: 'transactions', roles: STAFF },
   { to: '/configuration', label: 'Settings', short: 'Settings', icon: 'config', roles: STAFF },
   { to: '/super-admin/pending', label: 'Pending Approvals', short: 'Approvals', icon: 'branches', roles: ['superadmin'] },
+  { to: '/super-admin/analytics-sync', label: 'Analytics Sync', short: 'Sync', icon: 'analytics', roles: ['superadmin'] },
 ];
 
 /** The four pages used most on the counter-side of the day get a phone tab; the rest live under More. */
