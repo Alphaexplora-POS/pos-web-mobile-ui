@@ -13,6 +13,8 @@ export interface Product {
   imageUrl?: string | null;
   categoryId: string;
   isActive: boolean;
+  /** Number of variants, when the list endpoint includes them. */
+  variantCount?: number;
 }
 
 export interface ProductVariant {

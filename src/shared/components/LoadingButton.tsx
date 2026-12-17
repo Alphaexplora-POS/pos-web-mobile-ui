@@ -5,13 +5,14 @@ interface LoadingButtonProps {
   className?: string;
   type?: 'submit' | 'button';
   onClick?: () => void;
+  disabled?: boolean;
 }
 
-const LoadingButton: React.FC<LoadingButtonProps> = ({ loading, loadingLabel, children, className = '', type = 'submit', onClick }) => {
+const LoadingButton: React.FC<LoadingButtonProps> = ({ loading, loadingLabel, children, className = '', type = 'submit', onClick, disabled = false }) => {
   return (
     <button
       type={type}
-      disabled={loading}
+      disabled={loading || disabled}
       onClick={onClick}
       className={`bg-brand text-white px-4 py-2 rounded-md hover:bg-brand-dark transition-colors disabled:opacity-70 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 ${className}`}
     >

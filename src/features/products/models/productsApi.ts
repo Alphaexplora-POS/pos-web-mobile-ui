@@ -80,6 +80,7 @@ const toProduct = (raw: RawProduct): Product => ({
   imageUrl: raw.imageUrl ?? undefined,
   categoryId: raw.categoryId,
   isActive: raw.isActive,
+  variantCount: raw.variants ? raw.variants.length : undefined,
 });
 
 const toVariant = (raw: RawVariant): ProductVariant => ({
