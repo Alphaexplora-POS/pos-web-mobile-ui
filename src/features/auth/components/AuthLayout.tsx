@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import BrandLogo from '../../../shared/components/BrandLogo';
+
+/** Public website (steward-pos-website, a separate app). Unset = no back link, e.g. offline installs. */
+const WEBSITE_URL = (import.meta.env.VITE_WEBSITE_URL ?? '').trim();
 
 interface AuthLayoutProps {
   title: string;
@@ -53,11 +55,13 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, footer, childr
             <div className="mt-8 border-t border-line pt-6 text-sm text-ink-muted">{footer}</div>
           </div>
         </div>
-        <p className="mt-6 text-center text-sm">
-          <Link to="/" className="font-medium text-ink-secondary underline-offset-4 hover:text-navy hover:underline">
-            ← Back to the Steward POS website
-          </Link>
-        </p>
+        {WEBSITE_URL && (
+          <p className="mt-6 text-center text-sm">
+            <a href={WEBSITE_URL} className="font-medium text-ink-secondary underline-offset-4 hover:text-navy hover:underline">
+              ← Back to the Steward POS website
+            </a>
+          </p>
+        )}
       </div>
     </div>
   );

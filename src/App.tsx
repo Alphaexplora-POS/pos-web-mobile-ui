@@ -33,15 +33,6 @@ const Terminals = lazy(pageLoaders['/terminals']);
 const Configuration = lazy(pageLoaders['/configuration']);
 import NotFound from './shared/components/NotFound';
 
-// Public website: its own chunk (landing feature), never downloaded by the admin, and the admin's
-// page code is never downloaded by website visitors.
-const landing = () => import('./features/landing');
-const SiteLayout = lazy(() => landing().then((m) => ({ default: m.SiteLayout })));
-const HomePage = lazy(() => landing().then((m) => ({ default: m.HomePage })));
-const AboutPage = lazy(() => landing().then((m) => ({ default: m.AboutPage })));
-const ServicesPage = lazy(() => landing().then((m) => ({ default: m.ServicesPage })));
-const ContactPage = lazy(() => landing().then((m) => ({ default: m.ContactPage })));
-
 const ALL_ROLES: Role[] = ['owner', 'area_manager', 'branch_manager'];
 
 const HomeRedirect: React.FC = () => {
@@ -197,25 +188,9 @@ const AdminApp: React.FC = () => {
   );
 };
 
-const SiteFallback: React.FC = () => <div className="min-h-screen bg-parchment" />;
-
 const App: React.FC = () => (
   <AuthProvider>
-    <Routes>
-      <Route
-        element={
-          <Suspense fallback={<SiteFallback />}>
-            <SiteLayout />
-          </Suspense>
-        }
-      >
-        <Route index element={<HomePage />} />
-        <Route path="about" element={<AboutPage />} />
-        <Route path="services" element={<ServicesPage />} />
-        <Route path="contact" element={<ContactPage />} />
-      </Route>
-      <Route path="*" element={<AdminApp />} />
-    </Routes>
+    <AdminApp />
   </AuthProvider>
 );
 

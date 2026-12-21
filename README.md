@@ -18,6 +18,15 @@ internal). Each file is a pared-down overview — read them for context before c
 | `notes/rules.md` | Project conventions/rules. |
 | `notes/Frontend_UI_Changes_TL_Review.md` | UI change review notes. |
 
+## Public website
+
+The informational website (Home / About / Services / Contact) lives in its own repo,
+`steward-pos-website`, so this backoffice can be installed and run on `localhost` without it.
+Opening `/` here goes straight to sign in (or the dashboard when signed in).
+
+Set `VITE_WEBSITE_URL` to show a "Back to the Steward POS website" link on the sign-in and
+register pages; leave it unset (e.g. offline installs) to hide it.
+
 ## Repository layout
 
 MVVM-style structure: feature pages live under `src/features/<name>/` split into
