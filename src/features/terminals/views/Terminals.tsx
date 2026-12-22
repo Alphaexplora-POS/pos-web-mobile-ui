@@ -12,12 +12,25 @@ import { OR_LOW_THRESHOLD } from '../models/terminalTypes';
 import TerminalForm from './TerminalForm';
 import OrSeriesForm from './OrSeriesForm';
 import ForceCloseDialog from './ForceCloseDialog';
+import PairTabletDialog from './PairTabletDialog';
+import StatusBadge from './StatusBadge';
+import DayStatus from './DayStatus';
+import EndOfDayDialog from './EndOfDayDialog';
+import ReadingHistoryDialog from './ReadingHistoryDialog';
+import EndOfDaySettingsForm from './EndOfDaySettingsForm';
+import { formatBusinessDate, formatCutoff, formatMoney } from '../models/readingFormat';
+import { useEndOfDaySettings } from '../viewModels/useReadings';
 
 type Dialog =
   | { kind: 'register' }
+  | { kind: 'settings' }
+  | { kind: 'day'; row: TerminalRow }
+  | { kind: 'history'; row: TerminalRow }
   | { kind: 'edit'; row: TerminalRow }
   | { kind: 'series'; row: TerminalRow }
   | { kind: 'force'; row: TerminalRow }
+  | { kind: 'pair'; row: TerminalRow }
+  | { kind: 'unpair'; row: TerminalRow }
   | { kind: 'toggle'; row: TerminalRow };
 
 const formatTime = (iso: string | null): string => {
@@ -26,28 +39,16 @@ const formatTime = (iso: string | null): string => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 
-const Badge: React.FC<{ tone: 'ok' | 'warn' | 'muted' | 'bad'; children: React.ReactNode }> = ({ tone, children }) => (
-  <span
-    className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
-      tone === 'ok'
-        ? 'bg-green-100 text-green-800'
-        : tone === 'warn'
-          ? 'bg-amber-100 text-amber-800'
-          : tone === 'bad'
-            ? 'bg-error/10 text-error'
-            : 'bg-canvas text-ink-muted'
-    }`}
-  >
-    {children}
-  </span>
-);
-
-const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode; danger?: boolean }> = ({ onClick, children, danger = false }) => (
+const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode; danger?: boolean; primary?: boolean }> = ({ onClick, children, danger = false, primary = false }) => (
   <button
     type="button"
     onClick={onClick}
     className={`text-sm px-3 py-1 rounded-md border transition-colors ${
-      danger ? 'border-error text-error hover:bg-error/5' : 'border-line text-ink-secondary hover:bg-canvas'
+      primary
+        ? 'border-brand bg-brand text-white hover:bg-brand-dark'
+        : danger
+          ? 'border-error text-error hover:bg-error/5'
+          : 'border-line text-ink-secondary hover:bg-canvas'
     }`}
   >
     {children}
@@ -56,18 +57,29 @@ const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode; dang
 
 const orBadge = (row: TerminalRow) => {
   const t = row.terminal;
-  if (!t.orSeries) return <Badge tone="warn">No OR series</Badge>;
+  if (!t.orSeries) return <StatusBadge tone="warn">No OR series</StatusBadge>;
   const left = t.orRemaining ?? 0;
-  if (left === 0) return <Badge tone="bad">Range used up</Badge>;
-  if (left <= OR_LOW_THRESHOLD) return <Badge tone="warn">{left.toLocaleString()} left</Badge>;
-  return <Badge tone="ok">{left.toLocaleString()} left</Badge>;
+  if (left === 0) return <StatusBadge tone="bad">Range used up</StatusBadge>;
+  if (left <= OR_LOW_THRESHOLD) return <StatusBadge tone="warn">{left.toLocaleString()} left</StatusBadge>;
+  return <StatusBadge tone="ok">{left.toLocaleString()} left</StatusBadge>;
 };
 
 const Terminals: React.FC = () => {
   const vm = useTerminalsViewModel();
+  const { data: endOfDay } = useEndOfDaySettings(vm.branchId);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const close = () => setDialog(null);
+  const close = () => {
+    setDialog(null);
+    vm.setIsPairing(false);
+  };
+  const openPairing = (row: TerminalRow) => {
+    setDialog({ kind: 'pair', row });
+    vm.setIsPairing(true);
+  };
   const noBranch = vm.branchId === '';
+  const slipHeader = (row: TerminalRow) => ({
+    business: vm.businessName, branch: vm.branchName, terminal: row.terminal.name, min: row.terminal.min,
+  });
 
   const actions = (
     <button
@@ -96,6 +108,19 @@ const Terminals: React.FC = () => {
           </div>
         )}
 
+        {endOfDay && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-secondary">
+            <span>
+              Business day starts at <span className="font-medium text-ink-primary">{formatCutoff(endOfDay.dayCutoff)}</span>
+              {endOfDay.nextDayCutoff && ` (${formatCutoff(endOfDay.nextDayCutoff)} from ${formatBusinessDate(endOfDay.nextDayCutoffFrom)})`}
+            </span>
+            <span>
+              Cash difference that needs a note: <span className="font-medium text-ink-primary">{formatMoney(endOfDay.cashVarianceLimit)}</span>
+            </span>
+            {vm.isTenantWide && <RowButton onClick={() => setDialog({ kind: 'settings' })}>Change</RowButton>}
+          </div>
+        )}
+
         {vm.error ? (
           <ErrorState message={vm.error instanceof Error ? vm.error.message : 'Could not load terminals'} onRetry={vm.reload} />
         ) : vm.isLoading ? (
@@ -119,29 +144,37 @@ const Terminals: React.FC = () => {
                   const { terminal: t, status: s } = row;
                   return (
                     <tr key={t.id} className="border-b border-line last:border-0 align-top">
-                      <td className="py-3 pl-4">
+                      <td className="py-3 pl-4 pr-4">
                         <div className="font-medium text-ink-primary">
-                          {t.name} {!t.isActive && <Badge tone="muted">Deactivated</Badge>}
+                          {t.name} {!t.isActive && <StatusBadge tone="muted">Deactivated</StatusBadge>}
                         </div>
                         <div className="text-xs text-ink-muted font-mono">MIN {t.min ?? 'not set'}</div>
-                        <div className="text-xs text-ink-muted">{t.deviceId ? 'Tablet linked' : 'No tablet linked yet'}</div>
+                        <div className="mt-1">
+                          {t.isPaired ? <StatusBadge tone="ok">Tablet paired</StatusBadge> : <StatusBadge tone="warn">No tablet paired</StatusBadge>}
+                        </div>
+                        {t.isPaired && (
+                          <div className="mt-1 text-xs text-ink-muted">
+                            {formatTime(t.pairedAt)}
+                            {t.pairedByName ? ` by ${t.pairedByName}` : ''}
+                          </div>
+                        )}
                       </td>
-                      <td className="py-3">
+                      <td className="py-3 pr-4">
                         {s?.status === 'open' ? (
                           <>
-                            <Badge tone="ok">Open</Badge>
+                            <StatusBadge tone="ok">Open</StatusBadge>
                             <div className="mt-1 text-ink-secondary">{s.cashier}</div>
                             <div className="text-xs text-ink-muted">since {formatTime(s.shiftStartedAt)}</div>
                           </>
                         ) : (
-                          <Badge tone="muted">No open shift</Badge>
+                          <StatusBadge tone="muted">No open shift</StatusBadge>
                         )}
                       </td>
-                      <td className="py-3">
-                        {s?.zDoneToday ? <Badge tone="ok">Z-reading done</Badge> : <Badge tone="muted">Not yet today</Badge>}
+                      <td className="py-3 pr-4">
+                        {s?.day && <DayStatus day={s.day} />}
                         <div className="mt-1 text-xs text-ink-muted">Z #{t.zCounter} so far</div>
                       </td>
-                      <td className="py-3">
+                      <td className="py-3 pr-4">
                         {orBadge(row)}
                         {t.orSeries && (
                           <div className="mt-1 text-xs text-ink-muted font-mono">
@@ -151,6 +184,18 @@ const Terminals: React.FC = () => {
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex flex-wrap justify-end gap-2">
+                          {s?.day?.businessDate && (
+                            <RowButton primary={s.day.state === 'awaiting_z'} onClick={() => setDialog({ kind: 'day', row })}>
+                              End of day
+                            </RowButton>
+                          )}
+                          <RowButton onClick={() => setDialog({ kind: 'history', row })}>Readings</RowButton>
+                          {t.isActive && <RowButton onClick={() => openPairing(row)}>{t.isPaired ? 'Pair another tablet' : 'Pair tablet'}</RowButton>}
+                          {t.isPaired && (
+                            <RowButton danger onClick={() => setDialog({ kind: 'unpair', row })}>
+                              Unpair
+                            </RowButton>
+                          )}
                           <RowButton onClick={() => setDialog({ kind: 'series', row })}>{t.orSeries ? 'Renew OR series' : 'Set OR series'}</RowButton>
                           <RowButton onClick={() => setDialog({ kind: 'edit', row })}>Edit</RowButton>
                           {s?.status === 'open' && s.sessionId && (
@@ -198,6 +243,52 @@ const Terminals: React.FC = () => {
             onConfirm={(reasonId) => vm.forceClose(dialog.row.status!.sessionId as string, reasonId)}
           />
         </Modal>
+      )}
+      {dialog?.kind === 'settings' && endOfDay && (
+        <Modal title={`End of day: ${vm.branchName}`} onClose={close} size="sm">
+          <EndOfDaySettingsForm settings={endOfDay} onClose={close} onSubmit={vm.saveEndOfDay} />
+        </Modal>
+      )}
+      {dialog?.kind === 'day' && (
+        <Modal title={`End of day: ${dialog.row.terminal.name}`} onClose={close} size="lg">
+          <EndOfDayDialog
+            terminalId={dialog.row.terminal.id}
+            header={slipHeader(dialog.row)}
+            onRunZ={(countedCash) => vm.runZ(dialog.row.terminal.id, countedCash)}
+            onReopen={() => vm.reopenDay(dialog.row.terminal.id)}
+            onForceClose={({ sessionId, cashier }) => {
+              // from the dialog, which may know of a newer shift than the list does
+              const { terminal, status } = dialog.row;
+              if (status) setDialog({ kind: 'force', row: { terminal, status: { ...status, sessionId, cashier } } });
+            }}
+            onClose={close}
+          />
+        </Modal>
+      )}
+      {dialog?.kind === 'history' && (
+        <Modal title={`Readings: ${dialog.row.terminal.name}`} onClose={close} size="xl">
+          <ReadingHistoryDialog terminalId={dialog.row.terminal.id} header={slipHeader(dialog.row)} />
+        </Modal>
+      )}
+      {dialog?.kind === 'pair' && (
+        <Modal title={`Pair tablet: ${dialog.row.terminal.name}`} onClose={close} size="sm">
+          <PairTabletDialog
+            terminal={vm.rows.find((r) => r.terminal.id === dialog.row.terminal.id)?.terminal ?? dialog.row.terminal}
+            onRequestCode={() => vm.requestPairingCode(dialog.row.terminal.id)}
+            onClose={close}
+          />
+        </Modal>
+      )}
+      {dialog?.kind === 'unpair' && (
+        <ConfirmModal
+          title="Unpair tablet"
+          message={`The tablet on ${dialog.row.terminal.name} will be signed out right away. Use this for a lost or replaced tablet. Sales it has not synced yet stay on it until it is paired again.`}
+          confirmLabel="Unpair"
+          onClose={close}
+          onConfirm={async () => {
+            if (await vm.unpair(dialog.row.terminal.id)) close();
+          }}
+        />
       )}
       {dialog?.kind === 'toggle' && (
         <ConfirmModal

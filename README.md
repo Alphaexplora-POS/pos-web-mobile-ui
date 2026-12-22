@@ -43,8 +43,14 @@ src/
    ├─ inventory/      # global inventory + audit
    ├─ transactions/   # transaction history + refunds
    ├─ analytics/      # dashboards + top products
+   ├─ terminals/      # terminals, OR series, pairing, end of day (Z), X/Z history
    └─ configuration/  # payment methods + reason codes
 ```
+
+**End of day (Terminals page).** Owners, area managers and branch managers see which terminals wait for a
+Z-reading, run it, reopen a day ended by mistake, and print past X- and Z-readings. The branch's cut-off and
+cash difference limit are changed there by owners and area managers. The rules live in the backend:
+`pos-backend-v1/docs/day-close.md`. Printed slips (`readingSlip.ts`) mirror the tablet's `ReadingSlip.kt`.
 
 The mobile app's color scheme is ported here: brand teal `#01A2AD`, navy `#1B2A47`, and the
 full pill palette are defined as Tailwind tokens in `tailwind.config.js` (`brand`, `navy`,

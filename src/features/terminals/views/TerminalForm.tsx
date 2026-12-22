@@ -69,7 +69,7 @@ const TerminalForm: React.FC<TerminalFormProps> = ({ initial, onSubmit, onClose 
             className="mt-1 w-full rounded border border-line px-3 py-2 font-mono"
           />
           <p className="mt-1 text-xs text-ink-muted">
-            Leave blank: the tablet links itself to this terminal the first time a cashier signs in on it.
+            Leave blank: it is filled in when you pair a tablet with this terminal.
           </p>
         </div>
       )}

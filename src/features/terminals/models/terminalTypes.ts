@@ -1,3 +1,5 @@
+import type { TerminalDay } from './readingTypes';
+
 export interface Terminal {
   id: string;
   branchId: string;
@@ -6,6 +8,10 @@ export interface Terminal {
   /** BIR Machine Identification Number. */
   min: string | null;
   isActive: boolean;
+  /** A tablet holds an access token for this terminal. */
+  isPaired: boolean;
+  pairedAt: string | null;
+  pairedByName: string | null;
   orSeries: string | null;
   orRangeStart: number | null;
   orRangeEnd: number | null;
@@ -30,6 +36,7 @@ export interface TerminalStatus {
   cashier: string | null;
   shiftStartedAt: string | null;
   zDoneToday: boolean;
+  day: TerminalDay;
 }
 
 export interface RegisterTerminalInput {
@@ -37,6 +44,13 @@ export interface RegisterTerminalInput {
   name: string;
   min: string;
   deviceId?: string;
+}
+
+/** One-time code typed on the tablet. The server keeps only a hash, so it cannot be shown again. */
+export interface PairingCode {
+  terminalId: string;
+  code: string;
+  expiresAt: string;
 }
 
 export interface OrSeriesInput {

@@ -17,7 +17,6 @@ interface RawEmployee {
   firstName: string;
   lastName: string;
   role: string;
-  pin: string;
   isActive: boolean;
 }
 
@@ -31,7 +30,6 @@ const toEmployee = (raw: RawEmployee): Employee => ({
   email: '',
   role: toRole(raw.role),
   branchId: raw.branchId,
-  pin: raw.pin,
   isActive: raw.isActive,
 });
 

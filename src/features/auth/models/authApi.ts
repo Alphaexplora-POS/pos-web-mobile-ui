@@ -1,6 +1,7 @@
 import type { AuthSession, LoginInput, Profile, RegisterInput } from './authTypes';
 import { buildSession } from './session';
 import { API_BASE_URL as API_BASE } from '../../../shared/models/apiConfig';
+import { errorText, unwrapData } from '../../../shared/models/apiResponse';
 
 export class AuthError extends Error {
   status: number;
@@ -11,13 +12,6 @@ export class AuthError extends Error {
     this.status = status;
   }
 }
-
-const unwrap = (data: unknown): unknown => {
-  if (data && typeof data === 'object' && 'data' in data && typeof (data as { data: unknown }).data === 'object') {
-    return (data as { data: unknown }).data;
-  }
-  return data;
-};
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -36,10 +30,7 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
     data = undefined;
   }
   if (!res.ok) {
-    const payload = data as { message?: unknown } | undefined;
-    const message = typeof payload?.message === 'string' && payload.message
-      ? payload.message
-      : `The API request failed (HTTP ${res.status}). Please try again.`;
+    const message = errorText(data) ?? `The API request failed (HTTP ${res.status}). Please try again.`;
     if (res.status === 401 || res.status === 403) {
       throw new AuthError(message, res.status);
     }
@@ -48,7 +39,7 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   if (!data || typeof data !== 'object') {
     throw new Error('The API returned an unexpected response. Please try again.');
   }
-  return unwrap(data) as T;
+  return unwrapData<T>(data);
 };
 
 const postJson = <T>(path: string, body: unknown): Promise<T> =>

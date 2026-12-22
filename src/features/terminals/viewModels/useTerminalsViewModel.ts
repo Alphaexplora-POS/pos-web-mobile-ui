@@ -6,17 +6,22 @@ import { useRole } from '../../../shared/hooks/useRole';
 import { useResource } from '../../../shared/hooks/useResource';
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import {
+  createPairingCode,
   fetchShiftReasons,
   fetchTerminals,
   fetchTerminalStatus,
   forceCloseSession,
   registerTerminal,
   saveOrSeries,
+  unpairTerminal,
   updateTerminal,
 } from '../models/terminalsApi';
-import type { OrSeriesInput, RegisterTerminalInput, Terminal, TerminalStatus } from '../models/terminalTypes';
+import { reopenTerminalDay, runZReading, updateEndOfDaySettings } from '../models/readingsApi';
+import type { EndOfDayPatch, ZReading } from '../models/readingTypes';
+import type { OrSeriesInput, PairingCode, RegisterTerminalInput, Terminal, TerminalStatus } from '../models/terminalTypes';
 
-const KEY = ['terminals'] as const;
+/** Everything on the Terminals page sits under this key, so one refresh covers it. */
+export const TERMINALS_KEY = ['terminals'] as const;
 
 /** One row per terminal: its registration (callflows 1.x) plus what it is doing right now (3.7a). */
 export interface TerminalRow {
@@ -38,28 +43,32 @@ export const useTerminalsViewModel = () => {
     if (isTenantWide && !pickedBranchId && branches.data?.length) setPickedBranchId(branches.data[0].id);
   }, [isTenantWide, pickedBranchId, branches.data]);
 
+  // Set while the pairing dialog is open, so the page notices when a tablet uses the code.
+  const [isPairing, setIsPairing] = useState(false);
+
   const terminals = useQuery({
-    queryKey: [...KEY, 'list', branchId],
+    queryKey: [...TERMINALS_KEY, 'list', branchId],
     queryFn: () => fetchTerminals(branchId),
     enabled: branchId !== '',
     staleTime: 15_000,
+    refetchInterval: isPairing ? 3_000 : false,
   });
   // Shift state changes while the page is open (a cashier signs in, a shift closes), so keep it fresh.
   const status = useQuery({
-    queryKey: [...KEY, 'status', branchId],
+    queryKey: [...TERMINALS_KEY, 'status', branchId],
     queryFn: () => fetchTerminalStatus(branchId),
     enabled: branchId !== '',
     refetchInterval: 30_000,
     staleTime: 10_000,
   });
-  const reasons = useQuery({ queryKey: [...KEY, 'shift-reasons'], queryFn: fetchShiftReasons, staleTime: 5 * 60_000 });
+  const reasons = useQuery({ queryKey: [...TERMINALS_KEY, 'shift-reasons'], queryFn: fetchShiftReasons, staleTime: 5 * 60_000 });
 
   const rows: TerminalRow[] = useMemo(() => {
     const byId = new Map((status.data ?? []).map((s) => [s.terminalId, s]));
     return (terminals.data ?? []).map((terminal) => ({ terminal, status: byId.get(terminal.id) ?? null }));
   }, [terminals.data, status.data]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: KEY });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: TERMINALS_KEY });
 
   // apiRequest already toasts API errors for non-GET calls; these return false so the View keeps its dialog open.
   const run = async (work: () => Promise<unknown>, done: string): Promise<boolean> => {
@@ -82,10 +91,33 @@ export const useTerminalsViewModel = () => {
     mutationFn: (v: { sessionId: string; reasonCodeId: string }) => forceCloseSession(v.sessionId, v.reasonCodeId),
   });
 
+  const unpairMutation = useMutation({ mutationFn: unpairTerminal });
+
+  /** The saved reading, or null when the server refused (the page is refreshed either way: the day may have moved on). */
+  const runZ = async (terminalId: string, countedCash?: number): Promise<ZReading | null> => {
+    try {
+      return await runZReading(terminalId, countedCash);
+    } catch {
+      return null;
+    } finally {
+      void refresh();
+    }
+  };
+
+  const requestPairingCode = async (id: string): Promise<PairingCode | null> => {
+    try {
+      return await createPairingCode(id);
+    } catch {
+      return null; // apiRequest already showed the error
+    }
+  };
+
   return {
     branches: branches.data ?? [],
     isTenantWide,
     branchId,
+    branchName: branches.data?.find((b) => b.id === branchId)?.name ?? '',
+    businessName: session?.tenantName ?? '',
     setBranchId: setPickedBranchId,
     rows,
     shiftReasons: reasons.data ?? [],
@@ -93,12 +125,18 @@ export const useTerminalsViewModel = () => {
     error: terminals.error ?? status.error ?? branches.error,
     reload: refresh,
     busy:
-      registerMutation.isPending || seriesMutation.isPending || updateMutation.isPending || forceCloseMutation.isPending,
+      registerMutation.isPending || seriesMutation.isPending || updateMutation.isPending || forceCloseMutation.isPending || unpairMutation.isPending,
     register: (input: RegisterTerminalInput) => run(() => registerMutation.mutateAsync(input), 'Terminal registered'),
     saveSeries: (id: string, input: OrSeriesInput) =>
       run(() => seriesMutation.mutateAsync({ id, input }), 'OR series saved. The terminal is active on the new range'),
     update: (id: string, patch: { name?: string; min?: string; isActive?: boolean }) =>
       run(() => updateMutation.mutateAsync({ id, patch }), 'Terminal updated'),
+    runZ,
+    reopenDay: (id: string) => run(() => reopenTerminalDay(id), 'Selling reopened. The next shift can start on the tablet'),
+    saveEndOfDay: (patch: EndOfDayPatch) => run(() => updateEndOfDaySettings(branchId, patch), 'End-of-day settings saved'),
+    setIsPairing,
+    requestPairingCode,
+    unpair: (id: string) => run(() => unpairMutation.mutateAsync(id), 'Tablet unpaired'),
     forceClose: (sessionId: string, reasonCodeId: string) =>
       run(() => forceCloseMutation.mutateAsync({ sessionId, reasonCodeId }), 'Shift force-closed'),
   };

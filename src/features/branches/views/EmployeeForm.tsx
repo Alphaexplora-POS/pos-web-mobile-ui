@@ -21,7 +21,6 @@ interface EmployeeFormProps {
     name: string;
     role: EmployeeRole;
     branchId: string;
-    pin: string;
   };
 }
 
@@ -31,7 +30,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
   const [branchId, setBranchId] = useState(initial?.branchId ?? branches[0]?.id ?? '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [pin, setPin] = useState(initial?.pin ?? '');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -53,7 +52,8 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
       toast.error(message);
       return;
     }
-    const check = employeeSchema.safeParse({
+    // The server never sends a PIN back, so an empty field while editing means "keep the current one".
+    const check = (isEditing && pin === '' ? employeeSchema.omit({ pin: true }) : employeeSchema).safeParse({
       name,
       role,
       branchId,
@@ -190,16 +190,16 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
         </>
       )}
       <div>
-        <label className="block text-sm text-ink-secondary">Set PIN</label>
+        <label className="block text-sm text-ink-secondary">{isEditing ? 'New PIN (optional)' : 'Set PIN'}</label>
         <input
           value={pin}
           onChange={(e) => setPin(sanitizeInteger(e.target.value).slice(0, 4))}
           maxLength={4}
           inputMode="numeric"
-          required
+          required={!isEditing}
           className="mt-1 w-full rounded border border-line px-3 py-2"
         />
-        <p className="text-xs text-ink-muted mt-1">Exactly 4 digits, unique per branch.</p>
+        <p className="text-xs text-ink-muted mt-1">{isEditing ? 'Leave blank to keep the current PIN. ' : ''}Exactly 4 digits, unique per branch.</p>
       </div>
       <LoadingButton loading={submitting} loadingLabel={isEditing ? 'Saving…' : 'Adding…'}>
         {isEditing ? 'Save Changes' : 'Add Employee'}

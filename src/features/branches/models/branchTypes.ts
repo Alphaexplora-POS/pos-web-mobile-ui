@@ -8,7 +8,6 @@ export interface Employee {
   email: string;
   role: EmployeeRole;
   branchId: string;
-  pin: string;
   isActive: boolean;
 }
 

@@ -1,5 +1,5 @@
 import { apiRequest } from '../../../shared/models/apiClient';
-import type { OrSeriesInput, RegisterTerminalInput, ShiftReason, Terminal, TerminalStatus } from './terminalTypes';
+import type { OrSeriesInput, PairingCode, RegisterTerminalInput, ShiftReason, Terminal, TerminalStatus } from './terminalTypes';
 
 export const fetchTerminals = (branchId: string): Promise<Terminal[]> =>
   apiRequest<Terminal[]>(`/identity/terminals?branchId=${encodeURIComponent(branchId)}`);
@@ -20,6 +20,13 @@ export const updateTerminal = (
   patch: { name?: string; min?: string; isActive?: boolean },
 ): Promise<Terminal> =>
   apiRequest<Terminal>(`/identity/terminals/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+
+export const createPairingCode = (id: string): Promise<PairingCode> =>
+  apiRequest<PairingCode>(`/identity/terminals/${id}/pairing-code`, { method: 'POST' });
+
+/** Signs the tablet out for good; it needs a new code to be used again. */
+export const unpairTerminal = (id: string): Promise<Terminal> =>
+  apiRequest<Terminal>(`/identity/terminals/${id}/unpair`, { method: 'POST' });
 
 /** Callflow 1.2 */
 export const saveOrSeries = (id: string, input: OrSeriesInput): Promise<Terminal> =>

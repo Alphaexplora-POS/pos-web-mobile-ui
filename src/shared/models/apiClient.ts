@@ -1,11 +1,8 @@
 import { toast } from 'sonner';
 import { notifySessionExpired } from '../../features/auth/sessionExpiry';
 import { API_BASE_URL as API_BASE } from './apiConfig';
+import { errorText, unwrapData } from './apiResponse';
 import { queryClient } from './queryClient';
-
-interface ApiErrorResponse {
-  message?: string;
-}
 
 // One cache for the whole app: GETs made with `cache: true` are stored in the React Query
 // client under ['api', 'GET <path>'], next to the useQuery / useResource data, so a single
@@ -46,13 +43,6 @@ export const clearApiCache = (): void => {
   queryClient.removeQueries({ queryKey: ['api'] });
 };
 
-export const unwrapData = <T>(data: unknown): T => {
-  if (data && typeof data === 'object' && 'data' in data && typeof (data as { data: unknown }).data === 'object') {
-    return (data as { data: T }).data;
-  }
-  return data as T;
-};
-
 export interface ApiRequestOptions extends Omit<RequestInit, 'cache'> {
   cache?: boolean;
   cacheTtlMs?: number;
@@ -87,11 +77,7 @@ const doFetch = async <T>(path: string, init: RequestInit, generation: number): 
   });
   const data = await parseAsJson(res);
   if (!res.ok) {
-    const payload = data as ApiErrorResponse | undefined;
-    const message =
-      typeof payload?.message === 'string' && payload.message
-        ? payload.message
-        : 'The API request failed (HTTP ' + res.status + '). Please try again.';
+    const message = errorText(data) ?? 'The API request failed (HTTP ' + res.status + '). Please try again.';
     if (res.status === 401) {
       if (generation === cacheGeneration) notifySessionExpired();
       throw new Error(message);
