@@ -44,6 +44,7 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
               <th className="py-3 text-left font-semibold text-ink-muted">SKU</th>
               <th className="py-3 text-left font-semibold text-ink-muted">Qty</th>
               <th className="py-3 text-left font-semibold text-ink-muted">Unit Price</th>
+              {transaction.vatRemoved > 0 && <th className="py-3 text-left font-semibold text-ink-muted">Less VAT</th>}
               <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Discount</th>
             </tr>
           </thead>
@@ -54,21 +55,40 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
                 <td className="py-3.5">{item.variantSku}</td>
                 <td className="py-3.5">{item.quantity}</td>
                 <td className="py-3.5">{formatAmount(item.unitPrice)}</td>
+                {transaction.vatRemoved > 0 && <td className="py-3.5">{formatAmount(item.vatRemoved)}</td>}
                 <td className="py-3.5 pr-4">{formatAmount(item.discount)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {transaction.discountIdNumber && (
+        <p className="mt-4 text-sm text-ink-secondary">
+          {transaction.discountLabel} ID No.: <span className="font-medium text-ink-primary">{transaction.discountIdNumber}</span>
+          {transaction.discountHolder ? <> {'· '}Name: <span className="font-medium text-ink-primary">{transaction.discountHolder}</span></> : null}
+        </p>
+      )}
       <div className="mt-4 border-t border-line pt-4 grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
         <div>
           <p className="text-ink-muted">Subtotal</p>
           <p className="font-medium text-ink-primary">{formatAmount(transaction.subtotal)}</p>
         </div>
         <div>
-          <p className="text-ink-muted">Discounts</p>
+          <p className="text-ink-muted">{transaction.discountLabel ?? 'Discounts'}</p>
           <p className="font-medium text-ink-primary">-{formatAmount(transaction.discountTotal)}</p>
         </div>
+        {transaction.vatRemoved > 0 && (
+          <>
+            <div>
+              <p className="text-ink-muted">Less VAT</p>
+              <p className="font-medium text-ink-primary">-{formatAmount(transaction.vatRemoved)}</p>
+            </div>
+            <div>
+              <p className="text-ink-muted">VAT-exempt sales</p>
+              <p className="font-medium text-ink-primary">{formatAmount(transaction.vatExemptSales)}</p>
+            </div>
+          </>
+        )}
         <div>
           <p className="text-ink-muted">Payment</p>
           <p className="font-medium text-ink-primary">{transaction.paymentMethod}</p>

@@ -28,6 +28,14 @@ export const invalidateAttributeCache = (productId: string): void => {
   invalidateCache(`GET /catalog/products/${productId}/attributes`);
 };
 
+interface RawCategory {
+  id: string;
+  name: string;
+  parentId: string | null;
+  isActive: boolean;
+  scPwdEligible?: boolean | null;
+}
+
 interface RawProduct {
   id: string;
   tenantId: string;
@@ -38,6 +46,7 @@ interface RawProduct {
   imageUrl: string | null;
   hasVariants: boolean;
   isActive: boolean;
+  scPwdEligible?: boolean | null;
   createdAt: string;
   updatedAt: string;
   variants?: RawVariant[];
@@ -65,11 +74,12 @@ interface RawAttribute {
   attributeValue: string;
 }
 
-const toCategory = (raw: { id: string; name: string; parentId: string | null; isActive: boolean }): Category => ({
+const toCategory = (raw: RawCategory): Category => ({
   id: raw.id,
   name: raw.name,
   parentId: raw.parentId,
   isActive: raw.isActive,
+  scPwdEligible: raw.scPwdEligible ?? null,
 });
 
 const toProduct = (raw: RawProduct): Product => ({
@@ -80,6 +90,7 @@ const toProduct = (raw: RawProduct): Product => ({
   imageUrl: raw.imageUrl ?? undefined,
   categoryId: raw.categoryId,
   isActive: raw.isActive,
+  scPwdEligible: raw.scPwdEligible ?? null,
   variantCount: raw.variants ? raw.variants.length : undefined,
 });
 
@@ -115,7 +126,7 @@ const toPromotion = (raw: Promotion & { applicableItems?: Promotion['applicableI
 });
 
 export const getCachedCategories = (): Category[] => {
-  const data = getCache<{ categories: { id: string; name: string; parentId: string | null; isActive: boolean }[] }>(
+  const data = getCache<{ categories: RawCategory[] }>(
     'GET /catalog/categories?limit=100',
   );
   return (data?.categories ?? []).map(toCategory);
@@ -123,37 +134,37 @@ export const getCachedCategories = (): Category[] => {
 
 export const fetchCategories = async (): Promise<Category[]> => {
   const data = await apiRequest<{
-    categories: { id: string; name: string; parentId: string | null; isActive: boolean }[];
+    categories: RawCategory[];
   }>('/catalog/categories?limit=100', CACHE_OPTIONS);
   return (data.categories ?? []).map(toCategory);
 };
 
 export const fetchCategoriesPage = async (page: number, limit: number = SERVER_PAGE_SIZE): Promise<ServerPage<Category>> => {
   const data = await apiRequest<{
-    categories: { id: string; name: string; parentId: string | null; isActive: boolean }[];
+    categories: RawCategory[];
   }>(`/catalog/categories?page=${page}&limit=${limit}&sortDirection=asc`);
   const categories = (data.categories ?? []).map(toCategory);
   return toServerPage<Category>({ ...data, categories }, 'categories');
 };
 
-export const createCategory = async (name: string, parentId: string | null): Promise<Category> => {
-  const data = await apiRequest<{ id: string; name: string; parentId: string | null; isActive: boolean }>(
+export const createCategory = async (name: string, parentId: string | null, scPwdEligible: boolean | null): Promise<Category> => {
+  const data = await apiRequest<RawCategory>(
     '/catalog/categories',
     {
       method: 'POST',
-      body: JSON.stringify({ name, parentId }),
+      body: JSON.stringify({ name, parentId, scPwdEligible }),
     },
   );
   invalidateProductCaches();
   return toCategory(data);
 };
 
-export const updateCategory = async (id: string, name: string, parentId: string | null): Promise<Category> => {
-  const data = await apiRequest<{ id: string; name: string; parentId: string | null; isActive: boolean }>(
+export const updateCategory = async (id: string, name: string, parentId: string | null, scPwdEligible: boolean | null): Promise<Category> => {
+  const data = await apiRequest<RawCategory>(
     `/catalog/categories/${id}`,
     {
       method: 'PATCH',
-      body: JSON.stringify({ name, parentId }),
+      body: JSON.stringify({ name, parentId, scPwdEligible }),
     },
   );
   invalidateProductCaches();
@@ -200,6 +211,7 @@ export const createProduct = async (input: CreateProductInput): Promise<Product>
       description: input.description,
       basePrice: input.basePrice,
       imageUrl: input.imageUrl,
+      scPwdEligible: input.scPwdEligible,
     }),
   });
   invalidateProductCaches();

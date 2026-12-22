@@ -8,7 +8,10 @@ export interface TransactionItem {
   variantSku: string;
   quantity: number;
   unitPrice: number;
+  /** This item's own discount; one on the whole sale is only in discountTotal. */
   discount: number;
+  /** VAT a senior citizen or PWD did not pay on it. */
+  vatRemoved: number;
 }
 
 export interface Transaction {
@@ -29,6 +32,14 @@ export interface Transaction {
   items: TransactionItem[];
   subtotal: number;
   discountTotal: number;
+  /** What the discount was, e.g. 'Senior Citizen'. */
+  discountLabel?: string;
+  /** The ID shown for a senior citizen, PWD or student discount. */
+  discountIdNumber?: string;
+  discountHolder?: string;
+  /** total = subtotal - vatRemoved - discountTotal. */
+  vatRemoved: number;
+  vatExemptSales: number;
   paymentMethod: string;
   total: number;
   /** When the server saved the sale; later than issuedAt for a sale made with no internet. */

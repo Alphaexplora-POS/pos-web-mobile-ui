@@ -20,6 +20,8 @@ interface SalesFigures {
   vatableSales: number | null;
   vat: number | null;
   vatExemptSales: number | null;
+  /** VAT senior citizens and PWDs did not pay. */
+  vatRemoved: number | null;
   scPwdDiscount: number | null;
   otherDiscounts: number | null;
   voidAmount: number | null;

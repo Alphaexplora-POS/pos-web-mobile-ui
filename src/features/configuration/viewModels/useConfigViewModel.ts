@@ -10,12 +10,15 @@ import {
   createReasonCode,
   updateReasonCode,
   setReasonCodeActive,
+  fetchStudentDiscount,
+  saveStudentDiscount,
 } from '../models/configApi';
 import { notifySuccess } from '../../../shared/utils/notify';
 
 export const useConfigViewModel = () => {
   const paymentsQuery = useResource('/reference/payment-methods', fetchPaymentMethods);
   const reasonsQuery = useResource('/reference/reason-codes', fetchReasonCodes);
+  const discountsQuery = useResource('/identity/workspace/discounts', fetchStudentDiscount);
   const paymentMethods: PaymentMethod[] = paymentsQuery.data ?? [];
   const reasonCodes: ReasonCode[] = reasonsQuery.data ?? [];
   const isLoading = paymentsQuery.isPending || reasonsQuery.isPending;
@@ -63,8 +66,19 @@ export const useConfigViewModel = () => {
     await load();
   };
 
+  const handleSaveStudentDiscount = async (percent: number | null) => {
+    await saveStudentDiscount(percent);
+    notifySuccess(percent === null ? 'Student discount turned off' : 'Student discount saved');
+    await discountsQuery.refetch();
+  };
+
   return {
     paymentMethods,
+    studentDiscount: discountsQuery.data ?? null,
+    discountsLoading: discountsQuery.isPending,
+    discountsError: errorMessage(discountsQuery.error),
+    refreshDiscounts: discountsQuery.refetch,
+    saveStudentDiscount: handleSaveStudentDiscount,
     reasonCodes,
     isLoading,
     error,

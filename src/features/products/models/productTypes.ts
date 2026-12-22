@@ -3,6 +3,8 @@ export interface Category {
   name: string;
   parentId: string | null;
   isActive: boolean;
+  /** Covered by the senior citizen / PWD discount; null = same as the parent. */
+  scPwdEligible: boolean | null;
 }
 
 export interface Product {
@@ -13,6 +15,8 @@ export interface Product {
   imageUrl?: string | null;
   categoryId: string;
   isActive: boolean;
+  /** Covered by the senior citizen / PWD discount; null = same as its category. */
+  scPwdEligible: boolean | null;
   /** Number of variants, when the list endpoint includes them. */
   variantCount?: number;
 }
@@ -63,6 +67,7 @@ export interface CreateProductInput {
   basePrice: number;
   imageUrl?: string | null;
   categoryId: string;
+  scPwdEligible?: boolean | null;
 }
 
 export interface CreateVariantInput {

@@ -10,6 +10,7 @@ import ProductCard from './ProductCard';
 import ProductTable from './ProductTable';
 import ViewModeToggle, { parseViewMode, type ViewMode } from '../../../shared/components/ViewModeToggle';
 import ProductSummary from './ProductSummary';
+import { isCategoryCovered } from '../models/scPwd';
 import type { Category, Product, ProductAttribute, ProductVariant, Promotion } from '../models/productTypes';
 import PageLayout from '../../../shared/components/PageLayout';
 import { ProductCardSkeletons, ProductsSkeleton, SkeletonTable } from '../../../shared/components/Skeletons';
@@ -381,7 +382,7 @@ const Products: React.FC = () => {
           )}
           {categoriesPage.loading && categoriesPage.totalCount === 0 ? (
             <ViewportTable onFitHeightChange={setTableHeight} onRowHeightChange={setRowHeight}>
-              <SkeletonTable headers={['Name', 'Parent', 'Status', 'Actions']} rows={4} />
+              <SkeletonTable headers={['Name', 'Parent', 'Senior / PWD', 'Status', 'Actions']} rows={4} />
             </ViewportTable>
           ) : categoriesPage.totalCount === 0 ? (
             <TableEmptyState message="No categories yet" />
@@ -393,6 +394,7 @@ const Products: React.FC = () => {
                 <tr className="bg-canvas border-b border-line">
                   <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Name</th>
                   <th className="py-2 text-left font-semibold text-ink-muted">Parent</th>
+                  <th className="py-2 text-left font-semibold text-ink-muted">Senior / PWD</th>
                   <th className="py-2 text-left font-semibold text-ink-muted">Status</th>
                   {isOwner && <th className="py-2 pr-4 text-left font-semibold text-ink-muted">Actions</th>}
                 </tr>
@@ -410,6 +412,7 @@ const Products: React.FC = () => {
                         'Top-level'
                       )}
                     </td>
+                    <td className="py-3 text-sm text-ink-muted">{isCategoryCovered(c, vm.categories) ? '20% discount' : 'Not covered'}</td>
                     <td className="py-3">
                       <span
                         className={`text-xs px-3 py-1.5 rounded ${
@@ -643,13 +646,13 @@ const Products: React.FC = () => {
         >
           <CategoryForm
             categories={vm.categories}
-            onSubmit={async (name, parentId) => {
-              await vm.createCategory(name, parentId);
+            onSubmit={async (name, parentId, scPwdEligible) => {
+              await vm.createCategory(name, parentId, scPwdEligible);
               categoriesPage.reset();
               setCategoryModal(null);
             }}
-            onUpdate={async (id, name, parentId) => {
-              await vm.updateCategory(id, name, parentId);
+            onUpdate={async (id, name, parentId, scPwdEligible) => {
+              await vm.updateCategory(id, name, parentId, scPwdEligible);
               categoriesPage.reset();
               setCategoryModal(null);
             }}

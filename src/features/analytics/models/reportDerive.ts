@@ -53,7 +53,7 @@ export const rangeLabel = (preset: RangePreset, r: DateRange): string =>
 /** Compare against an equally long period before, so the label says so instead of "last month". */
 export const comparisonLabel = (preset: RangePreset): string => (preset === 'today' ? 'yesterday' : 'previous period');
 
-const SC_PWD_TYPES = new Set(['SENIOR', 'PWD']);
+const SC_PWD_TYPES = new Set(['SENIOR_CITIZEN', 'SENIOR', 'PWD']);
 
 export interface DiscountMix {
   total: number;
@@ -66,7 +66,9 @@ export interface DiscountMix {
 }
 
 const DISCOUNT_LABELS: Record<string, string> = {
+  SENIOR_CITIZEN: 'Senior Citizen',
   SENIOR: 'Senior Citizen',
+  STUDENT: 'Student',
   PWD: 'PWD',
   PROMOTION: 'Promotions',
   MANUAL: 'Manual discounts',

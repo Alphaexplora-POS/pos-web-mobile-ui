@@ -26,13 +26,14 @@ export const Difference: React.FC<{ variance: number | null }> = ({ variance }) 
   );
 };
 
-export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSales' | 'vat' | 'vatExemptSales' | 'scPwdDiscount' | 'otherDiscounts' | 'voidAmount' | 'refundAmount' | 'netSales' | 'saleCount'> }> = ({ r }) => (
+export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSales' | 'vat' | 'vatExemptSales' | 'vatRemoved' | 'scPwdDiscount' | 'otherDiscounts' | 'voidAmount' | 'refundAmount' | 'netSales' | 'saleCount'> }> = ({ r }) => (
   <dl>
     {r.saleCount !== undefined && <Row label="Sales recorded" value={String(r.saleCount)} />}
     <Row label="Gross sales" value={formatMoney(r.grossSales)} />
     <Row label="VATable sales" value={formatMoney(r.vatableSales)} />
     <Row label="VAT (12%)" value={formatMoney(r.vat)} />
     <Row label="VAT-exempt sales" value={formatMoney(r.vatExemptSales)} />
+    <Row label="Less VAT (SC/PWD)" value={formatMoney(r.vatRemoved)} />
     <Row label="SC/PWD discount" value={formatMoney(r.scPwdDiscount)} />
     <Row label="Other discounts" value={formatMoney(r.otherDiscounts)} />
     <Row label="Voids" value={formatMoney(r.voidAmount)} />

@@ -2,6 +2,15 @@ import type { PaymentMethod, ReasonCode, ReasonCodeType } from './configTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
 
+const DISCOUNTS_KEY = '/identity/workspace/discounts';
+
+export const fetchStudentDiscount = async (): Promise<number | null> =>
+  (await apiRequest<{ studentDiscountPercent: number | null }>(DISCOUNTS_KEY)).studentDiscountPercent;
+
+export const saveStudentDiscount = async (studentDiscountPercent: number | null): Promise<void> => {
+  await apiRequest<unknown>(DISCOUNTS_KEY, { method: 'PATCH', body: JSON.stringify({ studentDiscountPercent }) });
+};
+
 const CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 5 * 60_000 };
 const PAYMENT_METHODS_KEY = '/reference/payment-methods';
 const REASON_CODES_KEY = '/reference/reason-codes';

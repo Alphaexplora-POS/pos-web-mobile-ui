@@ -139,15 +139,15 @@ export const useProductsViewModel = ({
     retryDetails();
   };
 
-  const handleCreateCategory = async (name: string, parentId: string | null) => {
-    await createCategory(name, parentId);
+  const handleCreateCategory = async (name: string, parentId: string | null, scPwdEligible: boolean | null) => {
+    await createCategory(name, parentId, scPwdEligible);
     notifySuccess('Category created');
     invalidateProductCaches();
     void load();
   };
 
-  const handleUpdateCategory = async (id: string, name: string, parentId: string | null) => {
-    await updateCategory(id, name, parentId);
+  const handleUpdateCategory = async (id: string, name: string, parentId: string | null, scPwdEligible: boolean | null) => {
+    await updateCategory(id, name, parentId, scPwdEligible);
     notifySuccess('Category updated');
     invalidateProductCaches();
     void load();

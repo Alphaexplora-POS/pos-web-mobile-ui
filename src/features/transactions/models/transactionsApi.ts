@@ -17,6 +17,15 @@ interface RawTransactionItem {
   variantLabel: string;
   unitPrice: string | number;
   quantity: number;
+  vatRemoved?: string | number;
+}
+
+interface RawDiscount {
+  transactionItemId: string | null;
+  label: string;
+  discountAmount: string | number;
+  idNumber?: string | null;
+  holderName?: string | null;
 }
 
 interface RawPayment {
@@ -42,8 +51,11 @@ interface RawTransaction {
   totalAmount: string | number;
   status: string;
   createdAt: string;
+  vatRemoved?: string | number;
+  vatExemptSales?: string | number;
   items: RawTransactionItem[];
   payments: RawPayment[];
+  discounts?: RawDiscount[];
 }
 
 interface RawRefund {
@@ -68,7 +80,7 @@ interface RawSession {
 
 const num = (v: string | number): number => (typeof v === 'number' ? v : Number(v));
 
-const toTransactionItem = (raw: RawTransactionItem): Transaction['items'][number] => ({
+const toTransactionItem = (raw: RawTransactionItem, discounts: RawDiscount[]): Transaction['items'][number] => ({
   id: raw.id,
   productVariantId: raw.productVariantId,
   productId: raw.productVariantId,
@@ -76,7 +88,8 @@ const toTransactionItem = (raw: RawTransactionItem): Transaction['items'][number
   variantSku: raw.variantLabel,
   quantity: raw.quantity,
   unitPrice: num(raw.unitPrice),
-  discount: 0,
+  discount: discounts.filter((d) => d.transactionItemId === raw.id).reduce((sum, d) => sum + num(d.discountAmount), 0),
+  vatRemoved: num(raw.vatRemoved ?? 0),
 });
 
 const toTransaction = (raw: RawTransaction): Transaction => ({
@@ -91,9 +104,14 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
   manualInvoiceNumber: raw.manualInvoiceNumber ?? undefined,
   prNumber: raw.prNumber ?? undefined,
   status: raw.status ?? 'completed',
-  items: (raw.items ?? []).map(toTransactionItem),
+  items: (raw.items ?? []).map((item) => toTransactionItem(item, raw.discounts ?? [])),
   subtotal: num(raw.subtotal),
   discountTotal: num(raw.totalDiscount),
+  discountLabel: raw.discounts?.[0]?.label,
+  discountIdNumber: raw.discounts?.[0]?.idNumber ?? undefined,
+  discountHolder: raw.discounts?.[0]?.holderName ?? undefined,
+  vatRemoved: num(raw.vatRemoved ?? 0),
+  vatExemptSales: num(raw.vatExemptSales ?? 0),
   paymentMethod: raw.payments?.[0]?.paymentMethodName ?? '',
   total: num(raw.totalAmount),
   timestamp: raw.createdAt,

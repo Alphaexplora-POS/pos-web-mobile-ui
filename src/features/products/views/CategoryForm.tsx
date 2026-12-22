@@ -3,12 +3,14 @@ import { toast } from 'sonner';
 import Select from '../../../shared/components/Select';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import type { Category } from '../models/productTypes';
+import { isCategoryCovered } from '../models/scPwd';
+import ScPwdField from './ScPwdField';
 import { categorySchema, firstZodMessage } from '../../../shared/validation/schemas';
 
 interface CategoryFormProps {
   categories: Category[];
-  onSubmit: (name: string, parentId: string | null) => void | Promise<void>;
-  onUpdate: (id: string, name: string, parentId: string | null) => void | Promise<void>;
+  onSubmit: (name: string, parentId: string | null, scPwdEligible: boolean | null) => void | Promise<void>;
+  onUpdate: (id: string, name: string, parentId: string | null, scPwdEligible: boolean | null) => void | Promise<void>;
   editingCategory: Category | null;
   onCancelEdit: () => void;
 }
@@ -23,6 +25,7 @@ const CategoryForm: React.FC<CategoryFormProps> = ({
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState('');
   const [categoryType, setCategoryType] = useState<'parent' | 'child'>('parent');
+  const [scPwdEligible, setScPwdEligible] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -31,10 +34,12 @@ const CategoryForm: React.FC<CategoryFormProps> = ({
       const hasParent = Boolean(editingCategory.parentId);
       setCategoryType(hasParent ? 'child' : 'parent');
       setParentId(editingCategory.parentId ?? '');
+      setScPwdEligible(editingCategory.scPwdEligible);
     } else {
       setName('');
       setParentId('');
       setCategoryType('parent');
+      setScPwdEligible(null);
     }
   }, [editingCategory]);
 
@@ -53,13 +58,14 @@ const CategoryForm: React.FC<CategoryFormProps> = ({
     setSubmitting(true);
     try {
       if (editingCategory) {
-        await onUpdate(editingCategory.id, name, resolvedParentId);
+        await onUpdate(editingCategory.id, name, resolvedParentId, scPwdEligible);
       } else {
-        await onSubmit(name, resolvedParentId);
+        await onSubmit(name, resolvedParentId, scPwdEligible);
       }
       setName('');
       setParentId('');
       setCategoryType('parent');
+      setScPwdEligible(null);
     } finally {
       setSubmitting(false);
     }
@@ -116,6 +122,15 @@ const CategoryForm: React.FC<CategoryFormProps> = ({
           />
         </div>
       )}
+      <ScPwdField
+        value={scPwdEligible}
+        onChange={setScPwdEligible}
+        inherit={
+          categoryType === 'child'
+            ? { from: 'parent category', covered: isCategoryCovered(categories.find((c) => c.id === parentId), categories) }
+            : undefined
+        }
+      />
       <div className="flex gap-2">
         <LoadingButton loading={submitting} loadingLabel={editingCategory ? 'Saving…' : 'Creating…'}>
           {editingCategory ? 'Save Changes' : 'Create Category'}

@@ -6,6 +6,8 @@ import Spinner from '../../../shared/components/Spinner';
 import type { Category, CreateProductInput, Product } from '../models/productTypes';
 import { productSchema, firstZodMessage } from '../../../shared/validation/schemas';
 import { uploadProductImage } from '../models/productsApi';
+import { isCategoryCovered } from '../models/scPwd';
+import ScPwdField from './ScPwdField';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 
 interface ProductFormProps {
@@ -23,6 +25,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
   const [basePrice, setBasePrice] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [imageUrl, setImageUrl] = useState<string | undefined>(undefined);
+  const [scPwdEligible, setScPwdEligible] = useState<boolean | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -34,12 +37,14 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
       setBasePrice(String(editingProduct.basePrice));
       setCategoryId(editingProduct.categoryId);
       setImageUrl(editingProduct.imageUrl ?? undefined);
+      setScPwdEligible(editingProduct.scPwdEligible);
     } else {
       setName('');
       setDescription('');
       setBasePrice('');
       setCategoryId('');
       setImageUrl(undefined);
+      setScPwdEligible(null);
     }
     if (fileRef.current) fileRef.current.value = '';
   }, [editingProduct]);
@@ -88,6 +93,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
       basePrice: Number(basePrice),
       categoryId,
       imageUrl: imageUrl ?? null,
+      scPwdEligible,
     };
     setSubmitting(true);
     try {
@@ -219,6 +225,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
               className="mt-1 w-full"
             />
           </div>
+          <ScPwdField
+            value={scPwdEligible}
+            onChange={setScPwdEligible}
+            inherit={{ from: 'category', covered: isCategoryCovered(categories.find((c) => c.id === categoryId), categories) }}
+          />
           <div>
             <label className="block text-sm text-ink-secondary">Description</label>
             <textarea

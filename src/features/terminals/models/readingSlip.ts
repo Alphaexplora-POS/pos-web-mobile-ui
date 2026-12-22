@@ -34,6 +34,7 @@ const sales = (r: ShiftReading | ZReading): SlipLine[] => [
   row('VATable sales', formatMoney(r.vatableSales)),
   row('VAT (12%)', formatMoney(r.vat)),
   row('VAT-exempt sales', formatMoney(r.vatExemptSales)),
+  row('Less VAT (SC/PWD)', formatMoney(r.vatRemoved)),
   row('SC/PWD discount', formatMoney(r.scPwdDiscount)),
   row('Other discounts', formatMoney(r.otherDiscounts)),
   row('Voids', formatMoney(r.voidAmount)),

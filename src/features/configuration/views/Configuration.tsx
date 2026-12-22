@@ -13,6 +13,8 @@ import { PAYMENT_METHOD_TYPES, type PaymentMethodType, type ReasonCodeType } fro
 import { paymentMethodSchema, reasonCodeSchema, firstZodMessage } from '../../../shared/validation/schemas';
 import ReasonCards, { REASON_TYPES } from './ReasonCards';
 import PaymentCards from './PaymentCards';
+import DiscountSettings from './DiscountSettings';
+import { useRole } from '../../../shared/hooks/useRole';
 
 type ReasonType = ReasonCodeType;
 
@@ -20,10 +22,11 @@ const ReasonOptions = REASON_TYPES.map(({ value, label }) => ({ value, label }))
 
 const Configuration: React.FC = () => {
   const vm = useConfigViewModel();
-  const [activeSection, setActiveSection] = useUrlSection<'payment' | 'reasons'>(
+  const { isOwner } = useRole();
+  const [activeSection, setActiveSection] = useUrlSection<'payment' | 'reasons' | 'discounts'>(
     'section',
     'payment',
-    (v) => (v === 'reasons' ? 'reasons' : 'payment'),
+    (v) => (v === 'reasons' || v === 'discounts' ? v : 'payment'),
   );
 
   const loading = vm.isLoading;
@@ -128,6 +131,16 @@ const Configuration: React.FC = () => {
         >
           Reason Codes
         </button>
+        <button
+          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+            activeSection === 'discounts'
+              ? 'bg-brand text-white'
+              : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-hover'
+          }`}
+          onClick={() => setActiveSection('discounts')}
+        >
+          Discounts
+        </button>
       </div>
 
       {activeSection === 'payment' && (
@@ -196,6 +209,25 @@ const Configuration: React.FC = () => {
               })
             }
           />
+        </div>
+      )}
+
+      {activeSection === 'discounts' && (
+        <div className="bg-white rounded-lg border border-line p-6">
+          <h2 className="text-lg font-semibold text-ink-primary">Discounts</h2>
+          <p className="mb-4 text-sm text-ink-muted">Only one discount applies to a sale.</p>
+          {vm.discountsError ? (
+            <ErrorState message={vm.discountsError} onRetry={() => void vm.refreshDiscounts()} />
+          ) : vm.discountsLoading ? (
+            <p className="text-sm text-ink-muted">Loading…</p>
+          ) : (
+            <DiscountSettings
+              key={String(vm.studentDiscount)}
+              studentPercent={vm.studentDiscount}
+              canEdit={isOwner}
+              onSave={vm.saveStudentDiscount}
+            />
+          )}
         </div>
       )}
 

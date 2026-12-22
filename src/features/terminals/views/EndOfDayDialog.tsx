@@ -192,6 +192,7 @@ const Review: React.FC<ReviewProps> = ({ view, header, onRunZ, onDone, onReopen,
         <dl>
           <Row label="Sales recorded" value={String(totals.saleCount)} />
           <Row label="Gross sales" value={formatMoney(totals.grossSales)} />
+          <Row label="Discounts and VAT removed" value={formatMoney((totals.vatRemoved ?? 0) + (totals.scPwdDiscount ?? 0) + (totals.otherDiscounts ?? 0))} />
           <Row label="Refunds" value={formatMoney(totals.refundAmount)} />
           <Row label="Net sales" value={formatMoney(totals.netSales)} strong />
           <Row label="Expected cash in the drawer" value={formatMoney(view.expectedCash)} strong />
