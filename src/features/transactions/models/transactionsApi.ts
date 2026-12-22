@@ -34,6 +34,8 @@ interface RawTransaction {
   employeeId: string;
   employeeName: string;
   orNumber?: string | null;
+  manualInvoiceNumber?: string | null;
+  issuedAt?: string | null;
   prNumber?: string | null;
   subtotal: string | number;
   totalDiscount: string | number;
@@ -86,6 +88,7 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
   employeeId: raw.employeeId,
   employeeName: raw.employeeName,
   orNumber: raw.orNumber ?? undefined,
+  manualInvoiceNumber: raw.manualInvoiceNumber ?? undefined,
   prNumber: raw.prNumber ?? undefined,
   status: raw.status ?? 'completed',
   items: (raw.items ?? []).map(toTransactionItem),
@@ -94,6 +97,7 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
   paymentMethod: raw.payments?.[0]?.paymentMethodName ?? '',
   total: num(raw.totalAmount),
   timestamp: raw.createdAt,
+  issuedAt: raw.issuedAt ?? undefined,
 });
 
 const toRefund = (raw: RawRefund): Refund => ({

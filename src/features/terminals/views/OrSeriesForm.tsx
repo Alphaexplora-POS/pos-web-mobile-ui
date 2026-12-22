@@ -2,19 +2,29 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import { sanitizeInteger } from '../../../shared/utils/numeric';
-import type { OrSeriesInput, Terminal } from '../models/terminalTypes';
-import { previewOrRange } from '../models/orNumber';
+import type { OrSeriesInput } from '../models/terminalTypes';
+import { MAX_INVOICE_NUMBER, previewOrRange } from '../models/orNumber';
+
+/** The range in use now, of a branch or of one terminal. */
+interface CurrentSeries {
+  series: string;
+  nextNumber: number | null;
+  rangeEnd: number | null;
+  remaining: number | null;
+}
 
 interface OrSeriesFormProps {
-  terminal: Terminal;
+  current: CurrentSeries | null;
+  /** What it means when there is none yet, or what this series is for. */
+  hint: string;
   onSubmit: (input: OrSeriesInput) => Promise<boolean>;
   onClose: () => void;
 }
 
 const toInt = (v: string): number | null => (v.trim() === '' ? null : Number(v));
 
-/** Callflow 1.2: register a terminal's first OR series, or renew it when the range runs out. */
-const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose }) => {
+/** Callflow 1.2: register the first invoice series, or renew it when the range runs out. */
+const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ current, hint, onSubmit, onClose }) => {
   const [series, setSeries] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -30,6 +40,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose
     const nextNumber = toInt(next);
     if (!/^[A-Za-z0-9-]{1,20}$/.test(series.trim())) return void toast.error('Series may use letters, numbers and dashes (max 20)');
     if (!rangeStart || !rangeEnd || rangeStart < 1 || rangeEnd < 1) return void toast.error('Enter the first and last number of the authorized range');
+    if (rangeEnd > MAX_INVOICE_NUMBER) return void toast.error('Numbers may have at most 8 digits');
     if (rangeEnd < rangeStart) return void toast.error('The last number must be at or after the first number');
     if (nextNumber !== null && (nextNumber < rangeStart || nextNumber > rangeEnd)) {
       return void toast.error('"Start at" must sit inside the range');
@@ -51,7 +62,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose
   const numberInput = (value: string, set: (v: string) => void, placeholder?: string) => (
     <input
       value={value}
-      onChange={(e) => set(sanitizeInteger(e.target.value).slice(0, 12))}
+      onChange={(e) => set(sanitizeInteger(e.target.value).slice(0, 8))}
       inputMode="numeric"
       placeholder={placeholder}
       className="mt-1 w-full rounded border border-line px-3 py-2 font-mono"
@@ -60,15 +71,15 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose
 
   return (
     <form className="space-y-4" onSubmit={submit}>
-      {terminal.orSeries ? (
+      {current ? (
         <div className="rounded-md bg-canvas px-3 py-2 text-sm text-ink-secondary">
-          Current series <span className="font-mono font-semibold">{terminal.orSeries}</span>: next number{' '}
-          <span className="font-mono">{terminal.orNextNumber}</span> of {terminal.orRangeEnd}
-          {terminal.orRemaining !== null && <> ({terminal.orRemaining.toLocaleString()} left)</>}. Saving replaces it.
+          Current series <span className="font-mono font-semibold">{current.series}</span>: next number{' '}
+          <span className="font-mono">{current.nextNumber}</span> of {current.rangeEnd}
+          {current.remaining !== null && <> ({current.remaining.toLocaleString()} left)</>}. Saving replaces it. {hint}
         </div>
       ) : (
         <div className="rounded-md bg-canvas px-3 py-2 text-sm text-ink-secondary">
-          No OR series yet. Until one is registered, this terminal's sales carry a provisional receipt number only.
+          {hint}
         </div>
       )}
       <div>
@@ -77,7 +88,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose
           value={series}
           onChange={(e) => setSeries(e.target.value)}
           maxLength={20}
-          placeholder="e.g. OR-A"
+          placeholder="e.g. INV-A"
           className="mt-1 w-full rounded border border-line px-3 py-2 font-mono"
         />
       </div>
@@ -95,16 +106,16 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose
         <label className="block text-sm text-ink-secondary">Start at (optional)</label>
         {numberInput(next, setNext, 'Defaults to the first number')}
         <p className="mt-1 text-xs text-ink-muted">
-          Only if some numbers in this range were already used (for example, receipts issued before this terminal went live). Otherwise leave it blank.
+          Only if some numbers in this range were already used (for example, invoices issued before you started using this app). Otherwise leave it blank.
         </p>
       </div>
       <div className="rounded-md border border-line px-3 py-2 text-sm" aria-live="polite">
-        <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Receipt preview</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Invoice preview</div>
         {preview ? (
           <dl className="mt-1 space-y-0.5 text-ink-secondary">
             <div className="flex justify-between gap-3">
-              <dt>Next receipt</dt>
-              <dd className="font-mono font-semibold text-ink-primary">OR No: {preview.next}</dd>
+              <dt>Next invoice</dt>
+              <dd className="font-mono font-semibold text-ink-primary">No. {preview.next}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt>Last in range</dt>
@@ -117,7 +128,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose
           </dl>
         ) : (
           <p className="mt-1 text-ink-muted">
-            Fill in the series and range to see how numbers will print. Example: series OR-A, first 1, last 5000 prints OR-A00000001.
+            Fill in the series and range to see how numbers will print. Example: series INV-A, first 1, last 5000 prints INV-A00000001.
           </p>
         )}
       </div>
@@ -126,7 +137,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ terminal, onSubmit, onClose
           Cancel
         </button>
         <LoadingButton loading={submitting} loadingLabel="Saving...">
-          Save OR series
+          Save invoice series
         </LoadingButton>
       </div>
     </form>

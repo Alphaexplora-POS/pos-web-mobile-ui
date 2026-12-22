@@ -1,5 +1,15 @@
 import { apiRequest } from '../../../shared/models/apiClient';
-import type { OrSeriesInput, PairingCode, RegisterTerminalInput, ShiftReason, Terminal, TerminalStatus } from './terminalTypes';
+import type {
+  InvoiceDetailsInput,
+  InvoiceSettings,
+  OrSeriesInput,
+  PairingCode,
+  RegisterTerminalInput,
+  ShiftReason,
+  Terminal,
+  TerminalPatch,
+  TerminalStatus,
+} from './terminalTypes';
 
 export const fetchTerminals = (branchId: string): Promise<Terminal[]> =>
   apiRequest<Terminal[]>(`/identity/terminals?branchId=${encodeURIComponent(branchId)}`);
@@ -17,7 +27,7 @@ export const registerTerminal = (input: RegisterTerminalInput): Promise<Terminal
 
 export const updateTerminal = (
   id: string,
-  patch: { name?: string; min?: string; isActive?: boolean },
+  patch: TerminalPatch,
 ): Promise<Terminal> =>
   apiRequest<Terminal>(`/identity/terminals/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
 
@@ -27,6 +37,19 @@ export const createPairingCode = (id: string): Promise<PairingCode> =>
 /** Signs the tablet out for good; it needs a new code to be used again. */
 export const unpairTerminal = (id: string): Promise<Terminal> =>
   apiRequest<Terminal>(`/identity/terminals/${id}/unpair`, { method: 'POST' });
+
+export const fetchInvoiceSettings = (branchId: string): Promise<InvoiceSettings> =>
+  apiRequest<InvoiceSettings>(`/identity/branches/${branchId}/invoice-settings`);
+
+export const saveBranchSeries = (branchId: string, input: OrSeriesInput): Promise<unknown> =>
+  apiRequest(`/identity/branches/${branchId}/or-series`, { method: 'PUT', body: JSON.stringify(input) });
+
+export const saveInvoiceDetails = (branchId: string, input: InvoiceDetailsInput): Promise<unknown> =>
+  apiRequest(`/identity/branches/${branchId}/invoice-details`, { method: 'PATCH', body: JSON.stringify(input) });
+
+/** Gives up a terminal's own series. A branch without one takes over what is left of it. */
+export const switchToBranchSeries = (id: string): Promise<Terminal> =>
+  apiRequest<Terminal>(`/identity/terminals/${id}/or-series/use-branch`, { method: 'POST' });
 
 /** Callflow 1.2 */
 export const saveOrSeries = (id: string, input: OrSeriesInput): Promise<Terminal> =>

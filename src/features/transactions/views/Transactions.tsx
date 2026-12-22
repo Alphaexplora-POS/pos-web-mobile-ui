@@ -354,7 +354,7 @@ const Transactions: React.FC = () => {
                     <tr className="bg-canvas border-b border-line">
                       <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Branch</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">Cashier</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted">OR No.</th>
+                      <th className="py-3 text-left font-semibold text-ink-muted">Invoice No.</th>
                       <th className="py-3 text-left font-semibold text-ink-muted" title="Provisional Receipt No.">PR No.</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">Items</th>
                       <th className="py-3 text-left font-semibold text-ink-muted">Payment</th>
@@ -373,7 +373,7 @@ const Transactions: React.FC = () => {
                       >
                         <td className="py-3.5 pl-4 font-medium text-ink-primary">{t.branchName}</td>
                         <td className="py-3.5 text-ink-secondary">{t.employeeName || '—'}</td>
-                        <td className="py-3.5 text-ink-secondary">{t.orNumber || '—'}</td>
+                        <td className="py-3.5 text-ink-secondary">{t.orNumber || (t.manualInvoiceNumber ? `${t.manualInvoiceNumber} (manual)` : '—')}</td>
                         <td className="py-3.5 text-ink-secondary">{t.prNumber || '—'}</td>
                         <td className="py-3.5 text-ink-secondary">{t.items.length} items</td>
                         <td className="py-3.5 text-ink-secondary">{t.paymentMethod}</td>

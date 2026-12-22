@@ -7,18 +7,22 @@ import { useResource } from '../../../shared/hooks/useResource';
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import {
   createPairingCode,
+  fetchInvoiceSettings,
   fetchShiftReasons,
   fetchTerminals,
   fetchTerminalStatus,
   forceCloseSession,
   registerTerminal,
+  saveBranchSeries,
+  saveInvoiceDetails,
   saveOrSeries,
+  switchToBranchSeries,
   unpairTerminal,
   updateTerminal,
 } from '../models/terminalsApi';
 import { reopenTerminalDay, runZReading, updateEndOfDaySettings } from '../models/readingsApi';
 import type { EndOfDayPatch, ZReading } from '../models/readingTypes';
-import type { OrSeriesInput, PairingCode, RegisterTerminalInput, Terminal, TerminalStatus } from '../models/terminalTypes';
+import type { InvoiceDetailsInput, OrSeriesInput, PairingCode, RegisterTerminalInput, Terminal, TerminalPatch, TerminalStatus } from '../models/terminalTypes';
 
 /** Everything on the Terminals page sits under this key, so one refresh covers it. */
 export const TERMINALS_KEY = ['terminals'] as const;
@@ -61,6 +65,13 @@ export const useTerminalsViewModel = () => {
     refetchInterval: 30_000,
     staleTime: 10_000,
   });
+  const invoice = useQuery({
+    queryKey: [...TERMINALS_KEY, 'invoice', branchId],
+    queryFn: () => fetchInvoiceSettings(branchId),
+    enabled: branchId !== '',
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+  });
   const reasons = useQuery({ queryKey: [...TERMINALS_KEY, 'shift-reasons'], queryFn: fetchShiftReasons, staleTime: 5 * 60_000 });
 
   const rows: TerminalRow[] = useMemo(() => {
@@ -85,7 +96,7 @@ export const useTerminalsViewModel = () => {
   const registerMutation = useMutation({ mutationFn: (input: RegisterTerminalInput) => registerTerminal(input) });
   const seriesMutation = useMutation({ mutationFn: (v: { id: string; input: OrSeriesInput }) => saveOrSeries(v.id, v.input) });
   const updateMutation = useMutation({
-    mutationFn: (v: { id: string; patch: { name?: string; min?: string; isActive?: boolean } }) => updateTerminal(v.id, v.patch),
+    mutationFn: (v: { id: string; patch: TerminalPatch }) => updateTerminal(v.id, v.patch),
   });
   const forceCloseMutation = useMutation({
     mutationFn: (v: { sessionId: string; reasonCodeId: string }) => forceCloseSession(v.sessionId, v.reasonCodeId),
@@ -120,6 +131,8 @@ export const useTerminalsViewModel = () => {
     businessName: session?.tenantName ?? '',
     setBranchId: setPickedBranchId,
     rows,
+    invoice: invoice.data ?? null,
+    invoiceError: invoice.error,
     shiftReasons: reasons.data ?? [],
     isLoading: terminals.isLoading || (branchId === '' && branches.isLoading),
     error: terminals.error ?? status.error ?? branches.error,
@@ -128,8 +141,11 @@ export const useTerminalsViewModel = () => {
       registerMutation.isPending || seriesMutation.isPending || updateMutation.isPending || forceCloseMutation.isPending || unpairMutation.isPending,
     register: (input: RegisterTerminalInput) => run(() => registerMutation.mutateAsync(input), 'Terminal registered'),
     saveSeries: (id: string, input: OrSeriesInput) =>
-      run(() => seriesMutation.mutateAsync({ id, input }), 'OR series saved. The terminal is active on the new range'),
-    update: (id: string, patch: { name?: string; min?: string; isActive?: boolean }) =>
+      run(() => seriesMutation.mutateAsync({ id, input }), 'Invoice series saved for this terminal'),
+    saveBranchSeries: (input: OrSeriesInput) => run(() => saveBranchSeries(branchId, input), 'Invoice series saved. Tablets switch to it the next time they are online'),
+    useBranchSeries: (id: string) => run(() => switchToBranchSeries(id), 'This terminal now uses the branch series'),
+    saveInvoiceDetails: (input: InvoiceDetailsInput) => run(() => saveInvoiceDetails(branchId, input), 'Invoice details saved'),
+    update: (id: string, patch: TerminalPatch) =>
       run(() => updateMutation.mutateAsync({ id, patch }), 'Terminal updated'),
     runZ,
     reopenDay: (id: string) => run(() => reopenTerminalDay(id), 'Selling reopened. The next shift can start on the tablet'),

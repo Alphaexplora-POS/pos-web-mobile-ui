@@ -26,11 +26,13 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
             {' · '}Cashier: <span className="font-medium text-ink-primary">{transaction.employeeName}</span>
           </>
         ) : null}
-        {transaction.orNumber || transaction.prNumber ? (
+        <br />
+        {transaction.manualInvoiceNumber ? 'Manual invoice No.: ' : 'Invoice No.: '}
+        <span className="font-medium text-ink-primary">{transaction.orNumber || transaction.manualInvoiceNumber || 'None'}</span>
+        {transaction.issuedAt ? <> {'· '}Invoice date: {new Date(transaction.issuedAt).toLocaleString()}</> : null}
+        {transaction.prNumber ? (
           <>
-            <br />
-            OR No.: <span className="font-medium text-ink-primary">{transaction.orNumber || '—'}</span>
-            {' · '}PR No.: <span className="font-medium text-ink-primary">{transaction.prNumber || '—'}</span>
+            {' · '}PR No.: <span className="font-medium text-ink-primary">{transaction.prNumber}</span>
           </>
         ) : null}
       </p>

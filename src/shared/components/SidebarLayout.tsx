@@ -30,7 +30,7 @@ const ITEMS: SidebarItem[] = [
   { to: '/products', label: 'Product Management', short: 'Products', icon: 'products', roles: STAFF },
   { to: '/inventory', label: 'Global Inventory', short: 'Inventory', icon: 'inventory', roles: STAFF },
   { to: '/transactions', label: 'Transaction History', short: 'Sales', icon: 'transactions', roles: STAFF },
-  { to: '/terminals', label: 'Terminals & OR', short: 'Terminals', icon: 'config', roles: STAFF },
+  { to: '/terminals', label: 'Terminals', short: 'Terminals', icon: 'config', roles: STAFF },
   { to: '/configuration', label: 'Settings', short: 'Settings', icon: 'config', roles: STAFF },
   { to: '/super-admin/pending', label: 'Pending Approvals', short: 'Approvals', icon: 'branches', roles: ['superadmin'] },
   { to: '/super-admin/analytics-sync', label: 'Analytics Sync', short: 'Sync', icon: 'analytics', roles: ['superadmin'] },

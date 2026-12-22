@@ -6,7 +6,7 @@ import type { Terminal } from '../models/terminalTypes';
 interface TerminalFormProps {
   /** Set when editing an existing terminal; its branch cannot change. */
   initial?: Terminal;
-  onSubmit: (data: { name: string; min: string; deviceId?: string }) => Promise<boolean>;
+  onSubmit: (data: { name: string; min: string; ptuNumber: string; serialNumber: string; deviceId?: string }) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -16,6 +16,8 @@ const MIN_RE = /^[A-Za-z0-9-]+$/;
 const TerminalForm: React.FC<TerminalFormProps> = ({ initial, onSubmit, onClose }) => {
   const [name, setName] = useState(initial?.name ?? '');
   const [min, setMin] = useState(initial?.min ?? '');
+  const [ptu, setPtu] = useState(initial?.ptuNumber ?? '');
+  const [serial, setSerial] = useState(initial?.serialNumber ?? '');
   const [deviceId, setDeviceId] = useState(initial?.deviceId ?? '');
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,11 +26,14 @@ const TerminalForm: React.FC<TerminalFormProps> = ({ initial, onSubmit, onClose 
     const trimmedMin = min.trim();
     if (!name.trim()) return void toast.error('Please name the terminal');
     if (!trimmedMin || !MIN_RE.test(trimmedMin)) return void toast.error('Enter the BIR MIN (letters, numbers and dashes only)');
+    if (ptu.trim() && !MIN_RE.test(ptu.trim())) return void toast.error('The Permit to Use number may only use letters, numbers and dashes');
     setSubmitting(true);
     try {
       const ok = await onSubmit({
         name: name.trim(),
         min: trimmedMin,
+        ptuNumber: ptu.trim(),
+        serialNumber: serial.trim(),
         ...(!initial && deviceId.trim() ? { deviceId: deviceId.trim() } : {}),
       });
       if (ok) onClose();
@@ -58,6 +63,16 @@ const TerminalForm: React.FC<TerminalFormProps> = ({ initial, onSubmit, onClose 
           className="mt-1 w-full rounded border border-line px-3 py-2 font-mono"
         />
         <p className="mt-1 text-xs text-ink-muted">Issued by the BIR for this machine. It can only belong to one terminal.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="terminal-ptu" className="block text-sm text-ink-secondary">Permit to Use no. (optional)</label>
+          <input id="terminal-ptu" value={ptu} onChange={(e) => setPtu(e.target.value)} maxLength={40} className="mt-1 w-full rounded border border-line px-3 py-2 font-mono" />
+        </div>
+        <div>
+          <label htmlFor="terminal-serial" className="block text-sm text-ink-secondary">Serial number (optional)</label>
+          <input id="terminal-serial" value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={60} className="mt-1 w-full rounded border border-line px-3 py-2 font-mono" />
+        </div>
       </div>
       {!initial && (
         <div>

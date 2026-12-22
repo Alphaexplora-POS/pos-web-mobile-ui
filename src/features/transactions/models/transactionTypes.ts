@@ -20,6 +20,8 @@ export interface Transaction {
   employeeId?: string;
   employeeName?: string;
   orNumber?: string;
+  /** Number of an invoice written by hand; such a sale has no orNumber. */
+  manualInvoiceNumber?: string;
   /** Provisional Receipt number (POS-BE-08, was invoiceNumber). */
   prNumber?: string;
   /** Server status, e.g. 'completed' or 'voided'. */
@@ -29,7 +31,10 @@ export interface Transaction {
   discountTotal: number;
   paymentMethod: string;
   total: number;
+  /** When the server saved the sale; later than issuedAt for a sale made with no internet. */
   timestamp: string;
+  /** The date and time printed on the invoice. */
+  issuedAt?: string;
 }
 
 export type RefundStatus = 'pending_approval' | 'approved' | 'denied' | 'completed';

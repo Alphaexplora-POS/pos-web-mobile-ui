@@ -9,8 +9,11 @@ import { SkeletonTable } from '../../../shared/components/Skeletons';
 import { useTerminalsViewModel } from '../viewModels/useTerminalsViewModel';
 import type { TerminalRow } from '../viewModels/useTerminalsViewModel';
 import { OR_LOW_THRESHOLD } from '../models/terminalTypes';
+import type { BranchSeries } from '../models/terminalTypes';
 import TerminalForm from './TerminalForm';
 import OrSeriesForm from './OrSeriesForm';
+import InvoiceDetailsForm from './InvoiceDetailsForm';
+import ReservedNumbers from './ReservedNumbers';
 import ForceCloseDialog from './ForceCloseDialog';
 import PairTabletDialog from './PairTabletDialog';
 import StatusBadge from './StatusBadge';
@@ -24,6 +27,10 @@ import { useEndOfDaySettings } from '../viewModels/useReadings';
 type Dialog =
   | { kind: 'register' }
   | { kind: 'settings' }
+  | { kind: 'branchSeries' }
+  | { kind: 'invoiceDetails' }
+  | { kind: 'reserved' }
+  | { kind: 'useBranch'; row: TerminalRow }
   | { kind: 'day'; row: TerminalRow }
   | { kind: 'history'; row: TerminalRow }
   | { kind: 'edit'; row: TerminalRow }
@@ -55,14 +62,19 @@ const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode; dang
   </button>
 );
 
-const orBadge = (row: TerminalRow) => {
-  const t = row.terminal;
-  if (!t.orSeries) return <StatusBadge tone="warn">No OR series</StatusBadge>;
-  const left = t.orRemaining ?? 0;
+const leftBadge = (left: number) => {
   if (left === 0) return <StatusBadge tone="bad">Range used up</StatusBadge>;
   if (left <= OR_LOW_THRESHOLD) return <StatusBadge tone="warn">{left.toLocaleString()} left</StatusBadge>;
   return <StatusBadge tone="ok">{left.toLocaleString()} left</StatusBadge>;
 };
+
+const ownSeries = ({ terminal: t }: TerminalRow) =>
+  t.orSeries ? { series: t.orSeries, nextNumber: t.orNextNumber, rangeEnd: t.orRangeEnd, remaining: t.orRemaining } : null;
+
+const useBranchMessage = ({ terminal: t }: TerminalRow, branch: BranchSeries | null): string =>
+  branch
+    ? `${t.name} will take its numbers from the branch series ${branch.series}. The ${(t.orRemaining ?? 0).toLocaleString()} unused numbers of its own series ${t.orSeries} will not be used.`
+    : `This branch has no series yet, so ${t.orSeries} becomes the branch series, continuing at number ${t.orNextNumber}. All terminals of the branch will share it.`;
 
 const Terminals: React.FC = () => {
   const vm = useTerminalsViewModel();
@@ -77,6 +89,8 @@ const Terminals: React.FC = () => {
     vm.setIsPairing(true);
   };
   const noBranch = vm.branchId === '';
+  const details = vm.invoice?.details;
+  const detailsMissing = !details?.registeredName || !details.tin || !details.registeredAddress;
   const slipHeader = (row: TerminalRow) => ({
     business: vm.businessName, branch: vm.branchName, terminal: row.terminal.name, min: row.terminal.min,
   });
@@ -121,10 +135,41 @@ const Terminals: React.FC = () => {
           </div>
         )}
 
+        {vm.invoiceError && !vm.invoice && <p className="text-sm text-error">Could not load the invoice settings of this branch.</p>}
+        {vm.invoice && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-secondary">
+            <span className="flex flex-wrap items-center gap-2">
+              Invoice series:
+              {vm.invoice.series ? (
+                <>
+                  <span className="font-mono font-medium text-ink-primary">{vm.invoice.series.series}</span>
+                  <span>
+                    next {vm.invoice.series.nextNumber.toLocaleString()} of {vm.invoice.series.rangeEnd.toLocaleString()}
+                  </span>
+                  {leftBadge(vm.invoice.series.remaining)}
+                </>
+              ) : (
+                <StatusBadge tone="bad">Not set</StatusBadge>
+              )}
+            </span>
+            {vm.isTenantWide && (
+              <RowButton primary={!vm.invoice.series} onClick={() => setDialog({ kind: 'branchSeries' })}>
+                {vm.invoice.series ? 'Renew' : 'Set series'}
+              </RowButton>
+            )}
+            <RowButton onClick={() => setDialog({ kind: 'reserved' })}>Reserved numbers</RowButton>
+            <span className="flex items-center gap-2">
+              Invoice details:
+              {detailsMissing ? <StatusBadge tone="warn">Incomplete</StatusBadge> : <StatusBadge tone="ok">Set</StatusBadge>}
+            </span>
+            {vm.isTenantWide && <RowButton onClick={() => setDialog({ kind: 'invoiceDetails' })}>Edit details</RowButton>}
+          </div>
+        )}
+
         {vm.error ? (
           <ErrorState message={vm.error instanceof Error ? vm.error.message : 'Could not load terminals'} onRetry={vm.reload} />
         ) : vm.isLoading ? (
-          <SkeletonTable headers={['Terminal', 'Shift', 'End of day', 'OR series', 'Actions']} />
+          <SkeletonTable headers={['Terminal', 'Shift', 'End of day', 'Invoice series', 'Actions']} />
         ) : vm.rows.length === 0 ? (
           <TableEmptyState message={noBranch ? 'Choose a branch to see its terminals.' : 'No terminals yet. Register the first one for this branch.'} />
         ) : (
@@ -135,7 +180,7 @@ const Terminals: React.FC = () => {
                   <th className="py-2 pl-4 font-semibold">Terminal</th>
                   <th className="py-2 font-semibold">Shift</th>
                   <th className="py-2 font-semibold">End of day</th>
-                  <th className="py-2 font-semibold">OR series</th>
+                  <th className="py-2 font-semibold">Invoice series</th>
                   <th className="py-2 pr-4 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
@@ -175,11 +220,17 @@ const Terminals: React.FC = () => {
                         <div className="mt-1 text-xs text-ink-muted">Z #{t.zCounter} so far</div>
                       </td>
                       <td className="py-3 pr-4">
-                        {orBadge(row)}
-                        {t.orSeries && (
-                          <div className="mt-1 text-xs text-ink-muted font-mono">
-                            {t.orSeries} · next {t.orNextNumber} / {t.orRangeEnd}
-                          </div>
+                        {t.orSeries ? (
+                          <>
+                            {leftBadge(t.orRemaining ?? 0)}
+                            <div className="mt-1 text-xs text-ink-muted font-mono">
+                              {t.orSeries} · next {t.orNextNumber} / {t.orRangeEnd}
+                            </div>
+                            <div className="text-xs text-ink-muted">Its own series</div>
+                          </>
+                        ) : (
+                          vm.invoice &&
+                          (vm.invoice.series ? <StatusBadge tone="muted">Branch series</StatusBadge> : <StatusBadge tone="bad">Selling blocked</StatusBadge>)
                         )}
                       </td>
                       <td className="py-3 pr-4">
@@ -196,7 +247,10 @@ const Terminals: React.FC = () => {
                               Unpair
                             </RowButton>
                           )}
-                          <RowButton onClick={() => setDialog({ kind: 'series', row })}>{t.orSeries ? 'Renew OR series' : 'Set OR series'}</RowButton>
+                          {t.orSeries && vm.isTenantWide && (
+                            <RowButton onClick={() => setDialog({ kind: 'useBranch', row })}>Use branch series</RowButton>
+                          )}
+                          <RowButton onClick={() => setDialog({ kind: 'series', row })}>{t.orSeries ? 'Renew own series' : 'Set own series'}</RowButton>
                           <RowButton onClick={() => setDialog({ kind: 'edit', row })}>Edit</RowButton>
                           {s?.status === 'open' && s.sessionId && (
                             <RowButton danger onClick={() => setDialog({ kind: 'force', row })}>
@@ -220,19 +274,53 @@ const Terminals: React.FC = () => {
         <Modal title="Register terminal" onClose={close} size="sm">
           <TerminalForm
             onClose={close}
-            onSubmit={(d) => vm.register({ branchId: vm.branchId, name: d.name, min: d.min, deviceId: d.deviceId })}
+            onSubmit={(d) => vm.register({ ...d, branchId: vm.branchId })}
           />
         </Modal>
       )}
       {dialog?.kind === 'edit' && (
         <Modal title={`Edit ${dialog.row.terminal.name}`} onClose={close} size="sm">
-          <TerminalForm initial={dialog.row.terminal} onClose={close} onSubmit={(d) => vm.update(dialog.row.terminal.id, { name: d.name, min: d.min })} />
+          <TerminalForm initial={dialog.row.terminal} onClose={close} onSubmit={(d) => vm.update(dialog.row.terminal.id, { name: d.name, min: d.min, ptuNumber: d.ptuNumber, serialNumber: d.serialNumber })} />
         </Modal>
       )}
       {dialog?.kind === 'series' && (
-        <Modal title={`OR series: ${dialog.row.terminal.name}`} onClose={close} size="sm">
-          <OrSeriesForm terminal={dialog.row.terminal} onClose={close} onSubmit={(input) => vm.saveSeries(dialog.row.terminal.id, input)} />
+        <Modal title={`Own invoice series: ${dialog.row.terminal.name}`} onClose={close} size="sm">
+          <OrSeriesForm
+            current={ownSeries(dialog.row)}
+            hint="Only for a terminal that must count by itself. Without its own series it shares the branch's, which is what most stores need."
+            onClose={close} onSubmit={(input) => vm.saveSeries(dialog.row.terminal.id, input)} />
         </Modal>
+      )}
+      {dialog?.kind === 'branchSeries' && (
+        <Modal title={`Invoice series: ${vm.branchName}`} onClose={close} size="sm">
+          <OrSeriesForm
+            current={vm.invoice?.series ?? null}
+            hint="All terminals of this branch share it. Tablets reserve their numbers from it by themselves."
+            onClose={close}
+            onSubmit={vm.saveBranchSeries}
+          />
+        </Modal>
+      )}
+      {dialog?.kind === 'invoiceDetails' && vm.invoice && (
+        <Modal title={`Invoice details: ${vm.branchName}`} onClose={close} size="sm">
+          <InvoiceDetailsForm details={vm.invoice.details} onClose={close} onSubmit={vm.saveInvoiceDetails} />
+        </Modal>
+      )}
+      {dialog?.kind === 'reserved' && vm.invoice && (
+        <Modal title={`Reserved numbers: ${vm.branchName}`} onClose={close} size="lg">
+          <ReservedNumbers blocks={vm.invoice.blocks} />
+        </Modal>
+      )}
+      {dialog?.kind === 'useBranch' && (
+        <ConfirmModal
+          title="Use branch series"
+          message={useBranchMessage(dialog.row, vm.invoice?.series ?? null)}
+          confirmLabel="Use branch series"
+          onClose={close}
+          onConfirm={async () => {
+            if (await vm.useBranchSeries(dialog.row.terminal.id)) close();
+          }}
+        />
       )}
       {dialog?.kind === 'force' && dialog.row.status?.sessionId && (
         <Modal title="Force-close shift" onClose={close} size="sm">
