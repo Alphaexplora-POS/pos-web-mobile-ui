@@ -9,6 +9,7 @@ export const resourceKey = (path: string) => ['res', path] as const;
 interface UseResourceOptions {
   enabled?: boolean;
   staleTime?: number;
+  refetchInterval?: number;
 }
 
 /**
@@ -21,6 +22,7 @@ export const useResource = <T,>(path: string, fetcher: () => Promise<T>, options
     queryFn: fetcher,
     staleTime: options.staleTime ?? REFERENCE_STALE_MS,
     enabled: options.enabled ?? true,
+    refetchInterval: options.refetchInterval ?? false,
   });
 
 export const errorMessage = (err: unknown): string | null =>

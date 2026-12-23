@@ -2,30 +2,23 @@ import { useState } from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import LoadingButton from '../../../shared/components/LoadingButton';
-import Spinner from '../../../shared/components/Spinner';
-import type { RefundDraft, RefundStatus } from '../models/transactionTypes';
 import { useTransactionsViewModel } from '../viewModels/useTransactionsViewModel';
 import TransactionDetail from './TransactionDetail';
+import RefundForm from './RefundForm';
+import WaitingRefunds from './WaitingRefunds';
+import { REFUND_STATUS } from './refundStatus';
 import PageLayout from '../../../shared/components/PageLayout';
 import Modal from '../../../shared/components/Modal';
 import { TransactionsSkeleton } from '../../../shared/components/Skeletons';
 import ErrorState from '../../../shared/components/ErrorState';
 import { formatAmount } from '../../../shared/utils/formatCurrency';
 import Select from '../../../shared/components/Select';
-import { useAuth } from '../../../features/auth/hooks/useAuth';
 import { useRole } from '../../../shared/hooks/useRole';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
 import TableLoadingState from '../../../shared/components/TableLoadingState';
 import Pagination from '../../../shared/components/Pagination';
 import { useUrlSection } from '../../../shared/hooks/useUrlSection';
 import ViewportTable from '../../../shared/components/ViewportTable';
-
-const statusChip: Record<RefundStatus, string> = {
-  pending_approval: 'bg-warning/10 text-warning',
-  approved: 'bg-brand-light text-brand',
-  denied: 'bg-error/10 text-error',
-  completed: 'bg-success-light text-success',
-};
 
 const CustomDateRangeForm: React.FC<{
   startDate: string;
@@ -95,163 +88,26 @@ const CustomDateRangeForm: React.FC<{
   );
 };
 
-const NewRefundForm: React.FC<{
-  maxAmount: number;
-  reasonCodes: { id: string; name: string }[];
-  onSubmit: (draft: RefundDraft) => Promise<void>;
-}> = ({ maxAmount, reasonCodes, onSubmit }) => {
-  const [amount, setAmount] = useState(String(maxAmount));
-  const [reasonId, setReasonId] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      await onSubmit({ amount, reasonId });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create refund');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <form noValidate onSubmit={submit} className="mt-4 border-t pt-4 space-y-3">
-      <h4 className="font-semibold text-ink-primary">Process Refund</h4>
-      <div className="flex gap-2">
-        <div className="min-w-0 flex-1">
-          <label className="block text-sm text-ink-secondary">Amount</label>
-          <input
-            type="number"
-            min="0.01"
-            max={maxAmount}
-            step="0.01"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-            className="mt-1 w-full rounded-md border border-line px-3 py-2"
-          />
-        </div>
-        <div className="min-w-0 flex-1">
-          <label className="block text-sm text-ink-secondary">Reason</label>
-          <Select
-            value={reasonId}
-            onChange={(v) => setReasonId(v)}
-            options={reasonCodes.map((r) => ({ value: r.id, label: r.name }))}
-            placeholder="Select reason"
-            className="mt-1 w-full"
-            overlay
-          />
-        </div>
-      </div>
-      {error && <p role="alert" className="text-sm text-error">{error}</p>}
-      <LoadingButton loading={submitting} loadingLabel="Creating…">
-        Create Refund
-      </LoadingButton>
-    </form>
-  );
-};
-
-const RefundActions: React.FC<{
-  status: RefundStatus;
-  paymentMethods: { id: string; name: string }[];
-  onApprove: () => Promise<void>;
-  onDeny: () => Promise<void>;
-  onComplete: (paymentMethodId: string, paymentMethodName: string) => Promise<void>;
-}> = ({ status, paymentMethods, onApprove, onDeny, onComplete }) => {
-  const [paymentMethodId, setPaymentMethodId] = useState(paymentMethods[0]?.id ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Action failed');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (status === 'pending_approval') {
-    return (
-      <div className="flex items-center gap-2">
-        <button
-          className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-md bg-success-light text-success transition-colors disabled:opacity-50"
-          disabled={busy}
-          onClick={() => run(onApprove)}
-        >
-          {busy && <Spinner />}
-          Approve
-        </button>
-        <button
-          className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-md bg-error/10 text-error transition-colors disabled:opacity-50"
-          disabled={busy}
-          onClick={() => run(onDeny)}
-        >
-          {busy && <Spinner />}
-          Deny
-        </button>
-        {error && <span className="text-xs text-error">{error}</span>}
-      </div>
-    );
-  }
-
-  if (status === 'approved') {
-    return (
-      <div className="flex items-center gap-2">
-        <Select
-          value={paymentMethodId}
-          onChange={(v) => setPaymentMethodId(v)}
-          options={paymentMethods.map((m) => ({ value: m.id, label: m.name }))}
-          className="w-40"
-        />
-        <button
-          className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded bg-success-light text-success disabled:opacity-50"
-          disabled={busy}
-          onClick={() => {
-            const method = paymentMethods.find((m) => m.id === paymentMethodId);
-            run(() => onComplete(method?.id ?? '', method?.name ?? ''));
-          }}
-        >
-          {busy && <Spinner />}
-          Complete
-        </button>
-        {error && <span className="text-xs text-error">{error}</span>}
-      </div>
-    );
-  }
-
-  return null;
-};
-
 const Transactions: React.FC = () => {
   const vm = useTransactionsViewModel();
   const { txPage, refundPage } = vm;
-  const { session } = useAuth();
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useUrlSection<'history' | 'refunds'>(
     'tab',
     'history',
     (v) => (v === 'refunds' ? 'refunds' : 'history'),
   );
-  // Owner and area manager can refund / approve across branches (checked again on the server).
+  // Owner and area manager can start a refund here. Branch managers approve what their cashiers ask for.
   const { isTenantWide: isOwner } = useRole();
 
   const selectedTx = txPage.items.find((t) => t.id === selectedTxId);
-  const approvedByName = session ? `${session.firstName} ${session.lastName}`.trim() : 'Staff';
 
   const loading = (txPage.loading || refundPage.loading) && txPage.totalCount === 0 && refundPage.totalCount === 0;
 
   if (loading) return <TransactionsSkeleton />;
   const loadError = vm.error ?? (activeTab === 'history' ? txPage.error : refundPage.error);
   if (loadError) return <ErrorState message={loadError} onRetry={() => {
-    void vm.refresh();
+    vm.refresh();
     txPage.refetch();
     refundPage.refetch();
   }} />;
@@ -319,6 +175,9 @@ const Transactions: React.FC = () => {
           onClick={() => setActiveTab('refunds')}
         >
           Refund History
+          {vm.waitingRefunds.length > 0 && (
+            <span className="ml-2 rounded-full bg-warning/20 px-2 py-0.5 text-xs">{vm.waitingRefunds.length} waiting</span>
+          )}
         </button>
       </div>
 
@@ -344,7 +203,7 @@ const Transactions: React.FC = () => {
             </div>
             <ViewportTable>
               <div className="flex-1 overflow-x-auto" aria-busy={txPage.pageLoading}>
-                {txPage.pageLoading ? (
+                {txPage.loading || txPage.pageLoading ? (
                   <TableLoadingState columns={8} />
                 ) : txPage.items.length === 0 ? (
                   <TableEmptyState message="No transactions in this period" />
@@ -408,14 +267,13 @@ const Transactions: React.FC = () => {
             <Modal title="Transaction Details" size="lg" onClose={() => setSelectedTxId(null)}>
               <TransactionDetail transaction={selectedTx} />
               {isOwner && selectedTx.status !== 'voided' && (
-                <NewRefundForm
-                  maxAmount={selectedTx.total}
+                <RefundForm
+                  sale={selectedTx}
                   reasonCodes={vm.refundReasons}
-                  onSubmit={async (input) => {
-                    await vm.createRefund(selectedTx, input);
-                    setSelectedTxId((current) => current === selectedTx.id ? null : current);
-                    txPage.reset();
-                    refundPage.reset();
+                  onSubmit={async (draft) => {
+                    await vm.refundSale(selectedTx, draft);
+                    setSelectedTxId(null);
+                    setActiveTab('refunds');
                   }}
                 />
               )}
@@ -423,61 +281,53 @@ const Transactions: React.FC = () => {
           )}
         </div>
       ) : (
+        <div className="space-y-6">
+        <WaitingRefunds
+          refunds={vm.waitingRefunds}
+          loading={vm.waitingLoading}
+          error={vm.waitingError}
+          branchNames={new Map(vm.branches.map((b) => [b.id, b.name]))}
+          paymentMethods={vm.paymentMethods}
+          onDecide={vm.decideRefund}
+          onPay={vm.payRefund}
+        />
         <div className="bg-white rounded-lg border border-line p-6">
-          <h2 className="text-lg font-semibold text-ink-primary mb-4">Refund History</h2>
+          <h2 className="text-lg font-semibold text-ink-primary mb-4">All refunds in this period</h2>
           <ViewportTable>
             <div className="flex-1 overflow-x-auto" aria-busy={refundPage.pageLoading}>
-              {refundPage.pageLoading ? (
-                <TableLoadingState columns={isOwner ? 7 : 6} />
+              {refundPage.loading || refundPage.pageLoading ? (
+                <TableLoadingState columns={8} />
               ) : refundPage.items.length === 0 ? (
                   <TableEmptyState message="No refunds in this period" />
                 ) : (
               <table className="w-full text-base">
                 <thead>
                   <tr className="bg-canvas border-b border-line">
-                    <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Refund</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">Transaction</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">Amount</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">Reason</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">Status</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">Date</th>
-                    {isOwner && <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Actions</th>}
+                    <th className="py-3 pl-4 pr-4 text-left font-semibold text-ink-muted">Invoice No.</th>
+                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Items</th>
+                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Amount</th>
+                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Reason</th>
+                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Asked by</th>
+                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Approved by</th>
+                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Status</th>
+                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Date</th>
                   </tr>
                 </thead>
                 <tbody>
                   {refundPage.items.map((r) => (
                     <tr key={r.id} className="border-b border-line last:border-0 hover:bg-canvas transition-colors align-top">
-                      <td className="py-3.5 pl-4 font-mono text-sm">{r.id}</td>
-                      <td className="py-3.5 font-mono text-sm">{r.transactionId}</td>
-                      <td className="py-3.5 font-semibold text-ink-primary">{formatAmount(r.amount)}</td>
-                      <td className="py-3.5">{r.reasonCode}</td>
-                      <td className="py-3.5">
-                        <span className={`text-sm px-3 py-1 rounded ${statusChip[r.status]}`}>
-                          {r.status.replace('_', ' ')}
+                      <td className="py-3.5 pl-4 pr-4 text-ink-secondary">{r.saleNumber || '—'}</td>
+                      <td className="py-3.5 pr-4 text-ink-secondary">{r.items.map((i) => `${i.quantity} × ${i.productName}`).join(', ')}</td>
+                      <td className="py-3.5 pr-4 font-semibold text-ink-primary whitespace-nowrap">{formatAmount(r.amount)}</td>
+                      <td className="py-3.5 pr-4 text-ink-secondary">{r.reason || '—'}</td>
+                      <td className="py-3.5 pr-4 text-ink-secondary">{r.requestedBy || '—'}</td>
+                      <td className="py-3.5 pr-4 text-ink-secondary">{(r.status !== 'denied' && r.approvedBy) || '—'}</td>
+                      <td className="py-3.5 pr-4">
+                        <span className={`whitespace-nowrap rounded px-3 py-1 text-sm ${REFUND_STATUS[r.status].chip}`}>
+                          {REFUND_STATUS[r.status].label}{r.paidOut ? ` · ${r.paidOut}` : ''}
                         </span>
                       </td>
-                      <td className="py-3.5">{new Date(r.refundedAt).toLocaleString()}</td>
-                      {isOwner && (
-                        <td className="py-3.5 pr-4">
-                          <RefundActions
-                            status={r.status}
-                            paymentMethods={vm.paymentMethods}
-                            onApprove={async () => {
-                              await vm.approveRefund(r.id, approvedByName);
-                              refundPage.reset();
-                            }}
-                            onDeny={async () => {
-                              await vm.denyRefund(r.id, approvedByName);
-                              refundPage.reset();
-                            }}
-                            onComplete={async (a, b) => {
-                              await vm.completeRefund(r.id, a, b, r.amount);
-                              txPage.reset();
-                              refundPage.reset();
-                            }}
-                          />
-                        </td>
-                      )}
+                      <td className="py-3.5 pr-4 text-ink-secondary">{new Date(r.createdAt).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -496,6 +346,7 @@ const Transactions: React.FC = () => {
               />
             )}
             </ViewportTable>
+        </div>
         </div>
       )}
     </PageLayout>

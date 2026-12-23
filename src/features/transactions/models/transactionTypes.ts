@@ -50,47 +50,51 @@ export interface Transaction {
 
 export type RefundStatus = 'pending_approval' | 'approved' | 'denied' | 'completed';
 
+export interface RefundItem {
+  transactionItemId: string;
+  productName: string;
+  quantity: number;
+  restock: boolean;
+}
+
 export interface Refund {
   id: string;
   transactionId: string;
+  branchId: string;
+  /** Invoice number of the sale, or its manual invoice or PR number. */
+  saleNumber: string;
+  /** Names of the methods the sale was paid with. */
+  salePaidWith: string[];
   amount: number;
-  reasonCode: string;
-  refundedAt: string;
+  reason: string;
+  notes: string;
+  requestedBy: string;
+  approvedBy: string;
+  /** e.g. 'Cash' or 'GCash (REF-1)'; empty until it is paid out. */
+  paidOut: string;
+  createdAt: string;
   status: RefundStatus;
+  items: RefundItem[];
 }
 
+/** The server works out every amount from the original sale. */
 export interface RefundDraft {
-  amount: string;
+  clientId: string;
+  refundType: 'full' | 'partial';
   reasonId: string;
+  notes?: string;
+  items: { transactionItemId: string; quantityReturned: number; restock: boolean }[];
 }
 
-export interface CreateRefundInput {
+export interface CreateRefundInput extends RefundDraft {
   transactionId: string;
-  amount: number;
-  reasonId: string;
-  originalClientId?: string;
-  branchId?: string;
-  sessionId?: string;
-  employeeId?: string;
-  employeeName?: string;
-  initiatedBy?: string;
-  initiatedByName?: string;
-  subtotal?: number;
-  discountTotal?: number;
-  reasonLabel?: string;
-  refundType?: string;
-  refundItems?: RefundItemInput[];
-}
-
-export interface RefundItemInput {
-  transactionItemId: string;
-  productVariantId?: string;
-  productName: string;
-  variantLabel: string;
-  unitPrice: number;
-  quantityReturned: number;
-  refundAmount: number;
-  restock?: boolean;
+  branchId: string;
+  sessionId: string;
+  employeeId: string;
+  employeeName: string;
+  initiatedBy: string;
+  initiatedByName: string;
+  reasonLabel: string;
 }
 
 export interface PosItemLine {

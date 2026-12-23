@@ -1,14 +1,13 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState } from 'react';
 import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import type { Refund, RefundDraft, Transaction, TransactionDateRange, TransactionFilters } from '../models/transactionTypes';
 import type { Branch } from '../../../shared/models/branchTypes';
 import {
-  fetchTransactions,
   fetchTransactionsPage,
   fetchAllTransactions,
-  fetchRefunds,
   fetchRefundsPage,
+  fetchWaitingRefunds,
   createRefund,
   approveRefund,
   denyRefund,
@@ -18,7 +17,6 @@ import type { ReasonCode, PaymentMethod } from '../../configuration/models/confi
 import { fetchReasonCodes, fetchPaymentMethods } from '../../configuration/models/configApi';
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import { useAuth } from '../../auth/hooks/useAuth';
-import { formatAmount } from '../../../shared/utils/formatCurrency';
 import { notifySuccess, notifyError } from '../../../shared/utils/notify';
 import { downloadTextFile } from '../../../shared/utils/downloadFile';
 import {
@@ -37,6 +35,7 @@ const EMPTY_PAYMENTS: PaymentMethod[] = [];
 
 export const useTransactionsViewModel = () => {
   const { session } = useAuth();
+  const userName = session ? `${session.firstName} ${session.lastName}`.trim() : 'Staff';
   const [range, setRange] = useState<TransactionDateRange>('today');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -61,32 +60,20 @@ export const useTransactionsViewModel = () => {
     { ...paginationOptions, queryKey: ['refunds', range, startDate, endDate, branchId, String(HISTORY_PAGE_SIZE)] },
   );
 
-  // Sales change often: keep them fresh for 30 s; reference lists use the 5 min default.
-  const filterKey = `${range}|${startDate}|${endDate}|${branchId}`;
-  const salesQuery = useResource(`/transaction/sales?all=${filterKey}`, () => fetchTransactions(filters), { staleTime: 30_000 });
-  const refundsQuery = useResource(`/refund/refunds?all=${filterKey}`, () => fetchRefunds(filters), { staleTime: 30_000 });
+  const waitingQuery = useResource(`/refund/refunds?waiting=${branchId}`, () => fetchWaitingRefunds(branchId), {
+    staleTime: 15_000,
+    refetchInterval: 60_000, // cashiers ask from the tablets
+  });
   const branchesQuery = useResource('/identity/branches', fetchBranches);
   const reasonsQuery = useResource('/reference/reason-codes', fetchReasonCodes);
   const paymentsQuery = useResource('/reference/payment-methods', fetchPaymentMethods);
 
   const branches: Branch[] = branchesQuery.data ?? EMPTY_BRANCHES;
-  const refunds: Refund[] = refundsQuery.data ?? EMPTY_REFUNDS;
+  const waitingRefunds: Refund[] = waitingQuery.data ?? EMPTY_REFUNDS;
   const reasonCodes: ReasonCode[] = reasonsQuery.data ?? EMPTY_REASONS;
   const paymentMethods: PaymentMethod[] = paymentsQuery.data ?? EMPTY_PAYMENTS;
-  const transactions: Transaction[] = useMemo(() => {
-    const branchMap = new Map(branches.map((b) => [b.id, b.name]));
-    return (salesQuery.data ?? []).map((t) => ({ ...t, branchName: t.branchName || branchMap.get(t.branchId) || '' }));
-  }, [salesQuery.data, branches]);
-  const isLoading = salesQuery.isPending || refundsQuery.isPending || branchesQuery.isPending;
   const refundReasons = reasonCodes.filter((reason) => reason.type === 'refund' && reason.isActive);
-  const [actionError, setError] = useState<string | null>(null);
-  const error = actionError ?? errorMessage(salesQuery.error ?? refundsQuery.error ?? branchesQuery.error);
-
-  const { refetch: refetchSales } = salesQuery;
-  const { refetch: refetchRefunds } = refundsQuery;
-  const load = useCallback(async () => {
-    await Promise.all([refetchSales(), refetchRefunds()]);
-  }, [refetchSales, refetchRefunds]);
+  const error = errorMessage(branchesQuery.error);
 
   const applyCustomDateRange = (start: Date | null, end: Date | null): string | null => {
     if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
@@ -103,58 +90,45 @@ export const useTransactionsViewModel = () => {
     return null;
   };
 
-  const run = async (action: () => Promise<unknown>, successMessage: string) => {
-    try {
-      setError(null);
-      await action();
-      notifySuccess(successMessage);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-      throw err;
-    }
+  const reloadRefunds = async () => {
+    await Promise.all([waitingQuery.refetch(), refundPage.reset()]);
   };
 
-  const submitRefund = async (tx: Transaction, draft: RefundDraft) => {
-    const amount = Number(draft.amount);
-    if (!Number.isFinite(amount) || amount < 0.01 || amount > tx.total) {
-      throw new Error(`Amount must be between 0.01 and ${formatAmount(tx.total)}`);
-    }
-    if (!/^\d+(?:\.\d{1,2})?$/.test(draft.amount)) {
-      throw new Error('Enter an amount with up to two decimal places');
-    }
+  /** Owner or area manager: asking for it is also approving it. The payout comes after. */
+  const refundSale = async (tx: Transaction, draft: RefundDraft) => {
     const reason = refundReasons.find(({ id }) => id === draft.reasonId);
-    if (!reason) {
-      throw new Error('Select a reason');
-    }
-    await createRefund({
+    if (!reason) throw new Error('Select a reason');
+    const saved = await createRefund({
+      ...draft,
       transactionId: tx.id,
-      amount,
-      reasonId: reason.id,
-      originalClientId: tx.clientId ?? tx.id,
       branchId: tx.branchId,
       sessionId: tx.sessionId ?? '',
       employeeId: tx.employeeId ?? '',
-      employeeName: tx.employeeName ?? '',
+      employeeName: tx.employeeName || 'Cashier',
       initiatedBy: session?.userId ?? '',
-      initiatedByName: session ? `${session.firstName} ${session.lastName}`.trim() : '',
-      subtotal: tx.subtotal,
-      discountTotal: tx.discountTotal,
+      initiatedByName: userName,
       reasonLabel: reason.name,
-      refundType: 'full',
-      refundItems: tx.items.map((item) => ({
-        transactionItemId: item.id ?? '',
-        productVariantId: item.productVariantId ?? item.productId ?? '',
-        productName: item.productName,
-        variantLabel: item.variantSku,
-        unitPrice: item.unitPrice,
-        quantityReturned: item.quantity,
-        refundAmount: Math.round(item.unitPrice * item.quantity * 100) / 100,
-        restock: true,
-      })),
     });
-    notifySuccess('Refund submitted for approval');
-    void load();
+    try {
+      if (saved.status === 'pending_approval') await approveRefund(saved.id, session?.userId ?? '', userName);
+      notifySuccess('Refund approved. Next: pay the customer.');
+    } catch (err) {
+      // It is saved, so it waits in the list; sending the form again would not help.
+      notifyError(new Error(`The refund is saved but not approved yet. ${err instanceof Error ? err.message : ''}`.trim()));
+    }
+    await reloadRefunds();
+  };
+
+  const decideRefund = async (refund: Refund, approve: boolean) => {
+    await (approve ? approveRefund : denyRefund)(refund.id, session?.userId ?? '', userName);
+    notifySuccess(approve ? 'Refund approved' : 'Refund denied');
+    await reloadRefunds();
+  };
+
+  const payRefund = async (refund: Refund, method: PaymentMethod, referenceNumber: string) => {
+    await completeRefund(refund.id, method.id, method.name, refund.amount, referenceNumber);
+    notifySuccess('Refund paid');
+    await reloadRefunds();
   };
 
   // Export uses the same date filter as the table (Today / Week / Month / Custom range).
@@ -182,15 +156,6 @@ export const useTransactionsViewModel = () => {
     }
   };
 
-  const handleApproveRefund = (id: string, approvedByName: string) =>
-    run(() => approveRefund(id, session?.userId ?? '', approvedByName), 'Refund approved');
-
-  const handleDenyRefund = (id: string, approvedByName: string) =>
-    run(() => denyRefund(id, session?.userId ?? '', approvedByName), 'Refund denied');
-
-  const handleCompleteRefund = (id: string, paymentMethodId: string, paymentMethodName: string, amount: number) =>
-    run(() => completeRefund(id, paymentMethodId, paymentMethodName, amount), 'Refund completed');
-
   return {
     range,
     setRange,
@@ -200,19 +165,18 @@ export const useTransactionsViewModel = () => {
     branchId,
     setBranchId,
     branches,
-    transactions,
-    refunds,
+    waitingRefunds,
+    waitingLoading: waitingQuery.isPending,
+    waitingError: errorMessage(waitingQuery.error),
     txPage,
     refundPage,
     refundReasons,
     paymentMethods,
-    isLoading,
     error,
-    refresh: load,
-    createRefund: submitRefund,
-    approveRefund: handleApproveRefund,
-    denyRefund: handleDenyRefund,
-    completeRefund: handleCompleteRefund,
+    refresh: () => void branchesQuery.refetch(),
+    refundSale,
+    decideRefund,
+    payRefund,
     isExporting,
     exportTransactionsCsv,
   };

@@ -61,10 +61,18 @@ interface RawTransaction {
 interface RawRefund {
   id: string;
   transactionId: string;
+  branchId: string;
+  saleNumber?: string | null;
+  salePayments?: { paymentMethodName: string }[];
   refundAmount: string | number;
   reasonLabel: string | null;
+  notes?: string | null;
+  initiatedByName?: string | null;
+  approvedByName?: string | null;
   createdAt: string;
   status: string;
+  items?: { transactionItemId: string; productName: string; quantity: number; restock: boolean }[];
+  payments?: { paymentMethodName: string; referenceNumber?: string | null }[];
 }
 
 interface RawSession {
@@ -121,10 +129,18 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
 const toRefund = (raw: RawRefund): Refund => ({
   id: raw.id,
   transactionId: raw.transactionId,
+  branchId: raw.branchId,
+  saleNumber: raw.saleNumber ?? '',
+  salePaidWith: (raw.salePayments ?? []).map((p) => p.paymentMethodName),
   amount: num(raw.refundAmount),
-  reasonCode: raw.reasonLabel ?? '',
-  refundedAt: raw.createdAt,
+  reason: raw.reasonLabel ?? '',
+  notes: raw.notes ?? '',
+  requestedBy: raw.initiatedByName ?? '',
+  approvedBy: raw.approvedByName ?? '',
+  paidOut: (raw.payments ?? []).map((p) => p.paymentMethodName + (p.referenceNumber ? ` (${p.referenceNumber})` : '')).join(', '),
+  createdAt: raw.createdAt,
   status: raw.status as RefundStatus,
+  items: raw.items ?? [],
 });
 
 const toSession = (raw: RawSession): PosSession => ({
@@ -184,20 +200,6 @@ const buildDateRange = (filters: TransactionFilters): { dateFrom?: string; dateT
   return { dateFrom: from, dateTo: to };
 };
 
-export const fetchTransactions = async (filters: TransactionFilters): Promise<Transaction[]> => {
-  const { dateFrom, dateTo } = buildDateRange(filters);
-  const params = new URLSearchParams();
-  if (dateFrom) params.set('date_from', dateFrom);
-  if (dateTo) params.set('date_to', dateTo);
-  if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
-  params.set('limit', '100');
-  const data = await apiRequest<{ transactions: RawTransaction[] }>(
-    `/transaction/sales?${params.toString()}`,
-    CACHE_OPTIONS,
-  );
-  return (data.transactions ?? []).map(toTransaction);
-};
-
 export const fetchTransactionsPage = async (
   page: number,
   filters: TransactionFilters,
@@ -242,14 +244,17 @@ export const fetchTransactionById = async (id: string): Promise<Transaction> => 
   return toTransaction(data);
 };
 
-export const fetchRefunds = async (filters: TransactionFilters): Promise<Refund[]> => {
-  const { dateFrom, dateTo } = buildDateRange(filters);
-  const params = new URLSearchParams();
-  if (dateFrom) params.set('date_from', dateFrom);
-  if (dateTo) params.set('date_to', dateTo);
-  if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
-  params.set('limit', '100');
-  const data = await apiRequest<{ refunds: RawRefund[] }>(`/refund/refunds?${params.toString()}`, CACHE_OPTIONS);
+/** Every refund still waiting for approval or payout, oldest first, whatever its date. */
+export const fetchWaitingRefunds = async (branchId?: string): Promise<Refund[]> => {
+  const params = new URLSearchParams({ status: 'pending_approval,approved', limit: '100', sortDirection: 'asc' });
+  if (branchId) params.set('branch_id', branchId);
+  const data = await apiRequest<{ refunds: RawRefund[] }>(`/refund/refunds?${params.toString()}`);
+  return (data.refunds ?? []).map(toRefund);
+};
+
+export const fetchSaleRefunds = async (transactionId: string): Promise<Refund[]> => {
+  const params = new URLSearchParams({ transaction_id: transactionId, limit: '100' });
+  const data = await apiRequest<{ refunds: RawRefund[] }>(`/refund/refunds?${params.toString()}`);
   return (data.refunds ?? []).map(toRefund);
 };
 
@@ -271,36 +276,13 @@ export const fetchRefundsPage = async (
   return toServerPage<Refund>({ ...data, refunds }, 'refunds');
 };
 
-export const createRefund = async (input: CreateRefundInput): Promise<Refund> => {
-  const data = await apiRequest<{ id: string; status: string }>('/refund/refunds', {
+export const createRefund = async (input: CreateRefundInput): Promise<{ id: string; status: RefundStatus }> => {
+  const data = await apiRequest<{ id: string; status: RefundStatus }>('/refund/refunds', {
     method: 'POST',
-    body: JSON.stringify({
-      transactionId: input.transactionId,
-      originalClientId: input.originalClientId ?? input.transactionId,
-      branchId: input.branchId ?? '',
-      sessionId: input.sessionId ?? '',
-      employeeId: input.employeeId ?? '',
-      employeeName: input.employeeName ?? '',
-      initiatedBy: input.initiatedBy ?? '',
-      initiatedByName: input.initiatedByName ?? '',
-      subtotal: input.subtotal ?? 0,
-      totalDiscount: input.discountTotal ?? 0,
-      totalRefundAmount: input.amount,
-      refundType: input.refundType ?? 'full',
-      reasonId: input.reasonId || undefined,
-      reasonLabel: input.reasonLabel || undefined,
-      items: input.refundItems ?? [],
-    }),
+    body: JSON.stringify(input),
   });
   invalidateTransactionsCache();
-  return {
-    id: data.id,
-    transactionId: input.transactionId,
-    amount: input.amount,
-    reasonCode: input.reasonLabel ?? '',
-    refundedAt: new Date().toISOString(),
-    status: data.status as RefundStatus,
-  };
+  return { id: data.id, status: data.status };
 };
 
 export const approveRefund = async (id: string, approvedBy: string, approvedByName: string): Promise<void> => {
@@ -319,10 +301,10 @@ export const denyRefund = async (id: string, approvedBy: string, approvedByName:
   invalidateTransactionsCache();
 };
 
-export const completeRefund = async (id: string, paymentMethodId: string, paymentMethodName: string, amount: number): Promise<void> => {
+export const completeRefund = async (id: string, paymentMethodId: string, paymentMethodName: string, amount: number, referenceNumber?: string): Promise<void> => {
   await apiRequest<unknown>(`/refund/refunds/${id}/complete`, {
     method: 'PATCH',
-    body: JSON.stringify({ paymentMethodId, paymentMethodName, amount }),
+    body: JSON.stringify({ paymentMethodId, paymentMethodName, amount, referenceNumber: referenceNumber || undefined }),
   });
   invalidateTransactionsCache();
 };

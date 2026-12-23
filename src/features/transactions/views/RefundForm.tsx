@@ -1,0 +1,111 @@
+import LoadingButton from '../../../shared/components/LoadingButton';
+import Select from '../../../shared/components/Select';
+import { formatAmount } from '../../../shared/utils/formatCurrency';
+import type { RefundDraft, Transaction } from '../models/transactionTypes';
+import { useRefundForm } from '../viewModels/useRefundForm';
+import { REFUND_STATUS } from './refundStatus';
+
+const stepButton =
+  'h-9 w-9 rounded-md border border-line text-lg leading-none text-ink-primary hover:bg-canvas disabled:opacity-40';
+
+const RefundForm: React.FC<{
+  sale: Transaction;
+  reasonCodes: { id: string; name: string }[];
+  onSubmit: (draft: RefundDraft) => Promise<void>;
+}> = ({ sale, reasonCodes, onSubmit }) => {
+  const form = useRefundForm(sale, onSubmit);
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void form.submit();
+      }}
+      className="mt-4 space-y-3 border-t border-line pt-4"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h4 className="font-semibold text-ink-primary">Refund items</h4>
+        {!form.loading && !form.loadError && !form.nothingLeft && (
+          <button type="button" onClick={form.refundAll} className="text-sm font-medium text-brand hover:underline">
+            Refund everything
+          </button>
+        )}
+      </div>
+
+      {form.refunds.map((r) => (
+        <p key={r.id} className="text-sm text-ink-secondary">
+          <span className={`mr-2 rounded px-2 py-0.5 text-xs font-medium ${REFUND_STATUS[r.status].chip}`}>
+            {REFUND_STATUS[r.status].label}
+          </span>
+          {formatAmount(r.amount)} · {r.items.map((i) => `${i.quantity} × ${i.productName}`).join(', ')}
+        </p>
+      ))}
+
+      {form.loading ? (
+        <p className="text-sm text-ink-muted">Checking earlier refunds…</p>
+      ) : form.loadError ? (
+        <p role="alert" className="text-sm text-error">{form.loadError}</p>
+      ) : form.nothingLeft ? (
+        <p className="text-sm text-ink-muted">Everything on this sale is already refunded or waiting.</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-line rounded-md border border-line">
+            {form.lines.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-ink-primary">
+                    {l.item.productName} <span className="font-normal text-ink-muted">{l.item.variantSku}</span>
+                  </p>
+                  <p className="text-xs text-ink-muted">{l.left} of {l.item.quantity} can be refunded</p>
+                  {l.quantity > 0 && (
+                    <label className="mt-1 inline-flex items-center gap-2 text-sm text-ink-secondary">
+                      <input type="checkbox" checked={l.restock} onChange={(e) => form.setRestock(l.id, e.target.checked)} />
+                      Put back in stock (untick if damaged)
+                    </label>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button type="button" className={stepButton} disabled={l.quantity === 0} aria-label={`One less ${l.item.productName}`}
+                    onClick={() => form.setQuantity(l.id, l.quantity - 1)}>−</button>
+                  <span className="w-6 text-center text-sm font-semibold tabular-nums" aria-label={`${l.item.productName} to refund`}>{l.quantity}</span>
+                  <button type="button" className={stepButton} disabled={l.quantity >= l.left} aria-label={`One more ${l.item.productName}`}
+                    onClick={() => form.setQuantity(l.id, l.quantity + 1)}>+</button>
+                </div>
+                <span className="w-24 text-right text-sm tabular-nums text-ink-primary">{formatAmount(l.amount)}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex flex-wrap gap-3">
+            <div className="min-w-48 flex-1">
+              <span className="block text-sm text-ink-secondary">Reason</span>
+              <Select
+                value={form.reasonId}
+                onChange={form.setReasonId}
+                options={reasonCodes.map((r) => ({ value: r.id, label: r.name }))}
+                placeholder="Select reason"
+                title="Refund reason"
+                className="mt-1 w-full"
+                overlay
+              />
+            </div>
+            <label className="min-w-48 flex-1 text-sm text-ink-secondary">
+              Notes (optional)
+              <input value={form.notes} maxLength={1000} onChange={(e) => form.setNotes(e.target.value)}
+                className="mt-1 w-full rounded-md border border-line px-3 py-2 text-ink-primary" />
+            </label>
+          </div>
+
+          {form.error && <p role="alert" className="text-sm text-error">{form.error}</p>}
+          <LoadingButton loading={form.submitting} loadingLabel="Saving…" disabled={form.total <= 0 || !form.reasonId}>
+            {form.total > 0 ? `Approve refund of ${formatAmount(form.total)}` : 'Approve refund'}
+          </LoadingButton>
+          <p className="text-xs text-ink-muted">This approves the refund. The customer is paid in the next step.</p>
+        </>
+      )}
+    </form>
+  );
+};
+
+export default RefundForm;
