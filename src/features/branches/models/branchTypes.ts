@@ -4,11 +4,16 @@ export type EmployeeRole = 'branch_manager' | 'supervisor' | 'cashier' | 'staff'
 
 export interface Employee {
   id: string;
+  /** First and last name together. */
   name: string;
+  firstName: string;
+  lastName: string;
+  /** The back office login; empty for people who only sign in with a PIN on the tablet. */
   email: string;
   role: EmployeeRole;
   branchId: string;
   isActive: boolean;
+  createdAt: string;
 }
 
 export interface CreateBranchInput {
@@ -18,7 +23,8 @@ export interface CreateBranchInput {
 }
 
 export interface CreateEmployeeInput {
-  name: string;
+  firstName: string;
+  lastName: string;
   role: EmployeeRole;
   branchId: string;
   email?: string;

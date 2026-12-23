@@ -16,27 +16,31 @@ interface RawEmployee {
   branchId: string;
   firstName: string;
   lastName: string;
+  email?: string | null;
   role: string;
   isActive: boolean;
+  createdAt: string;
 }
 
 const toBackendRole = (role: EmployeeRole): string => (role === 'branch_manager' ? 'manager' : role);
 
 const toRole = (role: string): EmployeeRole => (role === 'manager' ? 'branch_manager' : (role as EmployeeRole));
 
+// People added with one name have it saved as both the first and the last name.
+const fullName = ({ firstName, lastName }: RawEmployee): string =>
+  !lastName || lastName === firstName ? firstName : `${firstName} ${lastName}`;
+
 const toEmployee = (raw: RawEmployee): Employee => ({
   id: raw.id,
-  name: raw.firstName,
-  email: '',
+  name: fullName(raw),
+  firstName: raw.firstName,
+  lastName: raw.lastName,
+  email: raw.email ?? '',
   role: toRole(raw.role),
   branchId: raw.branchId,
   isActive: raw.isActive,
+  createdAt: raw.createdAt,
 });
-
-const splitName = (name: string): { firstName: string; lastName: string } => {
-  const parts = name.trim().split(/\s+/);
-  return { firstName: parts[0] ?? '', lastName: parts.slice(1).join(' ').slice(0, 255) || parts[0] || '' };
-};
 
 export const createBranch = async (input: CreateBranchInput): Promise<Branch> => {
   const data = await apiRequest<RawBranch>('/identity/branches', {
@@ -72,14 +76,13 @@ export const fetchEmployees = async (): Promise<Employee[]> => {
 };
 
 export const createEmployee = async (input: CreateEmployeeInput): Promise<Employee> => {
-  const { firstName, lastName } = splitName(input.name);
   const role = toBackendRole(input.role);
   const data = await apiRequest<RawEmployee>('/identity/employees', {
     method: 'POST',
     body: JSON.stringify({
       branchId: input.branchId,
-      firstName,
-      lastName,
+      firstName: input.firstName,
+      lastName: input.lastName,
       role,
       pin: input.pin,
       ...(role === 'manager' ? { email: input.email, password: input.password } : {}),
@@ -90,14 +93,13 @@ export const createEmployee = async (input: CreateEmployeeInput): Promise<Employ
 };
 
 export const updateEmployee = async (id: string, input: CreateEmployeeInput): Promise<Employee> => {
-  const { firstName, lastName } = splitName(input.name);
   const role = toBackendRole(input.role);
   const data = await apiRequest<RawEmployee>(`/identity/employees/${id}`, {
     method: 'PUT',
     body: JSON.stringify({
       branchId: input.branchId,
-      firstName,
-      lastName,
+      firstName: input.firstName,
+      lastName: input.lastName,
       role,
       ...(input.pin ? { pin: input.pin } : {}),
     }),

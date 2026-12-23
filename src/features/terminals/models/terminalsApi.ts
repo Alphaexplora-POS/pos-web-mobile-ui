@@ -11,8 +11,9 @@ import type {
   TerminalStatus,
 } from './terminalTypes';
 
-export const fetchTerminals = (branchId: string): Promise<Terminal[]> =>
-  apiRequest<Terminal[]>(`/identity/terminals?branchId=${encodeURIComponent(branchId)}`);
+/** The terminals of one branch, or of every branch the user may see. */
+export const fetchTerminals = (branchId?: string): Promise<Terminal[]> =>
+  apiRequest<Terminal[]>(`/identity/terminals${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`);
 
 export const fetchTerminalStatus = async (branchId: string): Promise<TerminalStatus[]> => {
   const data = await apiRequest<{ terminals: TerminalStatus[] }>(

@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import type { Branch, CreateBranchInput, CreateEmployeeInput, Employee } from '../models/branchTypes';
 import {
@@ -14,11 +15,22 @@ import {
   activateEmployee,
   reassignEmployeeBranch,
 } from '../models/branchesApi';
+import { fetchTerminals } from '../../terminals/models/terminalsApi';
+import { TERMINALS_KEY } from '../../terminals/viewModels/useTerminalsViewModel';
+import { useRole } from '../../../shared/hooks/useRole';
 import { notifySuccess } from '../../../shared/utils/notify';
 
 export const useBranchesViewModel = () => {
   const branchesQuery = useResource('/identity/branches', fetchBranches);
   const employeesQuery = useResource('/identity/employees', fetchEmployees);
+  // Only for the counts on the branch cards, so the page does not wait for it.
+  const { isTenantWide } = useRole();
+  const terminalsQuery = useQuery({
+    queryKey: [...TERMINALS_KEY, 'list', 'all'],
+    queryFn: () => fetchTerminals(),
+    enabled: isTenantWide,
+    staleTime: 15_000,
+  });
   const branches: Branch[] = branchesQuery.data ?? [];
   const employees: Employee[] = employeesQuery.data ?? [];
   const isLoading = branchesQuery.isPending || employeesQuery.isPending;
@@ -89,6 +101,7 @@ export const useBranchesViewModel = () => {
   return {
     branches,
     employees,
+    terminals: terminalsQuery.data ?? null,
     isLoading,
     error,
     refresh: load,

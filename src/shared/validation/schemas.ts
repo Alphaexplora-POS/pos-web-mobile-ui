@@ -22,7 +22,8 @@ export const branchSchema = z.object({
 });
 
 export const employeeSchema = z.object({
-  name: z.string().min(1, 'Please enter an employee name'),
+  firstName: z.string().min(1, 'Please enter a first name').max(80, 'First name is too long'),
+  lastName: z.string().min(1, 'Please enter a last name').max(80, 'Last name is too long'),
   role: z.enum(['branch_manager', 'supervisor', 'cashier', 'staff']),
   branchId: z.string({ error: 'Please provide a valid branch' }).min(1, 'Please provide a valid branch'),
   pin: z.string().regex(/^\d{4}$/, 'PIN must be exactly 4 digits'),

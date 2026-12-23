@@ -47,6 +47,10 @@ src/
    └─ configuration/  # payment methods + reason codes
 ```
 
+**Branches and terminals.** Both are cards. A branch card opens the branch with its employees and a link to its
+terminals; a terminal card opens a popup with everything that can be done with it. The open branch is in the address
+(`?branch=<id>`) on both pages.
+
 **End of day (Terminals page).** Owners, area managers and branch managers see which terminals wait for a
 Z-reading, run it, reopen a day ended by mistake, and print past X- and Z-readings. The branch's cut-off and
 cash difference limit are changed there by owners and area managers. The rules live in the backend:

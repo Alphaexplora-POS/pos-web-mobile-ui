@@ -5,10 +5,9 @@ import Modal from '../../../shared/components/Modal';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import Select from '../../../shared/components/Select';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
-import { SkeletonTable } from '../../../shared/components/Skeletons';
+import { SkeletonCards } from '../../../shared/components/Skeletons';
 import { useTerminalsViewModel } from '../viewModels/useTerminalsViewModel';
 import type { TerminalRow } from '../viewModels/useTerminalsViewModel';
-import { OR_LOW_THRESHOLD } from '../models/terminalTypes';
 import type { BranchSeries } from '../models/terminalTypes';
 import TerminalForm from './TerminalForm';
 import OrSeriesForm from './OrSeriesForm';
@@ -17,7 +16,10 @@ import ReservedNumbers from './ReservedNumbers';
 import ForceCloseDialog from './ForceCloseDialog';
 import PairTabletDialog from './PairTabletDialog';
 import StatusBadge from './StatusBadge';
-import DayStatus from './DayStatus';
+import { LeftBadge } from './SeriesStatus';
+import TerminalCard from './TerminalCard';
+import TerminalActions from './TerminalActions';
+import type { TerminalAction } from './TerminalActions';
 import EndOfDayDialog from './EndOfDayDialog';
 import ReadingHistoryDialog from './ReadingHistoryDialog';
 import EndOfDaySettingsForm from './EndOfDaySettingsForm';
@@ -30,21 +32,7 @@ type Dialog =
   | { kind: 'branchSeries' }
   | { kind: 'invoiceDetails' }
   | { kind: 'reserved' }
-  | { kind: 'useBranch'; row: TerminalRow }
-  | { kind: 'day'; row: TerminalRow }
-  | { kind: 'history'; row: TerminalRow }
-  | { kind: 'edit'; row: TerminalRow }
-  | { kind: 'series'; row: TerminalRow }
-  | { kind: 'force'; row: TerminalRow }
-  | { kind: 'pair'; row: TerminalRow }
-  | { kind: 'unpair'; row: TerminalRow }
-  | { kind: 'toggle'; row: TerminalRow };
-
-const formatTime = (iso: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-};
+  | { kind: 'actions' | TerminalAction; row: TerminalRow };
 
 const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode; danger?: boolean; primary?: boolean }> = ({ onClick, children, danger = false, primary = false }) => (
   <button
@@ -62,12 +50,6 @@ const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode; dang
   </button>
 );
 
-const leftBadge = (left: number) => {
-  if (left === 0) return <StatusBadge tone="bad">Range used up</StatusBadge>;
-  if (left <= OR_LOW_THRESHOLD) return <StatusBadge tone="warn">{left.toLocaleString()} left</StatusBadge>;
-  return <StatusBadge tone="ok">{left.toLocaleString()} left</StatusBadge>;
-};
-
 const ownSeries = ({ terminal: t }: TerminalRow) =>
   t.orSeries ? { series: t.orSeries, nextNumber: t.orNextNumber, rangeEnd: t.orRangeEnd, remaining: t.orRemaining } : null;
 
@@ -84,10 +66,12 @@ const Terminals: React.FC = () => {
     setDialog(null);
     vm.setIsPairing(false);
   };
-  const openPairing = (row: TerminalRow) => {
-    setDialog({ kind: 'pair', row });
-    vm.setIsPairing(true);
+  const openAction = (kind: TerminalAction, row: TerminalRow) => {
+    setDialog({ kind, row });
+    vm.setIsPairing(kind === 'pair');
   };
+  /** The list refreshes while a dialog is open, so show what the terminal is now. */
+  const latest = (row: TerminalRow) => vm.rows.find((r) => r.terminal.id === row.terminal.id) ?? row;
   const noBranch = vm.branchId === '';
   const details = vm.invoice?.details;
   const detailsMissing = !details?.registeredName || !details.tin || !details.registeredAddress;
@@ -146,7 +130,7 @@ const Terminals: React.FC = () => {
                   <span>
                     next {vm.invoice.series.nextNumber.toLocaleString()} of {vm.invoice.series.rangeEnd.toLocaleString()}
                   </span>
-                  {leftBadge(vm.invoice.series.remaining)}
+                  <LeftBadge left={vm.invoice.series.remaining} />
                 </>
               ) : (
                 <StatusBadge tone="bad">Not set</StatusBadge>
@@ -169,105 +153,23 @@ const Terminals: React.FC = () => {
         {vm.error ? (
           <ErrorState message={vm.error instanceof Error ? vm.error.message : 'Could not load terminals'} onRetry={vm.reload} />
         ) : vm.isLoading ? (
-          <SkeletonTable headers={['Terminal', 'Shift', 'End of day', 'Invoice series', 'Actions']} />
+          <SkeletonCards />
         ) : vm.rows.length === 0 ? (
           <TableEmptyState message={noBranch ? 'Choose a branch to see its terminals.' : 'No terminals yet. Register the first one for this branch.'} />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-line bg-white">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-canvas border-b border-line text-left text-ink-muted">
-                  <th className="py-2 pl-4 font-semibold">Terminal</th>
-                  <th className="py-2 font-semibold">Shift</th>
-                  <th className="py-2 font-semibold">End of day</th>
-                  <th className="py-2 font-semibold">Invoice series</th>
-                  <th className="py-2 pr-4 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {vm.rows.map((row) => {
-                  const { terminal: t, status: s } = row;
-                  return (
-                    <tr key={t.id} className="border-b border-line last:border-0 align-top">
-                      <td className="py-3 pl-4 pr-4">
-                        <div className="font-medium text-ink-primary">
-                          {t.name} {!t.isActive && <StatusBadge tone="muted">Deactivated</StatusBadge>}
-                        </div>
-                        <div className="text-xs text-ink-muted font-mono">MIN {t.min ?? 'not set'}</div>
-                        <div className="mt-1">
-                          {t.isPaired ? <StatusBadge tone="ok">Tablet paired</StatusBadge> : <StatusBadge tone="warn">No tablet paired</StatusBadge>}
-                        </div>
-                        {t.isPaired && (
-                          <div className="mt-1 text-xs text-ink-muted">
-                            {formatTime(t.pairedAt)}
-                            {t.pairedByName ? ` by ${t.pairedByName}` : ''}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 pr-4">
-                        {s?.status === 'open' ? (
-                          <>
-                            <StatusBadge tone="ok">Open</StatusBadge>
-                            <div className="mt-1 text-ink-secondary">{s.cashier}</div>
-                            <div className="text-xs text-ink-muted">since {formatTime(s.shiftStartedAt)}</div>
-                          </>
-                        ) : (
-                          <StatusBadge tone="muted">No open shift</StatusBadge>
-                        )}
-                      </td>
-                      <td className="py-3 pr-4">
-                        {s?.day && <DayStatus day={s.day} />}
-                        <div className="mt-1 text-xs text-ink-muted">Z #{t.zCounter} so far</div>
-                      </td>
-                      <td className="py-3 pr-4">
-                        {t.orSeries ? (
-                          <>
-                            {leftBadge(t.orRemaining ?? 0)}
-                            <div className="mt-1 text-xs text-ink-muted font-mono">
-                              {t.orSeries} · next {t.orNextNumber} / {t.orRangeEnd}
-                            </div>
-                            <div className="text-xs text-ink-muted">Its own series</div>
-                          </>
-                        ) : (
-                          vm.invoice &&
-                          (vm.invoice.series ? <StatusBadge tone="muted">Branch series</StatusBadge> : <StatusBadge tone="bad">Selling blocked</StatusBadge>)
-                        )}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          {s?.day?.businessDate && (
-                            <RowButton primary={s.day.state === 'awaiting_z'} onClick={() => setDialog({ kind: 'day', row })}>
-                              End of day
-                            </RowButton>
-                          )}
-                          <RowButton onClick={() => setDialog({ kind: 'history', row })}>Readings</RowButton>
-                          {t.isActive && <RowButton onClick={() => openPairing(row)}>{t.isPaired ? 'Pair another tablet' : 'Pair tablet'}</RowButton>}
-                          {t.isPaired && (
-                            <RowButton danger onClick={() => setDialog({ kind: 'unpair', row })}>
-                              Unpair
-                            </RowButton>
-                          )}
-                          {t.orSeries && vm.isTenantWide && (
-                            <RowButton onClick={() => setDialog({ kind: 'useBranch', row })}>Use branch series</RowButton>
-                          )}
-                          <RowButton onClick={() => setDialog({ kind: 'series', row })}>{t.orSeries ? 'Renew own series' : 'Set own series'}</RowButton>
-                          <RowButton onClick={() => setDialog({ kind: 'edit', row })}>Edit</RowButton>
-                          {s?.status === 'open' && s.sessionId && (
-                            <RowButton danger onClick={() => setDialog({ kind: 'force', row })}>
-                              Force-close shift
-                            </RowButton>
-                          )}
-                          <RowButton onClick={() => setDialog({ kind: 'toggle', row })}>{t.isActive ? 'Deactivate' : 'Activate'}</RowButton>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {vm.rows.map((row) => (
+              <TerminalCard
+                key={row.terminal.id}
+                row={row}
+                invoice={vm.invoice}
+                onOpen={() => setDialog({ kind: 'actions', row })}
+                onEndOfDay={() => setDialog({ kind: 'day', row })}
+              />
+            ))}
+          </ul>
         )}
-        <p className="text-xs text-ink-muted">Shift status refreshes every 30 seconds.</p>
+        <p className="text-xs text-ink-muted">Click a terminal to see what you can do with it. Shift status refreshes every 30 seconds.</p>
       </div>
 
       {dialog?.kind === 'register' && (
@@ -275,6 +177,15 @@ const Terminals: React.FC = () => {
           <TerminalForm
             onClose={close}
             onSubmit={(d) => vm.register({ ...d, branchId: vm.branchId })}
+          />
+        </Modal>
+      )}
+      {dialog?.kind === 'actions' && (
+        <Modal title={dialog.row.terminal.name} onClose={close}>
+          <TerminalActions
+            row={latest(dialog.row)}
+            isTenantWide={vm.isTenantWide}
+            onPick={(action) => openAction(action, latest(dialog.row))}
           />
         </Modal>
       )}
@@ -361,7 +272,7 @@ const Terminals: React.FC = () => {
       {dialog?.kind === 'pair' && (
         <Modal title={`Pair tablet: ${dialog.row.terminal.name}`} onClose={close} size="sm">
           <PairTabletDialog
-            terminal={vm.rows.find((r) => r.terminal.id === dialog.row.terminal.id)?.terminal ?? dialog.row.terminal}
+            terminal={latest(dialog.row).terminal}
             onRequestCode={() => vm.requestPairingCode(dialog.row.terminal.id)}
             onClose={close}
           />

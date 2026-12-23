@@ -96,6 +96,23 @@ export const ProductsSkeleton: React.FC<{ isOwner?: boolean }> = ({ isOwner = fa
   </PageLayout>
 );
 
+export const SkeletonCards: React.FC<{ cards?: number }> = ({ cards = 3 }) => (
+  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" role="status">
+    <span className="sr-only">Loading</span>
+    {Array.from({ length: cards }, (_, i) => (
+      <div key={i} aria-hidden="true" className="rounded-lg border border-line bg-white p-5">
+        <div className="flex items-start justify-between gap-3">
+          <Skeleton className="h-5 w-32 rounded" />
+          <Skeleton className="h-5 w-14 rounded" />
+        </div>
+        <Skeleton className="mt-3 h-3 w-2/3 rounded" />
+        <Skeleton className="mt-2 h-3 w-1/2 rounded" />
+        <Skeleton className="mt-6 h-3 w-2/5 rounded" />
+      </div>
+    ))}
+  </div>
+);
+
 export const BranchesSkeleton: React.FC<{ isOwner?: boolean }> = ({ isOwner = false }) => (
   <PageLayout title={isOwner ? 'Branch and Employees' : 'Employees'}>
     <div className="mb-6 bg-white rounded-lg border border-line p-4 flex items-center gap-3">
@@ -110,24 +127,7 @@ export const BranchesSkeleton: React.FC<{ isOwner?: boolean }> = ({ isOwner = fa
       </div>
     )}
     {isOwner ? (
-      <SkeletonSection action>
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="p-4 rounded-lg border border-line">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-4 w-32 rounded" />
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-5 w-14 rounded" />
-                  <Skeleton className="h-6 w-11 rounded-md" />
-                  <Skeleton className="h-6 w-14 rounded-md" />
-                </div>
-              </div>
-              <Skeleton className="h-3 w-2/3 mt-3 rounded" />
-              <Skeleton className="h-3 w-1/2 mt-2 rounded" />
-            </div>
-          ))}
-        </div>
-      </SkeletonSection>
+      <SkeletonCards />
     ) : (
       <SkeletonSection>
         <SkeletonTable headers={['Name', 'Role', 'Branch', 'Status']} rows={5} />

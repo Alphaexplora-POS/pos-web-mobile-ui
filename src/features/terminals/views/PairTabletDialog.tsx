@@ -68,7 +68,7 @@ const PairTabletDialog: React.FC<PairTabletDialogProps> = ({ terminal, onRequest
     >
       {code && left > 0 ? (
         <>
-          <p className="text-sm text-ink-secondary">On the tablet, open Alpha POS and enter this code:</p>
+          <p className="text-sm text-ink-secondary">On the tablet, open Steward POS and enter this code:</p>
           <p className="rounded-lg bg-canvas py-4 text-center font-mono text-3xl font-semibold tracking-widest text-ink-primary">
             {code.code.slice(0, 4)}-{code.code.slice(4)}
           </p>

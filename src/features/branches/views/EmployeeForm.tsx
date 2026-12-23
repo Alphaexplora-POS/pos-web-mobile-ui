@@ -2,32 +2,24 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import Select from '../../../shared/components/Select';
 import LoadingButton from '../../../shared/components/LoadingButton';
-import type { Branch, EmployeeRole } from '../models/branchTypes';
+import type { Branch, CreateEmployeeInput, Employee, EmployeeRole } from '../models/branchTypes';
 import { employeeSchema, firstZodMessage } from '../../../shared/validation/schemas';
 import { sanitizeInteger } from '../../../shared/utils/numeric';
 
 interface EmployeeFormProps {
   branches: Branch[];
-  onSubmit: (data: {
-    name: string;
-    role: EmployeeRole;
-    branchId: string;
-    email?: string;
-    password?: string;
-    pin: string;
-  }) => void;
+  onSubmit: (data: CreateEmployeeInput) => void | Promise<void>;
   isOwner: boolean;
-  initial?: {
-    name: string;
-    role: EmployeeRole;
-    branchId: string;
-  };
+  initial?: Employee;
+  /** Preselected for a new employee. */
+  defaultBranchId?: string;
 }
 
-const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner, initial }) => {
+const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner, initial, defaultBranchId }) => {
   const [role, setRole] = useState<EmployeeRole>(initial?.role ?? 'cashier');
-  const [name, setName] = useState(initial?.name ?? '');
-  const [branchId, setBranchId] = useState(initial?.branchId ?? branches[0]?.id ?? '');
+  const [firstName, setFirstName] = useState(initial?.firstName ?? '');
+  const [lastName, setLastName] = useState(initial?.lastName ?? '');
+  const [branchId, setBranchId] = useState(initial?.branchId ?? defaultBranchId ?? branches[0]?.id ?? '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
@@ -52,9 +44,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
       toast.error(message);
       return;
     }
+    const names = { firstName: firstName.trim(), lastName: lastName.trim() };
     // The server never sends a PIN back, so an empty field while editing means "keep the current one".
     const check = (isEditing && pin === '' ? employeeSchema.omit({ pin: true }) : employeeSchema).safeParse({
-      name,
+      ...names,
       role,
       branchId,
       pin,
@@ -75,7 +68,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
     setSubmitting(true);
     try {
       await onSubmit({
-        name,
+        ...names,
         role,
         branchId,
         email: isEditing ? undefined : role === 'branch_manager' ? email : undefined,
@@ -83,7 +76,8 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
         pin,
       });
       if (!isEditing) {
-        setName('');
+        setFirstName('');
+        setLastName('');
         setEmail('');
         setPassword('');
         setPin('');
@@ -119,14 +113,25 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({ branches, onSubmit, isOwner
           ))}
         </div>
       )}
-      <div>
-        <label className="block text-sm text-ink-secondary">Name</label>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          className="mt-1 w-full rounded border border-line px-3 py-2"
-        />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className="block text-sm text-ink-secondary">
+          First name
+          <input
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            required
+            className="mt-1 w-full rounded border border-line px-3 py-2"
+          />
+        </label>
+        <label className="block text-sm text-ink-secondary">
+          Last name
+          <input
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            required
+            className="mt-1 w-full rounded border border-line px-3 py-2"
+          />
+        </label>
       </div>
       <div>
         <label className="block text-sm text-ink-secondary">Assign Branch</label>

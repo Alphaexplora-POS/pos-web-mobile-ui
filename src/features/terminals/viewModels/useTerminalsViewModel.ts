@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '../../auth/hooks/useAuth';
@@ -39,13 +40,11 @@ export const useTerminalsViewModel = () => {
   const queryClient = useQueryClient();
 
   const branches = useResource('/identity/branches', fetchBranches);
-  // A branch manager only ever sees their own branch; owners and area managers pick one.
-  const [pickedBranchId, setPickedBranchId] = useState<string>('');
-  const branchId = isTenantWide ? pickedBranchId : (session?.branchId ?? '');
-
-  useEffect(() => {
-    if (isTenantWide && !pickedBranchId && branches.data?.length) setPickedBranchId(branches.data[0].id);
-  }, [isTenantWide, pickedBranchId, branches.data]);
+  // A branch manager only ever sees their own branch; owners and area managers pick one. The pick is in
+  // the address, so a branch page can link straight to its terminals.
+  const [params, setParams] = useSearchParams();
+  const picked = branches.data?.find((b) => b.id === params.get('branch')) ?? branches.data?.[0];
+  const branchId = (isTenantWide ? picked?.id : session?.branchId) ?? '';
 
   // Set while the pairing dialog is open, so the page notices when a tablet uses the code.
   const [isPairing, setIsPairing] = useState(false);
@@ -129,7 +128,7 @@ export const useTerminalsViewModel = () => {
     branchId,
     branchName: branches.data?.find((b) => b.id === branchId)?.name ?? '',
     businessName: session?.tenantName ?? '',
-    setBranchId: setPickedBranchId,
+    setBranchId: (id: string) => setParams({ branch: id }, { replace: true }),
     rows,
     invoice: invoice.data ?? null,
     invoiceError: invoice.error,
