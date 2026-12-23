@@ -28,6 +28,8 @@ export interface InventoryAuditLog {
   quantityAfter: number;
   reasonLabel: string;
   notes: string | null;
+  /** Which batches it moved, e.g. "L-204, expires Dec 31, 2027". */
+  batches: string[];
   performedBy: string;
   performedByName: string;
   timestamp: string;
@@ -87,6 +89,8 @@ export interface InventoryVariant {
 }
 
 export interface InventoryProductDetail extends Omit<InventoryProduct, 'variantCount' | 'totalQuantity' | 'outOfStockCount' | 'lowStockCount'> {
+  /** Stock coming in needs an expiry date. */
+  trackExpiry: boolean;
   variants: InventoryVariant[];
 }
 
@@ -100,5 +104,37 @@ export interface InventoryBulkAdjustInput {
   action: InventoryAdjustAction;
   reasonId: string;
   notes?: string;
-  items: { productVariantId: string; quantity: number }[];
+  items: { productVariantId: string; quantity: number; batchNumber?: string; expiryDate?: string }[];
+}
+
+export type BatchStatus = 'all' | 'expired' | 'soon';
+
+/** Part of a branch's stock that expires on one day. */
+export interface InventoryBatch {
+  id: string;
+  branchId: string;
+  branchName: string;
+  productVariantId: string;
+  productName: string;
+  genericName?: string;
+  variantLabel: string;
+  sku: string;
+  batchNumber: string;
+  /** YYYY-MM-DD */
+  expiryDate: string;
+  quantity: number;
+  /** Negative when it is already expired. */
+  daysLeft: number;
+}
+
+export interface BatchCounts {
+  all: number;
+  expired: number;
+  soon: number;
+}
+
+export interface RemoveBatchInput {
+  batch: InventoryBatch;
+  quantity: number;
+  reasonId: string;
 }

@@ -50,12 +50,14 @@ interface LoginPayload {
   accessToken: string;
   profile: Profile | null;
   tenantName: string;
+  tenant: { businessType: string } | null;
 }
 
 interface MePayload {
   userId: string;
   profile: Profile;
   tenantName: string;
+  tenant: { businessType: string } | null;
 }
 
 export const registerTenantOwner = async (input: RegisterInput): Promise<{ email: string }> => {
@@ -84,6 +86,7 @@ export const loginWithEmail = async (input: LoginInput): Promise<AuthSession> =>
   return buildSession({
     profile: payload.profile,
     tenantName: payload.tenantName,
+    businessType: payload.tenant?.businessType,
     accessToken: payload.accessToken,
   });
 };
@@ -96,6 +99,7 @@ export const fetchMe = async (): Promise<AuthSession | null | undefined> => {
     return buildSession({
       profile: payload.profile,
       tenantName: payload.tenantName,
+      businessType: payload.tenant?.businessType,
       accessToken: '',
     });
   } catch (err) {

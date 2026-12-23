@@ -6,6 +6,7 @@ import { useTransactionsViewModel } from '../viewModels/useTransactionsViewModel
 import TransactionDetail from './TransactionDetail';
 import RefundForm from './RefundForm';
 import WaitingRefunds from './WaitingRefunds';
+import PrescriptionList from './PrescriptionList';
 import { REFUND_STATUS } from './refundStatus';
 import PageLayout from '../../../shared/components/PageLayout';
 import Modal from '../../../shared/components/Modal';
@@ -90,15 +91,15 @@ const CustomDateRangeForm: React.FC<{
 
 const Transactions: React.FC = () => {
   const vm = useTransactionsViewModel();
+  // Owner and area manager can start a refund here. Branch managers approve what their cashiers ask for.
+  const { isTenantWide: isOwner, isPharmacy } = useRole();
   const { txPage, refundPage } = vm;
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useUrlSection<'history' | 'refunds'>(
+  const [activeTab, setActiveTab] = useUrlSection<'history' | 'refunds' | 'prescriptions'>(
     'tab',
     'history',
-    (v) => (v === 'refunds' ? 'refunds' : 'history'),
+    (v) => (v === 'refunds' || (v === 'prescriptions' && isPharmacy) ? v : 'history'),
   );
-  // Owner and area manager can start a refund here. Branch managers approve what their cashiers ask for.
-  const { isTenantWide: isOwner } = useRole();
 
   const selectedTx = txPage.items.find((t) => t.id === selectedTxId);
 
@@ -179,9 +180,23 @@ const Transactions: React.FC = () => {
             <span className="ml-2 rounded-full bg-warning/20 px-2 py-0.5 text-xs">{vm.waitingRefunds.length} waiting</span>
           )}
         </button>
+        {isPharmacy && (
+          <button
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+              activeTab === 'prescriptions'
+                ? 'bg-brand text-white'
+                : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-hover'
+            }`}
+            onClick={() => setActiveTab('prescriptions')}
+          >
+            Prescriptions
+          </button>
+        )}
       </div>
 
-      {activeTab === 'history' ? (
+      {activeTab === 'prescriptions' ? (
+        <PrescriptionList filters={vm.filters} />
+      ) : activeTab === 'history' ? (
         <div className="space-y-6">
           <div className="bg-white rounded-lg border border-line p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

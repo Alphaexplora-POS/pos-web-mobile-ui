@@ -5,11 +5,11 @@ import { leftToRefund, paidFor } from '../models/refundMath';
 import type { RefundDraft, Transaction } from '../models/transactionTypes';
 
 /** Refund form of one sale: which items go back, how many, why. */
-export const useRefundForm = (sale: Transaction, onSubmit: (draft: RefundDraft) => Promise<void>) => {
+export const useRefundForm = (sale: Transaction, onSubmit: (draft: RefundDraft) => Promise<void>, restockByDefault: boolean) => {
   // Always fresh: a cashier may have refunded part of this sale a moment ago.
   const refundsQuery = useResource(`/refund/refunds?sale=${sale.id}`, () => fetchSaleRefunds(sale.id), { staleTime: 0 });
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [notRestocked, setNotRestocked] = useState<Record<string, boolean>>({});
+  const [restockChoice, setRestockChoice] = useState<Record<string, boolean>>({});
   const [reasonId, setReasonId] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export const useRefundForm = (sale: Transaction, onSubmit: (draft: RefundDraft) 
     const id = item.id ?? '';
     const left = leftToRefund(item, refunds);
     const quantity = Math.min(quantities[id] ?? 0, left);
-    return { id, item, left, quantity, amount: paidFor(sale, item, quantity), restock: !notRestocked[id] };
+    return { id, item, left, quantity, amount: paidFor(sale, item, quantity), restock: restockChoice[id] ?? restockByDefault };
   });
   const total = Math.round(lines.reduce((sum, l) => sum + l.amount, 0) * 100) / 100;
 
@@ -61,7 +61,7 @@ export const useRefundForm = (sale: Transaction, onSubmit: (draft: RefundDraft) 
     loading: refundsQuery.isPending,
     loadError: errorMessage(refundsQuery.error),
     setQuantity: (id: string, quantity: number) => setQuantities((q) => ({ ...q, [id]: quantity })),
-    setRestock: (id: string, restock: boolean) => setNotRestocked((r) => ({ ...r, [id]: !restock })),
+    setRestock: (id: string, restock: boolean) => setRestockChoice((r) => ({ ...r, [id]: restock })),
     refundAll: () => setQuantities(Object.fromEntries(lines.map((l) => [l.id, l.left]))),
     reasonId,
     setReasonId,

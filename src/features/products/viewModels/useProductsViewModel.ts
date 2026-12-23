@@ -27,6 +27,7 @@ import {
   setProductActive,
   fetchVariants,
   createVariant,
+  createVariants,
   updateVariant,
   setVariantActive,
   fetchAttributes,
@@ -192,6 +193,12 @@ export const useProductsViewModel = ({
     void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
   };
 
+  const handleCreateVariants = async (productId: string, inputs: CreateVariantInput[]) => {
+    await createVariants(productId, inputs);
+    notifySuccess(inputs.length === 1 ? 'Variant added' : `${inputs.length} variants added`);
+    void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
+  };
+
   const handleUpdateVariant = async (productId: string, variantId: string, input: Partial<CreateVariantInput>) => {
     await updateVariant(productId, variantId, input);
     notifySuccess('Variant updated');
@@ -264,6 +271,7 @@ export const useProductsViewModel = ({
     updateProduct: handleUpdateProduct,
     setProductActive: handleSetProductActive,
     createVariant: handleCreateVariant,
+    createVariants: handleCreateVariants,
     updateVariant: handleUpdateVariant,
     setVariantActive: handleSetVariantActive,
     createAttribute: handleCreateAttribute,

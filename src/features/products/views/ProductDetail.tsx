@@ -10,6 +10,11 @@ interface ProductDetailProps {
 
 const ProductDetail: React.FC<ProductDetailProps> = ({ product, attributes, onToggleProduct, onEdit }) => {
   const { isOwner } = useRole();
+  const medicine = [
+    product.genericName && `Generic name: ${product.genericName}`,
+    product.requiresPrescription && 'Needs a prescription',
+    product.trackExpiry && 'Has an expiry date',
+  ].filter(Boolean);
 
   return (
     <div className="space-y-4">
@@ -39,6 +44,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, attributes, onTo
           </div>
         </div>
         <p className="text-sm text-ink-secondary">{product.description}</p>
+        {medicine.length > 0 && <p className="mt-2 text-xs text-ink-muted">{medicine.join(' · ')}</p>}
       </div>
       {attributes.length > 0 && (
         <div className="rounded-lg border border-line p-4">

@@ -9,6 +9,7 @@ interface RoleContextValue {
   /** Owner or area manager: sees every branch of the workspace (billing/branch setup stay owner-only). */
   isTenantWide: boolean;
   isSuperAdmin: boolean;
+  isPharmacy: boolean;
 }
 
 const RoleContext = createContext<RoleContextValue | null>(null);
@@ -24,6 +25,7 @@ export const RoleProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         isOwner: role === 'owner',
         isTenantWide: role === 'owner' || role === 'area_manager',
         isSuperAdmin: role === 'superadmin',
+        isPharmacy: session?.businessType === 'pharmacy',
       }}
     >
       {children}

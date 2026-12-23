@@ -45,11 +45,21 @@ export const productSchema = z
   .refine((value) => Number.isFinite(value.basePrice), { message: 'Please enter a valid price', path: ['basePrice'] });
 
 export const variantSchema = z.object({
-  sku: z.string().min(1, 'Please enter a SKU').max(100, 'SKU is too long'),
+  sku: z.string().trim().min(1, 'Please enter a SKU').max(60, 'SKU is too long'),
+  barcode: z.string().trim().max(60, 'Barcode is too long').optional(),
   size: z.string().max(50, 'Size is too long').nullable().optional(),
   color: z.string().max(50, 'Color is too long').nullable().optional(),
   priceOverride: z.number('Please enter a valid price').nonnegative('Price cannot be negative').optional(),
   costPrice: z.number('Please enter a valid price').nonnegative('Price cannot be negative').optional(),
+  packs: z
+    .array(
+      z.object({
+        name: z.string().min(1, 'Name the pack, for example Box'),
+        size: z.number('Enter how many pieces are in the pack').min(2, 'A pack has at least 2 pieces'),
+        price: z.number('Enter the price of the pack').nonnegative('Price cannot be negative'),
+      }),
+    )
+    .optional(),
 });
 
 export const paymentMethodSchema = z.object({

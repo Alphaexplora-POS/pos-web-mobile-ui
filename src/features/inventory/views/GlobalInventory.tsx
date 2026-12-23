@@ -22,6 +22,8 @@ import InventoryProductCard from './InventoryProductCard';
 import InventoryProductTable from './InventoryProductTable';
 import InventoryProductDetail from './InventoryProductDetail';
 import BulkAdjustForm from './BulkAdjustForm';
+import ExpiryList from './ExpiryList';
+import { useBatchCounts } from '../viewModels/useExpiryList';
 import { useChangedKeys } from '../../../shared/hooks/useChangedKeys';
 
 const PRODUCTS_PAGE_SIZE = 20;
@@ -32,17 +34,18 @@ const LOG_TYPES: { value: AuditLogType; label: string; empty: string }[] = [
   { value: 'all', label: 'All', empty: 'No stock changes yet' },
 ];
 
+type Section = 'stock' | 'expiry' | 'audit' | 'orders';
 type AdjustTarget = { productIds: string[]; variantIds?: string[] } | null;
 
 const GlobalInventory: React.FC = () => {
   // Owner and area manager both see every branch's stock.
-  const { isTenantWide: isOwner } = useRole();
+  const { isTenantWide: isOwner, isPharmacy } = useRole();
   const { session } = useAuth();
   const vm = useInventoryViewModel(isOwner, session?.branchId ?? null);
-  const [activeSection, setActiveSection] = useUrlSection<'stock' | 'audit' | 'orders'>(
+  const [activeSection, setActiveSection] = useUrlSection<Section>(
     'section',
     'stock',
-    (v) => (v === 'audit' || v === 'orders' ? v : 'stock'),
+    (v) => (v === 'audit' || v === 'orders' || (v === 'expiry' && isPharmacy) ? v : 'stock'),
   );
   const [logType, setLogType] = useUrlSection<AuditLogType>('log', 'manual', (v) =>
     LOG_TYPES.find((t) => t.value === v)?.value ?? null,
@@ -66,6 +69,7 @@ const GlobalInventory: React.FC = () => {
 
   const pageSize = useResponsivePageSize(tableHeight, rowHeight);
   const branchKey = vm.selectedBranchId ?? '';
+  const expiry = useBatchCounts(branchKey, isPharmacy);
   // Branch-scoped users wait for their branch so they never see the combined view.
   const stockPage = useServerPagination(
     (page) => fetchInventoryProductsPage(page, vm.selectedBranchId ?? undefined, PRODUCTS_PAGE_SIZE),
@@ -120,7 +124,7 @@ const GlobalInventory: React.FC = () => {
   const logHeaders = ['Product', ...(isOwner ? ['Branch'] : []), 'Action', 'Change', 'Stock', 'Performed By', 'Timestamp'];
   const selectedIds = new Set(selectedProducts.keys());
 
-  const tabBtn = (section: 'stock' | 'audit' | 'orders', label: string) => (
+  const tabBtn = (section: Section, label: string) => (
     <button
       className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
         activeSection === section
@@ -138,11 +142,21 @@ const GlobalInventory: React.FC = () => {
       <div className="space-y-6">
         <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">
           {tabBtn('stock', 'Stock')}
+          {isPharmacy && tabBtn('expiry', expiry?.expired ? `Expiry (${expiry.expired} expired)` : 'Expiry')}
           {tabBtn('audit', 'Audit Log')}
           {tabBtn('orders', 'Purchase Orders')}
         </div>
 
         {activeSection === 'orders' && <PurchaseOrders />}
+
+        {activeSection === 'expiry' && (
+          <ExpiryList
+            branchId={branchKey}
+            showBranch={isOwner && !branchKey}
+            reasons={inventoryReasonCodes}
+            onChanged={() => void Promise.all([stockPage.reset(), auditPage.reset()])}
+          />
+        )}
 
         {activeSection === 'stock' && openProductId && (
           <InventoryProductDetail
@@ -295,6 +309,8 @@ const GlobalInventory: React.FC = () => {
                       <td className="py-2.5 pr-4">
                         <p>{log.action}</p>
                         {log.reasonLabel && <p className="text-xs text-ink-muted">{log.reasonLabel}</p>}
+                        {log.batches.map((b) => <p key={b} className="text-xs text-ink-muted">{b}</p>)}
+                        {log.notes?.includes('EXPIRED:') && <p className="text-xs font-medium text-error">Taken from expired stock</p>}
                       </td>
                       <td className={`py-2.5 pr-4 font-medium tabular-nums ${log.quantityChange < 0 ? 'text-error' : 'text-ink-primary'}`}>
                         {log.quantityChange > 0 ? `+${log.quantityChange}` : String(log.quantityChange).replace('-', '−')}

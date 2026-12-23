@@ -5,6 +5,8 @@ import { variantSchema, firstZodMessage } from '../../../shared/validation/schem
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Spinner from '../../../shared/components/Spinner';
 import { uploadVariantImage } from '../models/productsApi';
+import { useRole } from '../../../shared/hooks/useRole';
+import PacksField, { fromDrafts, toDrafts, type PackDraft } from './PacksField';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 
 interface VariantFormProps {
@@ -18,11 +20,14 @@ interface VariantFormProps {
 }
 
 const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVariant, onSubmit, onUpdate, onCancelEdit }) => {
+  const { isPharmacy } = useRole();
   const [size, setSize] = useState('');
   const [color, setColor] = useState('');
   const [sku, setSku] = useState('');
+  const [barcode, setBarcode] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [priceOverride, setPriceOverride] = useState('');
+  const [packs, setPacks] = useState<PackDraft[]>([]);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -33,15 +38,19 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       setSize(editingVariant.size ?? '');
       setColor(editingVariant.color ?? '');
       setSku(editingVariant.sku);
+      setBarcode(editingVariant.barcode ?? '');
       setCostPrice(editingVariant.costPrice != null ? String(editingVariant.costPrice) : '');
       setPriceOverride(editingVariant.priceOverride != null ? String(editingVariant.priceOverride) : '');
+      setPacks(toDrafts(editingVariant.packs));
       setImageUrl(editingVariant.imageUrl ?? null);
     } else {
       setSize('');
       setColor('');
       setSku('');
+      setBarcode('');
       setCostPrice('');
       setPriceOverride('');
+      setPacks([]);
       setImageUrl(null);
     }
     if (fileRef.current) fileRef.current.value = '';
@@ -73,25 +82,30 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       toast.error('Please wait for the image to finish uploading');
       return;
     }
+    const packList = isOwner ? fromDrafts(packs) : undefined;
     const check = variantSchema.safeParse({
       sku,
+      barcode,
       size: size || null,
       color: color || null,
       priceOverride: isOwner && priceOverride !== '' ? Number(priceOverride) : undefined,
       costPrice: isOwner && costPrice !== '' ? Number(costPrice) : undefined,
+      packs: packList,
     });
     if (!check.success) {
       toast.error(firstZodMessage(check.error));
       return;
     }
     const input = {
-      size: size || undefined,
-      color: color || undefined,
-      sku,
+      size: size || (editingVariant ? null : undefined),
+      color: color || (editingVariant ? null : undefined),
+      sku: sku.trim(),
+      barcode: barcode.trim() || (editingVariant ? null : undefined),
       costPrice: isOwner && costPrice !== '' ? Number(costPrice) : undefined,
       priceOverride: isOwner && priceOverride !== '' ? Number(priceOverride) : undefined,
       // null clears an existing image on edit; omitted on create when none was chosen
       imageUrl: imageUrl ?? (editingVariant ? null : undefined),
+      packs: packList,
     };
     setSubmitting(true);
     try {
@@ -166,15 +180,15 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm text-ink-secondary">Size</label>
+          <label className="block text-sm text-ink-secondary">{isPharmacy ? 'Strength or size' : 'Size'}</label>
           <input
-            placeholder="e.g. Small"
+            placeholder={isPharmacy ? 'e.g. 500 mg' : 'e.g. Small'}
             value={size}
             onChange={(e) => setSize(e.target.value)}
             className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
           />
         </div>
-        <div>
+        {(!isPharmacy || color) && <div>
           <label className="block text-sm text-ink-secondary">Color</label>
           <input
             placeholder="e.g. Red"
@@ -182,34 +196,47 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
             onChange={(e) => setColor(e.target.value)}
             className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
           />
-        </div>
+        </div>}
       </div>
-      <div>
-        <label className="block text-sm text-ink-secondary">SKU</label>
-        <input
-          placeholder="Required"
-          value={sku}
-          onChange={(e) => setSku(e.target.value)}
-          required
-          className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
-        />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm text-ink-secondary">SKU</label>
+          <input
+            placeholder="Your own code, required"
+            value={sku}
+            onChange={(e) => setSku(e.target.value)}
+            required
+            className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-sm text-ink-secondary">Barcode (optional)</label>
+          <input
+            placeholder="Scan or type it"
+            value={barcode}
+            onChange={(e) => setBarcode(e.target.value)}
+            // a barcode scanner ends with Enter, which would save the form too early
+            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+            className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
+          />
+        </div>
       </div>
       {isOwner && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm text-ink-secondary">Cost</label>
+            <label className="block text-sm text-ink-secondary">{isPharmacy ? 'Cost per piece' : 'Cost'}</label>
             <input
               placeholder="0.00"
               type="number"
               min="0"
-              step="0.01"
+              step="any" // one piece out of a box can cost less than a centavo
               value={costPrice}
               onChange={(e) => setCostPrice(sanitizeDecimal(e.target.value))}
               className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-sm text-ink-secondary">Price</label>
+            <label className="block text-sm text-ink-secondary">{isPharmacy ? 'Price per piece' : 'Price'}</label>
             <input
               placeholder="0.00"
               type="number"
@@ -222,6 +249,7 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
           </div>
         </div>
       )}
+      {isOwner && (isPharmacy || packs.length > 0) && <PacksField value={packs} onChange={setPacks} />}
       <div className="flex justify-end gap-2">
         <LoadingButton loading={submitting} loadingLabel={editingVariant ? 'Saving…' : 'Adding…'}>
           {editingVariant ? 'Save Changes' : 'Add Variant'}

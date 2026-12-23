@@ -47,6 +47,10 @@ interface RawProduct {
   hasVariants: boolean;
   isActive: boolean;
   scPwdEligible?: boolean | null;
+  vatExempt?: boolean;
+  genericName?: string | null;
+  requiresPrescription?: boolean;
+  trackExpiry?: boolean;
   createdAt: string;
   updatedAt: string;
   variants?: RawVariant[];
@@ -57,12 +61,14 @@ interface RawVariant {
   id: string;
   productId: string;
   sku: string;
+  barcode?: string | null;
   label: string | null;
   size: string | null;
   color: string | null;
   priceOverride: number | string | null;
   costPrice: number | string | null;
   imageUrl?: string | null;
+  packs?: { name: string; size: number; price: number | string; barcode: string | null }[];
   isActive: boolean;
   createdAt: string;
 }
@@ -91,6 +97,10 @@ const toProduct = (raw: RawProduct): Product => ({
   categoryId: raw.categoryId,
   isActive: raw.isActive,
   scPwdEligible: raw.scPwdEligible ?? null,
+  vatExempt: raw.vatExempt ?? false,
+  genericName: raw.genericName ?? undefined,
+  requiresPrescription: raw.requiresPrescription ?? false,
+  trackExpiry: raw.trackExpiry ?? false,
   variantCount: raw.variants ? raw.variants.length : undefined,
 });
 
@@ -98,11 +108,13 @@ const toVariant = (raw: RawVariant): ProductVariant => ({
   id: raw.id,
   productId: raw.productId,
   sku: raw.sku,
+  barcode: raw.barcode ?? undefined,
   size: raw.size ?? undefined,
   color: raw.color ?? undefined,
   costPrice: raw.costPrice != null ? Number(raw.costPrice) : undefined,
   priceOverride: raw.priceOverride != null ? Number(raw.priceOverride) : undefined,
   imageUrl: raw.imageUrl ?? null,
+  packs: (raw.packs ?? []).map((p) => ({ ...p, price: Number(p.price) })),
   isActive: raw.isActive,
 });
 
@@ -212,6 +224,10 @@ export const createProduct = async (input: CreateProductInput): Promise<Product>
       basePrice: input.basePrice,
       imageUrl: input.imageUrl,
       scPwdEligible: input.scPwdEligible,
+      vatExempt: input.vatExempt,
+      genericName: input.genericName,
+      requiresPrescription: input.requiresPrescription,
+      trackExpiry: input.trackExpiry,
     }),
   });
   invalidateProductCaches();
@@ -262,16 +278,25 @@ export const createVariant = async (productId: string, input: CreateVariantInput
     body: JSON.stringify({
       branchId: input.branchId,
       sku: input.sku,
+      barcode: input.barcode,
       size: input.size,
       color: input.color,
       priceOverride: input.priceOverride,
       costPrice: input.costPrice,
       imageUrl: input.imageUrl,
+      packs: input.packs,
     }),
   });
   invalidateProductCaches();
   invalidateVariantCache(productId);
   return toVariant(data);
+};
+
+/** Saves all of them, or none. */
+export const createVariants = async (productId: string, variants: CreateVariantInput[]): Promise<void> => {
+  await apiRequest(`/catalog/products/${productId}/variants/bulk`, { method: 'POST', body: JSON.stringify({ variants }) });
+  invalidateProductCaches();
+  invalidateVariantCache(productId);
 };
 
 export const updateVariant = async (productId: string, variantId: string, input: Partial<CreateVariantInput>): Promise<ProductVariant> => {

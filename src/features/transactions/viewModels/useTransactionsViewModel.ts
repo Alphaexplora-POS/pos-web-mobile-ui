@@ -157,6 +157,7 @@ export const useTransactionsViewModel = () => {
   };
 
   return {
+    filters,
     range,
     setRange,
     startDate,

@@ -33,6 +33,10 @@ export interface PurchaseOrderItem {
   expectedQty: number;
   receivedQty: number;
   unitCost: number;
+  /** 1 = ordered by the piece; otherwise quantities and cost are per pack of this many. */
+  packSize: number;
+  packName: string | null;
+  trackExpiry: boolean;
 }
 
 export interface PurchaseOrderDetail extends PurchaseOrderSummary {
@@ -51,12 +55,14 @@ export interface CreatePurchaseOrderInput {
   expectedDate?: string;
   notes?: string;
   /** Name a variant, or a product that has no variant yet (a default one is created). */
-  items: { productVariantId?: string; productId?: string; expectedQty: number; unitCost: number }[];
+  items: { productVariantId?: string; productId?: string; expectedQty: number; unitCost: number; packSize?: number; packName?: string }[];
 }
 
 export interface ReceiveLine {
   id: string;
   receivedQty: number;
+  batchNumber?: string;
+  expiryDate?: string;
 }
 
 /** Something the user can put on an order: a variant, or a product with no variant yet. */
@@ -66,4 +72,5 @@ export interface VariantOption {
   productVariantId: string | null;
   productId: string;
   label: string;
+  packs: { name: string; size: number }[];
 }

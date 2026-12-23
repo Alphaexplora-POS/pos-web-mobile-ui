@@ -1,4 +1,4 @@
-import type { CreateRefundInput, CreateSaleInput, PosSession, Refund, RefundStatus, SessionSummary, Transaction, TransactionFilters } from './transactionTypes';
+import type { CreateRefundInput, CreateSaleInput, PosSession, Prescription, Refund, RefundStatus, SessionSummary, Transaction, TransactionFilters } from './transactionTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
 
@@ -274,6 +274,25 @@ export const fetchRefundsPage = async (
   const data = await apiRequest<{ refunds: RawRefund[] }>(`/refund/refunds?${params.toString()}`);
   const refunds = (data.refunds ?? []).map(toRefund);
   return toServerPage<Refund>({ ...data, refunds }, 'refunds');
+};
+
+/** The day in Manila, YYYY-MM-DD. */
+const manilaDay = (iso: string): string => new Date(Date.parse(iso) + 8 * 60 * 60_000).toISOString().slice(0, 10);
+
+export const fetchPrescriptionsPage = async (
+  page: number,
+  filters: TransactionFilters,
+  search: string,
+  limit: number = SERVER_PAGE_SIZE,
+): Promise<ServerPage<Prescription>> => {
+  const { dateFrom, dateTo } = buildDateRange(filters);
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (dateFrom) params.set('date_from', manilaDay(dateFrom));
+  if (dateTo) params.set('date_to', manilaDay(dateTo));
+  if (filters.branchId) params.set('branch_id', filters.branchId);
+  if (search) params.set('search', search);
+  const data = await apiRequest<{ prescriptions: Prescription[] }>(`/transaction/sales/prescriptions?${params.toString()}`);
+  return toServerPage<Prescription>(data, 'prescriptions');
 };
 
 export const createRefund = async (input: CreateRefundInput): Promise<{ id: string; status: RefundStatus }> => {

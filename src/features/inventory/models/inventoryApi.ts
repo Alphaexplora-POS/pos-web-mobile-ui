@@ -1,11 +1,15 @@
 import type {
+  BatchCounts,
+  BatchStatus,
   InventoryAdjustInput,
   InventoryAuditLog,
+  InventoryBatch,
   InventoryBulkAdjustInput,
   InventoryFilters,
   InventoryItem,
   InventoryProduct,
   ProductVariantStock,
+  RemoveBatchInput,
 } from './inventoryTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
@@ -58,9 +62,16 @@ interface RawAuditLog {
   performed_by: string;
   performed_by_name: string;
   created_at: string;
+  batches?: { batchNumber: string; expiryDate: string }[] | null;
   branch_name?: string | null;
   product_name?: string | null;
 }
+
+export const formatExpiry = (date: string): string =>
+  new Date(`${date}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+
+const batchText = (b: { batchNumber: string; expiryDate: string }): string =>
+  [b.batchNumber, `expires ${formatExpiry(b.expiryDate)}`].filter(Boolean).join(', ');
 
 const ACTION_LABELS: Record<string, string> = {
   stock_in: 'Stock In',
@@ -83,6 +94,7 @@ const toAuditLog = (raw: RawAuditLog): InventoryAuditLog => ({
   quantityAfter: raw.quantity_after,
   reasonLabel: raw.reason_label ?? '',
   notes: raw.notes ?? null,
+  batches: (raw.batches ?? []).map(batchText),
   performedBy: raw.performed_by,
   performedByName: raw.performed_by_name ?? '',
   timestamp: raw.created_at,
@@ -226,6 +238,7 @@ export const fetchInventoryProductsPage = async (
 interface RawVariantStock {
   branches: { id: string; name: string }[];
   products: (Omit<RawInventoryProduct, 'variant_count' | 'total_quantity' | 'out_of_stock_count' | 'low_stock_count'> & {
+    track_expiry?: boolean;
     variants: {
       id: string;
       product_id: string;
@@ -258,6 +271,7 @@ export const fetchProductVariantStock = async (
       basePrice: p.base_price == null ? null : Number(p.base_price),
       isActive: p.is_active,
       categoryName: p.category_name ?? 'No category',
+      trackExpiry: p.track_expiry ?? false,
       variants: p.variants.map((v) => ({
         id: v.id,
         productId: v.product_id,
@@ -270,6 +284,66 @@ export const fetchProductVariantStock = async (
       })),
     })),
   };
+};
+
+interface RawBatch {
+  id: string;
+  branch_id: string;
+  branch_name: string;
+  product_variant_id: string;
+  sku: string;
+  label: string | null;
+  product_name: string;
+  generic_name: string | null;
+  batch_number: string;
+  expiry_date: string;
+  quantity: number;
+  days_left: number;
+}
+
+const toBatch = (raw: RawBatch): InventoryBatch => ({
+  id: raw.id,
+  branchId: raw.branch_id,
+  branchName: raw.branch_name,
+  productVariantId: raw.product_variant_id,
+  productName: raw.product_name,
+  genericName: raw.generic_name ?? undefined,
+  variantLabel: raw.label ?? '',
+  sku: raw.sku,
+  batchNumber: raw.batch_number,
+  expiryDate: raw.expiry_date,
+  quantity: raw.quantity,
+  daysLeft: raw.days_left,
+});
+
+/** Batches that still have stock, the earliest expiry first. "Soon" is within the next 90 days. */
+export const fetchBatchesPage = async (
+  page: number,
+  status: BatchStatus,
+  branchId?: string,
+  limit: number = SERVER_PAGE_SIZE,
+): Promise<ServerPage<InventoryBatch>> => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit), status });
+  if (branchId) params.set('branchId', branchId);
+  const data = await apiRequest<{ batches: RawBatch[] }>(`/inventory/batches?${params.toString()}`);
+  return toServerPage<InventoryBatch>({ ...data, batches: (data.batches ?? []).map(toBatch) }, 'batches');
+};
+
+export const fetchBatchCounts = async (branchId?: string): Promise<BatchCounts> => {
+  const params = new URLSearchParams({ limit: '1' });
+  if (branchId) params.set('branchId', branchId);
+  return (await apiRequest<{ counts: BatchCounts }>(`/inventory/batches?${params.toString()}`)).counts;
+};
+
+/** Takes stock out of one batch, for example what expired. */
+export const removeFromBatch = async ({ batch, quantity, reasonId }: RemoveBatchInput): Promise<void> => {
+  await apiRequest<unknown>('/inventory/adjust', {
+    method: 'POST',
+    body: JSON.stringify({
+      branchId: batch.branchId, productVariantId: batch.productVariantId, batchId: batch.id, action: 'stock_out', quantity, reasonId,
+    }),
+  });
+  invalidateInventoryCache();
 };
 
 /** All-or-nothing bulk adjustment for one branch. */

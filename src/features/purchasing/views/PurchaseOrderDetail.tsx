@@ -19,11 +19,13 @@ interface PurchaseOrderDetailProps {
 const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loading, error, branchName, onReceive, onClose }) => {
   // What arrives today, per item. Defaults to everything still outstanding.
   const [arriving, setArriving] = useState<Record<string, string>>({});
+  const [batches, setBatches] = useState<Record<string, { batchNumber?: string; expiryDate?: string }>>({});
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!order) return;
     setArriving(Object.fromEntries(order.items.map((i) => [i.id, String(Math.max(0, i.expectedQty - i.receivedQty))])));
+    setBatches({}); // the next delivery is another batch
   }, [order]);
 
   if (loading) return <div className="flex justify-center py-12"><Spinner /></div>;
@@ -33,13 +35,18 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const lines = order.items.map((i) => ({ id: i.id, receivedQty: Number(arriving[i.id] || 0) }));
+    const lines: ReceiveLine[] = order.items.map((i) => ({
+      id: i.id,
+      receivedQty: Number(arriving[i.id] || 0),
+      ...(i.trackExpiry ? { batchNumber: batches[i.id]?.batchNumber?.trim() || undefined, expiryDate: batches[i.id]?.expiryDate || undefined } : {}),
+    }));
     for (const [idx, line] of lines.entries()) {
       const item = order.items[idx];
       if (!Number.isInteger(line.receivedQty) || line.receivedQty < 0) return void toast.error('Quantities must be whole numbers');
       if (line.receivedQty > item.expectedQty - item.receivedQty) {
         return void toast.error(`${item.productSku}: only ${item.expectedQty - item.receivedQty} still expected`);
       }
+      if (item.trackExpiry && line.receivedQty > 0 && !line.expiryDate) return void toast.error(`Enter the expiry date of ${item.productSku}`);
     }
     if (lines.every((l) => l.receivedQty === 0)) return void toast.error('Enter how much arrived for at least one item');
     setSubmitting(true);
@@ -79,7 +86,10 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
               const remaining = i.expectedQty - i.receivedQty;
               return (
                 <tr key={i.id} className="border-b border-line last:border-0">
-                  <td className="py-2.5 pl-4 font-medium text-ink-primary">{i.productSku}</td>
+                  <td className="py-2.5 pl-4 font-medium text-ink-primary">
+                    {i.productSku}
+                    {i.packSize > 1 && <span className="block text-xs font-normal text-ink-muted">by {i.packName ?? 'pack'} of {i.packSize}</span>}
+                  </td>
                   <td className="py-2.5 text-right">{i.expectedQty}</td>
                   <td className="py-2.5 text-right">{i.receivedQty}</td>
                   <td className="py-2.5 text-right">{formatCurrency(i.unitCost)}</td>
@@ -87,6 +97,7 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
                   {isOpen && (
                     <td className="py-2 pr-4 text-right">
                       {remaining > 0 ? (
+                        <>
                         <input
                           className="w-20 rounded-md border border-line px-2 py-1 text-right text-sm"
                           inputMode="numeric"
@@ -94,6 +105,27 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
                           value={arriving[i.id] ?? ''}
                           onChange={(e) => setArriving((a) => ({ ...a, [i.id]: e.target.value.replace(/\D/g, '') }))}
                         />
+                        {i.trackExpiry && Number(arriving[i.id]) > 0 && (
+                          <div className="mt-2 flex flex-col items-end gap-1.5">
+                            <input
+                              type="date"
+                              aria-label={`Expiry date of ${i.productSku}`}
+                              title="Expiry date"
+                              className="w-36 rounded-md border border-line px-2 py-1 text-sm"
+                              value={batches[i.id]?.expiryDate ?? ''}
+                              onChange={(e) => setBatches((b) => ({ ...b, [i.id]: { ...b[i.id], expiryDate: e.target.value } }))}
+                            />
+                            <input
+                              aria-label={`Batch number of ${i.productSku}`}
+                              placeholder="Batch no. (optional)"
+                              maxLength={60}
+                              className="w-36 rounded-md border border-line px-2 py-1 text-sm"
+                              value={batches[i.id]?.batchNumber ?? ''}
+                              onChange={(e) => setBatches((b) => ({ ...b, [i.id]: { ...b[i.id], batchNumber: e.target.value } }))}
+                            />
+                          </div>
+                        )}
+                        </>
                       ) : (
                         <span className="text-ink-muted">Complete</span>
                       )}
@@ -120,6 +152,7 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
       {isOpen && (
         <p className="text-xs text-ink-muted">
           Confirming adds the arrived quantities to this branch's stock and updates each item's average cost. If something is still missing, the order stays open.
+          {order.items.some((i) => i.trackExpiry) && ' Two expiry dates in one delivery? Confirm the first part, then the rest.'}
         </p>
       )}
     </form>

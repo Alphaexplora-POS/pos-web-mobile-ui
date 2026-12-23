@@ -3,6 +3,8 @@ import { useProductsViewModel } from '../viewModels/useProductsViewModel';
 import CategoryForm from './CategoryForm';
 import ProductForm from './ProductForm';
 import PromoForm from './PromoForm';
+import OptionGridForm from './OptionGridForm';
+import PriceTagsForm from './PriceTagsForm';
 import VariantForm from './VariantForm';
 import VariantThumb from './VariantThumb';
 import AttributeForm from './AttributeForm';
@@ -11,6 +13,7 @@ import ProductTable from './ProductTable';
 import ViewModeToggle, { parseViewMode, type ViewMode } from '../../../shared/components/ViewModeToggle';
 import ProductSummary from './ProductSummary';
 import { isCategoryCovered } from '../models/scPwd';
+import { packLabel, variantName } from '../models/productTypes';
 import type { Category, Product, ProductAttribute, ProductVariant, Promotion } from '../models/productTypes';
 import PageLayout from '../../../shared/components/PageLayout';
 import { ProductCardSkeletons, ProductsSkeleton, SkeletonTable } from '../../../shared/components/Skeletons';
@@ -35,7 +38,7 @@ type ProductItemForm =
 
 const Products: React.FC = () => {
   const { session } = useAuth();
-  const { isOwner } = useRole();
+  const { isOwner, isPharmacy } = useRole();
   const [activeSection, setActiveSection] = useUrlSection<Section>(
     'section',
     'products',
@@ -55,6 +58,7 @@ const Products: React.FC = () => {
     (v) => (v === 'active' || v === 'inactive' ? v : null),
   );
   const [productDetailView, setProductDetailView] = useState<ProductDetailView | null>(null);
+  const [variantTool, setVariantTool] = useState<'grid' | 'tags' | null>(null);
   const [itemForm, setItemForm] = useState<ProductItemForm | null>(null);
   const [confirmState, setConfirmState] = useState<{
     title: string;
@@ -89,6 +93,7 @@ const Products: React.FC = () => {
   const categoryName = (product: Product) =>
     vm.categories.find((category) => category.id === product.categoryId)?.name ?? 'No category';
   const closeItemForm = () => setItemForm(null);
+  const closeVariantTool = () => setVariantTool(null);
 
   if (loading) return <ProductsSkeleton isOwner={isOwner} />;
   const pageError = activeSection === 'products' ? productPage.error
@@ -133,6 +138,24 @@ const Products: React.FC = () => {
                 {vm.categories.find((c) => c.id === variantViewProduct.categoryId)?.name ?? 'No category'}
               </p>
             </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="rounded-md border border-line px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-canvas disabled:opacity-50"
+                disabled={!vm.variants.length}
+                onClick={() => setVariantTool('tags')}
+              >
+                Print price tags
+              </button>
+              {isOwner && !isPharmacy && (
+                <button
+                  className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
+                  disabled={vm.variantsLoading}
+                  onClick={() => setVariantTool('grid')}
+                >
+                  Add sizes and colors
+                </button>
+              )}
+            </div>
           </div>
           <ViewportTable onFitHeightChange={setDetailTableHeight} onRowHeightChange={setDetailRowHeight}>
             <div className="flex-1 overflow-x-auto overflow-y-hidden">
@@ -161,10 +184,18 @@ const Products: React.FC = () => {
                     <td className="py-3.5 pl-4 font-medium text-ink-primary">
                       <div className="flex items-center gap-3">
                         <VariantThumb url={v.imageUrl} />
-                        <span>{v.size ?? v.color ?? 'Default'}</span>
+                        <div>
+                          <p>{variantName(v)}</p>
+                          {v.packs.map((p) => (
+                            <p key={p.name} className="text-xs font-normal text-ink-muted">{packLabel(p)} · ₱{p.price}</p>
+                          ))}
+                        </div>
                       </div>
                     </td>
-                    <td className="py-3.5">{v.sku}</td>
+                    <td className="py-3.5">
+                      {v.sku}
+                      {v.barcode && <span className="block text-xs text-ink-muted">Barcode {v.barcode}</span>}
+                    </td>
                     {isOwner && (
                       <td className="py-3.5">{v.costPrice != null ? `₱${v.costPrice}` : '-'}</td>
                     )}
@@ -189,7 +220,7 @@ const Products: React.FC = () => {
                           onClick={() =>
                             setConfirmState({
                               title: v.isActive ? 'Deactivate Variant' : 'Activate Variant',
-                              message: `${v.isActive ? 'Deactivate' : 'Activate'} variant "${v.size ?? v.color ?? v.sku}"?`,
+                              message: `${v.isActive ? 'Deactivate' : 'Activate'} variant "${variantName(v)}"?`,
                               confirmLabel: v.isActive ? 'Deactivate' : 'Activate',
                               onConfirm: async () => {
                                 await vm.setVariantActive(variantViewProduct.id, v.id, !v.isActive);
@@ -708,6 +739,26 @@ const Products: React.FC = () => {
             }}
             onCancelEdit={closeItemForm}
           />
+        </Modal>
+      )}
+
+      {variantViewProduct && variantTool === 'grid' && (
+        <Modal title={`Sizes and colors, ${variantViewProduct.name}`} size="lg" onClose={closeVariantTool}>
+          <OptionGridForm
+            product={variantViewProduct}
+            variants={vm.variants}
+            onSubmit={async (inputs) => {
+              await vm.createVariants(variantViewProduct.id, inputs);
+              closeVariantTool();
+            }}
+          />
+        </Modal>
+      )}
+
+      {variantViewProduct && variantTool === 'tags' && (
+        <Modal title={`Price tags, ${variantViewProduct.name}`} size="lg" onClose={closeVariantTool}>
+          <PriceTagsForm store={session?.tenantName ?? ''} product={variantViewProduct} variants={vm.variants}
+            onSetBarcode={(variantId, barcode) => vm.updateVariant(variantViewProduct.id, variantId, { barcode })} />
         </Modal>
       )}
 

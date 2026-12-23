@@ -15,6 +15,8 @@ import ReasonCards, { REASON_TYPES } from './ReasonCards';
 import PaymentCards from './PaymentCards';
 import DiscountSettings from './DiscountSettings';
 import { useRole } from '../../../shared/hooks/useRole';
+import { useAuth } from '../../auth/hooks/useAuth';
+import { businessTypeLabel } from '../../../shared/models/businessTypes';
 
 type ReasonType = ReasonCodeType;
 
@@ -23,6 +25,7 @@ const ReasonOptions = REASON_TYPES.map(({ value, label }) => ({ value, label }))
 const Configuration: React.FC = () => {
   const vm = useConfigViewModel();
   const { isOwner } = useRole();
+  const { session } = useAuth();
   const [activeSection, setActiveSection] = useUrlSection<'payment' | 'reasons' | 'discounts'>(
     'section',
     'payment',
@@ -110,6 +113,10 @@ const Configuration: React.FC = () => {
 
   return (
     <PageLayout title="Configuration">
+      <p className="mb-4 text-sm text-ink-secondary">
+        Business type: <span className="font-medium text-ink-primary">{businessTypeLabel(session?.businessType)}</span>
+        <span className="text-ink-muted"> · set at sign-up, cannot be changed</span>
+      </p>
       <div className="mb-6 inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">
         <button
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${

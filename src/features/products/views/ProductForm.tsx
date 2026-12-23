@@ -8,6 +8,7 @@ import { productSchema, firstZodMessage } from '../../../shared/validation/schem
 import { uploadProductImage } from '../models/productsApi';
 import { isCategoryCovered } from '../models/scPwd';
 import ScPwdField from './ScPwdField';
+import { useRole } from '../../../shared/hooks/useRole';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 
 interface ProductFormProps {
@@ -20,12 +21,17 @@ interface ProductFormProps {
 }
 
 const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdate, editingProduct, isOwner }) => {
+  const { isPharmacy } = useRole();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [basePrice, setBasePrice] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [imageUrl, setImageUrl] = useState<string | undefined>(undefined);
   const [scPwdEligible, setScPwdEligible] = useState<boolean | null>(null);
+  const [vatExempt, setVatExempt] = useState(false);
+  const [genericName, setGenericName] = useState('');
+  const [requiresPrescription, setRequiresPrescription] = useState(false);
+  const [trackExpiry, setTrackExpiry] = useState(isPharmacy);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -38,6 +44,10 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
       setCategoryId(editingProduct.categoryId);
       setImageUrl(editingProduct.imageUrl ?? undefined);
       setScPwdEligible(editingProduct.scPwdEligible);
+      setVatExempt(editingProduct.vatExempt);
+      setGenericName(editingProduct.genericName ?? '');
+      setRequiresPrescription(editingProduct.requiresPrescription);
+      setTrackExpiry(editingProduct.trackExpiry);
     } else {
       setName('');
       setDescription('');
@@ -45,9 +55,13 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
       setCategoryId('');
       setImageUrl(undefined);
       setScPwdEligible(null);
+      setVatExempt(false);
+      setGenericName('');
+      setRequiresPrescription(false);
+      setTrackExpiry(isPharmacy);
     }
     if (fileRef.current) fileRef.current.value = '';
-  }, [editingProduct]);
+  }, [editingProduct, isPharmacy]);
 
   if (!isOwner) return null;
 
@@ -94,6 +108,10 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
       categoryId,
       imageUrl: imageUrl ?? null,
       scPwdEligible,
+      vatExempt,
+      genericName: genericName.trim() || null,
+      requiresPrescription,
+      trackExpiry,
     };
     setSubmitting(true);
     try {
@@ -215,6 +233,18 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
               />
             </div>
           </div>
+          {isPharmacy && (
+            <label className="block text-sm text-ink-secondary">
+              Generic name (optional)
+              <input
+                value={genericName}
+                maxLength={200}
+                placeholder="e.g. Paracetamol"
+                onChange={(e) => setGenericName(e.target.value)}
+                className="mt-1 w-full rounded border border-line px-3 py-2 text-ink-primary"
+              />
+            </label>
+          )}
           <div>
             <label className="block text-sm text-ink-secondary">Category</label>
             <Select
@@ -230,6 +260,33 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
             onChange={setScPwdEligible}
             inherit={{ from: 'category', covered: isCategoryCovered(categories.find((c) => c.id === categoryId), categories) }}
           />
+          <label className="flex items-start gap-2 text-sm text-ink-secondary">
+            <input type="checkbox" className="mt-0.5" checked={vatExempt} onChange={(e) => setVatExempt(e.target.checked)} />
+            <span>
+              VAT-exempt product
+              <span className="block text-xs text-ink-muted">
+                No VAT for any customer, for example certain medicines, rice and fresh food. The price stays the same.
+              </span>
+            </span>
+          </label>
+          {(isPharmacy || trackExpiry || requiresPrescription) && (
+            <>
+              <label className="flex items-start gap-2 text-sm text-ink-secondary">
+                <input type="checkbox" className="mt-0.5" checked={trackExpiry} onChange={(e) => setTrackExpiry(e.target.checked)} />
+                <span>
+                  Has an expiry date
+                  <span className="block text-xs text-ink-muted">Asked for whenever stock comes in. The tablet does not sell what is expired.</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm text-ink-secondary">
+                <input type="checkbox" className="mt-0.5" checked={requiresPrescription} onChange={(e) => setRequiresPrescription(e.target.checked)} />
+                <span>
+                  Needs a prescription
+                  <span className="block text-xs text-ink-muted">The tablet asks for the patient, the doctor and the license number.</span>
+                </span>
+              </label>
+            </>
+          )}
           <div>
             <label className="block text-sm text-ink-secondary">Description</label>
             <textarea

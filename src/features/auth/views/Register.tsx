@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -9,6 +9,8 @@ import { useAuth } from '../hooks/useAuth';
 import { registerSchema } from '../models/authSchemas';
 import { roleHome } from '../../../shared/utils/roleHome';
 import PasswordInput from '../../../shared/components/PasswordInput';
+import Select from '../../../shared/components/Select';
+import { BUSINESS_TYPES, businessTypeLabel } from '../../../shared/models/businessTypes';
 import Spinner from '../../../shared/components/Spinner';
 
 const registerWithConfirm = registerSchema
@@ -25,13 +27,13 @@ const Register: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<RegisterWithConfirm>({
     resolver: zodResolver(registerWithConfirm),
     defaultValues: {
       businessName: '',
-      businessType: '',
       firstName: '',
       lastName: '',
       email: '',
@@ -90,9 +92,23 @@ const Register: React.FC = () => {
           </div>
           <div>
             <label className="block text-sm text-ink-secondary">Business type</label>
-            <input {...register('businessType')} placeholder="e.g. Retail, Restaurant" className={inputClass(!!errors.businessType)} />
-            {errors.businessType && (
+            <Controller
+              name="businessType"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  options={BUSINESS_TYPES.map((type) => ({ value: type, label: businessTypeLabel(type) }))}
+                  placeholder="Choose one"
+                  className="mt-1 w-full"
+                />
+              )}
+            />
+            {errors.businessType ? (
               <p className="mt-1 text-sm text-error">{errors.businessType.message}</p>
+            ) : (
+              <p className="mt-1 text-xs text-ink-muted">You cannot change this later.</p>
             )}
           </div>
         </div>

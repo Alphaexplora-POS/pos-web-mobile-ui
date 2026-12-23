@@ -72,8 +72,8 @@ export const receivePurchaseOrder = async (
 
 /** Everything that can go on an order: all active variants, plus products with no variant yet. */
 export const fetchVariantOptions = async (): Promise<VariantOption[]> => {
-  const data = await apiRequest<{ options: { productVariantId: string | null; productId: string; label: string }[] }>(
+  const data = await apiRequest<{ options: { productVariantId: string | null; productId: string; label: string; packs?: VariantOption['packs'] }[] }>(
     '/purchase-orders/options',
   );
-  return (data.options ?? []).map((o) => ({ ...o, key: o.productVariantId ?? `product:${o.productId}` }));
+  return (data.options ?? []).map((o) => ({ ...o, packs: o.packs ?? [], key: o.productVariantId ?? `product:${o.productId}` }));
 };

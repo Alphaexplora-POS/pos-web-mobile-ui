@@ -13,6 +13,8 @@ interface Line {
   optionKey: string;
   qty: string;
   unitCost: string;
+  /** Name of the pack it is ordered in; '' = by the piece. */
+  pack: string;
 }
 
 interface PurchaseOrderFormProps {
@@ -27,7 +29,7 @@ interface PurchaseOrderFormProps {
 
 const inputClass = 'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm';
 let nextKey = 1;
-const emptyLine = (): Line => ({ key: nextKey++, optionKey: '', qty: '', unitCost: '' });
+const emptyLine = (): Line => ({ key: nextKey++, optionKey: '', qty: '', unitCost: '', pack: '' });
 
 const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedBranchId, options, optionsLoading, onSubmit, onDone }) => {
   const [branchId, setBranchId] = useState(lockedBranchId ?? '');
@@ -52,11 +54,13 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
     const byKey = new Map(options.map((o) => [o.key, o]));
     const items = lines.map((l) => {
       const opt = byKey.get(l.optionKey);
+      const pack = opt?.packs.find((p) => p.name === l.pack);
       return {
         productVariantId: opt?.productVariantId ?? undefined,
         productId: opt?.productVariantId ? undefined : opt?.productId,
         expectedQty: Number(l.qty),
         unitCost: Number(l.unitCost),
+        ...(pack ? { packSize: pack.size, packName: pack.name } : {}),
       };
     });
     if (items.some((i) => !Number.isInteger(i.expectedQty) || i.expectedQty < 1)) {
@@ -83,6 +87,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
     }
   };
 
+  const packsOf = (l: Line) => options.find((o) => o.key === l.optionKey)?.packs ?? [];
   const takenKeys = new Set(lines.map((l) => l.optionKey).filter(Boolean));
 
   return (
@@ -123,21 +128,38 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
         )}
         <div className="mt-2 space-y-2">
           {lines.map((l) => (
-            <div key={l.key} className="grid grid-cols-12 items-end gap-2">
+            <div key={l.key} className="grid grid-cols-12 items-start gap-2">
               <div className="col-span-12 md:col-span-6">
                 <Select
                   value={l.optionKey}
-                  onChange={(v) => patchLine(l.key, { optionKey: v })}
+                  onChange={(v) => patchLine(l.key, { optionKey: v, pack: '' })}
                   options={options.map((o) => ({ value: o.key, label: o.label, disabled: takenKeys.has(o.key) && o.key !== l.optionKey }))}
                   placeholder="Select product"
                   disabled={optionsLoading}
                   className="w-full"
                 />
+                {packsOf(l).length > 0 && (
+                  <div role="group" aria-label="Ordered by" className="mt-1.5 flex flex-wrap gap-1.5">
+                    {[{ name: '', size: 1 }, ...packsOf(l)].map((p) => (
+                      <button
+                        key={p.name}
+                        type="button"
+                        aria-pressed={l.pack === p.name}
+                        onClick={() => patchLine(l.key, { pack: p.name })}
+                        className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
+                          l.pack === p.name ? 'border-brand bg-brand text-white' : 'border-line text-ink-secondary hover:bg-canvas'
+                        }`}
+                      >
+                        {p.name ? `${p.name} of ${p.size}` : 'Piece'}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <input
                 className={`${inputClass} col-span-5 md:col-span-2 mt-0`}
                 inputMode="numeric"
-                placeholder="Qty"
+                placeholder={l.pack ? `How many (${l.pack.toLowerCase()})` : 'Qty'}
                 aria-label="Quantity"
                 value={l.qty}
                 onChange={(e) => patchLine(l.key, { qty: e.target.value.replace(/\D/g, '') })}
@@ -145,7 +167,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
               <input
                 className={`${inputClass} col-span-5 md:col-span-3 mt-0`}
                 inputMode="decimal"
-                placeholder="Unit cost"
+                placeholder={l.pack ? `Cost per ${l.pack.toLowerCase()}` : 'Unit cost'}
                 aria-label="Unit cost"
                 value={l.unitCost}
                 onChange={(e) => patchLine(l.key, { unitCost: sanitizeDecimal(e.target.value) })}

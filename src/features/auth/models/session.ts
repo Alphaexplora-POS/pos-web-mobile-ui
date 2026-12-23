@@ -10,6 +10,7 @@ const WEB_ROLES: Record<string, SessionRole> = {
 export const buildSession = (input: {
   profile: Profile;
   tenantName: string;
+  businessType?: string | null;
   accessToken: string;
 }): AuthSession => {
   const role = WEB_ROLES[input.profile.role];
@@ -20,6 +21,7 @@ export const buildSession = (input: {
     userId: input.profile.id,
     tenantId: input.profile.tenantId,
     tenantName: input.tenantName,
+    businessType: input.businessType ?? null,
     branchId: input.profile.branchId,
     email: input.profile.email,
     firstName: input.profile.firstName,

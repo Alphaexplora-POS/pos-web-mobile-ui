@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useResource, errorMessage } from '../../../shared/hooks/useResource';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
@@ -51,6 +51,8 @@ export default function BulkAdjustForm({
   const [reasonId, setReasonId] = useState('');
   const [notes, setNotes] = useState('');
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  /** Batch number and expiry date of what comes in, per variant. */
+  const [batches, setBatches] = useState<Record<string, { batchNumber?: string; expiryDate?: string }>>({});
   const [setAllValue, setSetAllValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -85,6 +87,17 @@ export default function BulkAdjustForm({
     return v?.stocks.find((s) => s.branchId === branchId)?.quantity ?? 0;
   };
 
+  const tracked = useMemo(
+    () => new Set(groups.filter((g) => g.product.trackExpiry).flatMap((g) => g.variants.map((v) => v.id))),
+    [groups],
+  );
+  /** More of something with an expiry date: which batch is it? */
+  const needsExpiry = (variantId: string) => {
+    const raw = quantities[variantId] ?? '';
+    const current = currentQty(variantId);
+    return tracked.has(variantId) && branchId !== '' && raw !== '' && nextQuantity(action, current, Number(raw)) > current;
+  };
+
   const filled = allVariants.filter((v) => (quantities[v.id] ?? '') !== '');
 
   const fail = (msg: string) => {
@@ -103,6 +116,7 @@ export default function BulkAdjustForm({
       if (action === 'stock_out' && qty > currentQty(v.id)) {
         return fail(`Only ${currentQty(v.id)} of ${v.sku} in stock at this branch`);
       }
+      if (needsExpiry(v.id) && !batches[v.id]?.expiryDate) return fail(`Enter the expiry date of ${v.sku}`);
     }
     setError(null);
     setSubmitting(true);
@@ -112,7 +126,11 @@ export default function BulkAdjustForm({
         action,
         reasonId,
         notes: notes.trim() || undefined,
-        items: filled.map((v) => ({ productVariantId: v.id, quantity: Number(quantities[v.id]) })),
+        items: filled.map((v) => ({
+          productVariantId: v.id,
+          quantity: Number(quantities[v.id]),
+          ...(needsExpiry(v.id) ? { batchNumber: batches[v.id]?.batchNumber?.trim() || undefined, expiryDate: batches[v.id]?.expiryDate } : {}),
+        })),
       });
       onDone();
     } catch (err) {
@@ -241,7 +259,8 @@ export default function BulkAdjustForm({
                     const cur = branchId ? currentQty(v.id) : null;
                     const next = raw === '' || cur === null ? null : nextQuantity(action, cur, Number(raw));
                     return (
-                      <tr key={v.id} className="border-b border-line last:border-0">
+                      <Fragment key={v.id}>
+                      <tr className={needsExpiry(v.id) ? '' : 'border-b border-line last:border-0'}>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
                             <VariantThumb url={v.imageUrl} size="sm" />
@@ -278,6 +297,33 @@ export default function BulkAdjustForm({
                           </span>
                         </td>
                       </tr>
+                      {needsExpiry(v.id) && (
+                        <tr className="border-b border-line last:border-0">
+                          <td colSpan={4} className="px-3 pb-3">
+                            <div className="flex flex-wrap justify-end gap-3">
+                              <label className="text-xs text-ink-muted">
+                                Batch no. (optional)
+                                <input
+                                  value={batches[v.id]?.batchNumber ?? ''}
+                                  maxLength={60}
+                                  onChange={(e) => setBatches((b) => ({ ...b, [v.id]: { ...b[v.id], batchNumber: e.target.value } }))}
+                                  className="mt-1 block w-36 rounded-md border border-line px-2 py-1.5 text-sm text-ink-primary"
+                                />
+                              </label>
+                              <label className="text-xs text-ink-muted">
+                                Expiry date
+                                <input
+                                  type="date"
+                                  value={batches[v.id]?.expiryDate ?? ''}
+                                  onChange={(e) => setBatches((b) => ({ ...b, [v.id]: { ...b[v.id], expiryDate: e.target.value } }))}
+                                  className="mt-1 block w-40 rounded-md border border-line px-2 py-1.5 text-sm text-ink-primary"
+                                />
+                              </label>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>

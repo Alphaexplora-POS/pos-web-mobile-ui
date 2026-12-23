@@ -17,9 +17,26 @@ export interface Product {
   isActive: boolean;
   /** Covered by the senior citizen / PWD discount; null = same as its category. */
   scPwdEligible: boolean | null;
+  /** Sold without VAT to every customer. */
+  vatExempt: boolean;
+  genericName?: string;
+  requiresPrescription: boolean;
+  /** Stock coming in needs an expiry date. */
+  trackExpiry: boolean;
   /** Number of variants, when the list endpoint includes them. */
   variantCount?: number;
 }
+
+/** Several pieces sold as one, for example a box of 100. Stock is always counted in pieces. */
+export interface VariantPack {
+  name: string;
+  size: number;
+  price: number;
+  barcode?: string | null;
+}
+
+/** "Box of 100" */
+export const packLabel = (pack: Pick<VariantPack, 'name' | 'size'>): string => `${pack.name} of ${pack.size}`;
 
 export interface ProductVariant {
   id: string;
@@ -27,9 +44,11 @@ export interface ProductVariant {
   size?: string;
   color?: string;
   sku: string;
+  barcode?: string;
   costPrice?: number;
   priceOverride?: number;
   imageUrl?: string | null;
+  packs: VariantPack[];
   isActive: boolean;
 }
 
@@ -68,17 +87,25 @@ export interface CreateProductInput {
   imageUrl?: string | null;
   categoryId: string;
   scPwdEligible?: boolean | null;
+  vatExempt?: boolean;
+  genericName?: string | null;
+  requiresPrescription?: boolean;
+  trackExpiry?: boolean;
 }
 
 export interface CreateVariantInput {
   branchId?: string;
-  size?: string;
-  color?: string;
+  /** null clears a saved size, color or barcode. */
+  size?: string | null;
+  color?: string | null;
   sku: string;
+  barcode?: string | null;
   costPrice?: number;
   priceOverride?: number;
   /** Set to null to remove the variant's image. */
   imageUrl?: string | null;
+  /** Replaces the packs it has. */
+  packs?: VariantPack[];
 }
 
 export interface CreatePromoInput {
@@ -92,3 +119,7 @@ export interface CreatePromoInput {
   endDate?: string | null;
   applicableItems: { scope: 'product' | 'category'; productId?: string; categoryId?: string }[];
 }
+
+/** e.g. "S - Black". */
+export const variantName = (v: Pick<ProductVariant, 'size' | 'color'>): string =>
+  [v.size, v.color].filter(Boolean).join(' - ') || 'Default';

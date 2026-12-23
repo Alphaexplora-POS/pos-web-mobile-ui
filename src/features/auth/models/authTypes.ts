@@ -28,6 +28,8 @@ export interface AuthSession {
   userId: string;
   tenantId: string | null;
   tenantName: string;
+  /** null for a super admin, who has no business. */
+  businessType: string | null;
   branchId: string | null;
   email: string;
   firstName: string;

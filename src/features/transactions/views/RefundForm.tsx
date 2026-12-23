@@ -2,6 +2,7 @@ import LoadingButton from '../../../shared/components/LoadingButton';
 import Select from '../../../shared/components/Select';
 import { formatAmount } from '../../../shared/utils/formatCurrency';
 import type { RefundDraft, Transaction } from '../models/transactionTypes';
+import { useRole } from '../../../shared/hooks/useRole';
 import { useRefundForm } from '../viewModels/useRefundForm';
 import { REFUND_STATUS } from './refundStatus';
 
@@ -13,7 +14,9 @@ const RefundForm: React.FC<{
   reasonCodes: { id: string; name: string }[];
   onSubmit: (draft: RefundDraft) => Promise<void>;
 }> = ({ sale, reasonCodes, onSubmit }) => {
-  const form = useRefundForm(sale, onSubmit);
+  // returned medicine is not sold again unless someone chooses to
+  const { isPharmacy } = useRole();
+  const form = useRefundForm(sale, onSubmit, !isPharmacy);
 
   return (
     <form
@@ -61,7 +64,7 @@ const RefundForm: React.FC<{
                   {l.quantity > 0 && (
                     <label className="mt-1 inline-flex items-center gap-2 text-sm text-ink-secondary">
                       <input type="checkbox" checked={l.restock} onChange={(e) => form.setRestock(l.id, e.target.checked)} />
-                      Put back in stock (untick if damaged)
+                      {isPharmacy ? 'Put back in stock (only if it can be sold again)' : 'Put back in stock (untick if damaged)'}
                     </label>
                   )}
                 </div>
