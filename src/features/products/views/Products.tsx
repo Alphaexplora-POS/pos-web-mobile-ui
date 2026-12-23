@@ -48,7 +48,6 @@ const Products: React.FC = () => {
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [addingProduct, setAddingProduct] = useState(false);
   const [promoModalOpen, setPromoModalOpen] = useState(false);
-  const [promoStep, setPromoStep] = useState(1);
   const [editingPromo, setEditingPromo] = useState<Promotion | null>(null);
   const [promoStatusTab, setPromoStatusTab] = useUrlSection<'active' | 'inactive'>(
     'status',
@@ -442,7 +441,7 @@ const Products: React.FC = () => {
                                 confirmLabel: c.isActive ? 'Deactivate' : 'Activate',
                                 onConfirm: async () => {
                                   await vm.setCategoryActive(c.id, !c.isActive);
-                                  categoriesPage.reset();
+                                  await categoriesPage.reset();
                                   setConfirmState(null);
                                 },
                               })
@@ -480,7 +479,7 @@ const Products: React.FC = () => {
             <h2 className="text-lg font-semibold text-ink-primary">Promotions</h2>
             <button
               className="bg-brand text-white px-4 py-2 rounded-md hover:bg-brand-dark transition-colors"
-              onClick={() => { setEditingPromo(null); setPromoStep(1); setPromoModalOpen(true); }}
+              onClick={() => { setEditingPromo(null); setPromoModalOpen(true); }}
             >
               Add Promotion
             </button>
@@ -543,7 +542,9 @@ const Products: React.FC = () => {
                   {promo.isStackable ? ' · Stackable' : ''}
                 </td>
                 <td className="py-3 text-sm text-ink-muted">
-                  {promo.applicableItems.length > 0
+                  {promo.promoType === 'bundle'
+                    ? 'Products in the set'
+                    : promo.applicableItems.length > 0
                     ? `${promo.applicableItems.filter((i) => i.scope === 'product').length} product(s), ${promo.applicableItems.filter((i) => i.scope === 'category').length} category(s)`
                     : 'Applies to everything'}
                 </td>
@@ -559,7 +560,7 @@ const Products: React.FC = () => {
                         confirmLabel: promo.isActive ? 'Deactivate' : 'Activate',
                         onConfirm: async () => {
                           await vm.setPromotionActive(promo.id, !promo.isActive);
-                          promotionsPage.reset();
+                          await promotionsPage.reset();
                           setConfirmState(null);
                         },
                       })
@@ -585,7 +586,6 @@ const Products: React.FC = () => {
                     className="text-sm px-3 py-1.5 rounded bg-brand-light text-brand hover:bg-brand hover:text-white transition-colors"
                     onClick={() => {
                       setEditingPromo(promo);
-                      setPromoStep(1);
                       setPromoModalOpen(true);
                     }}
                   >
@@ -648,12 +648,12 @@ const Products: React.FC = () => {
             categories={vm.categories}
             onSubmit={async (name, parentId, scPwdEligible) => {
               await vm.createCategory(name, parentId, scPwdEligible);
-              categoriesPage.reset();
+              await categoriesPage.reset();
               setCategoryModal(null);
             }}
             onUpdate={async (id, name, parentId, scPwdEligible) => {
               await vm.updateCategory(id, name, parentId, scPwdEligible);
-              categoriesPage.reset();
+              await categoriesPage.reset();
               setCategoryModal(null);
             }}
             editingCategory={categoryModal.mode === 'edit' ? categoryModal.category : null}
@@ -676,14 +676,14 @@ const Products: React.FC = () => {
             isOwner={isOwner}
             onSubmit={async (data) => {
               await vm.createProduct(data);
-              productPage.reset();
+              await productPage.reset();
               setAddingProduct(false);
             }}
             editingProduct={editingProduct}
             onUpdate={async (id, data) => {
               await vm.updateProduct(id, data);
               setSummarizeProductId(null);
-              productPage.reset();
+              await productPage.reset();
               setEditingProductId(null);
             }}
             onCancelEdit={() => setEditingProductId(null)}
@@ -734,9 +734,7 @@ const Products: React.FC = () => {
       {promoModalOpen && (
         <Modal
           title={editingPromo ? 'Edit Promotion' : 'Add Promotion'}
-          size={promoStep === 1 ? 'md' : '2xl'}
-          fit={promoStep === 2}
-          animate={promoStep === 1}
+          size="lg"
           onClose={() => setPromoModalOpen(false)}
         >
           <PromoForm
@@ -745,14 +743,13 @@ const Products: React.FC = () => {
             isOwner={isOwner}
             initial={editingPromo ?? undefined}
             branchId={session?.branchId ?? null}
-            onStepChange={setPromoStep}
             onSubmit={async (data) => {
               if (editingPromo) {
                 await vm.updatePromotion(editingPromo.id, data);
               } else {
                 await vm.createPromotion(data);
               }
-              promotionsPage.reset();
+              await promotionsPage.reset();
               setEditingPromo(null);
               setPromoModalOpen(false);
             }}

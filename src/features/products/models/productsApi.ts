@@ -350,8 +350,9 @@ export const createPromotion = async (input: CreatePromoInput): Promise<Promotio
       promoType: input.promoType,
       config: input.config,
       isStackable: input.isStackable,
-      startDate: input.startDate,
-      endDate: input.endDate,
+      isActive: input.isActive,
+      startDate: input.startDate ?? undefined,
+      endDate: input.endDate ?? undefined,
       applicableItems: input.applicableItems,
     }),
   });
@@ -363,8 +364,8 @@ export const createPromotion = async (input: CreatePromoInput): Promise<Promotio
     config: input.config,
     isStackable: input.isStackable,
     isActive: data.isActive,
-    startDate: input.startDate,
-    endDate: input.endDate,
+    startDate: input.startDate ?? undefined,
+    endDate: input.endDate ?? undefined,
     applicableItems: input.applicableItems.map((item) => ({
       id: '',
       scope: item.scope,

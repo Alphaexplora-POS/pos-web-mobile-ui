@@ -87,7 +87,8 @@ export interface CreatePromoInput {
   config: Record<string, unknown>;
   isStackable: boolean;
   isActive: boolean;
-  startDate?: string;
-  endDate?: string;
+  /** null takes a saved date away; undefined leaves it as it is. */
+  startDate?: string | null;
+  endDate?: string | null;
   applicableItems: { scope: 'product' | 'category'; productId?: string; categoryId?: string }[];
 }
