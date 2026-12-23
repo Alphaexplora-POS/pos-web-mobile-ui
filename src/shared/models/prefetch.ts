@@ -16,6 +16,7 @@ export const pageLoaders = {
   '/terminals': () => import('../../features/terminals/views/Terminals'),
   '/configuration': () => import('../../features/configuration/views/Configuration'),
   '/super-admin/pending': () => import('../../features/superadmin/views/PendingApprovals'),
+  '/super-admin/businesses': () => import('../../features/superadmin/views/Businesses'),
   '/super-admin/analytics-sync': () => import('../../features/superadmin/views/AnalyticsSync'),
 } as const;
 

@@ -23,6 +23,7 @@ import { pageLoaders } from './shared/models/prefetch';
 const Login = lazy(() => import('./features/auth/views/Login'));
 const Register = lazy(() => import('./features/auth/views/Register'));
 const PendingApprovals = lazy(pageLoaders['/super-admin/pending']);
+const Businesses = lazy(pageLoaders['/super-admin/businesses']);
 const AnalyticsSync = lazy(pageLoaders['/super-admin/analytics-sync']);
 const Branches = lazy(pageLoaders['/branches']);
 const Products = lazy(pageLoaders['/products']);
@@ -167,6 +168,16 @@ const AdminApp: React.FC = () => {
               <ProtectedLayout roles={['superadmin']}>
                 <Suspense fallback={null}>
                   <PendingApprovals />
+                </Suspense>
+              </ProtectedLayout>
+            }
+          />
+          <Route
+            path="/super-admin/businesses"
+            element={
+              <ProtectedLayout roles={['superadmin']}>
+                <Suspense fallback={null}>
+                  <Businesses />
                 </Suspense>
               </ProtectedLayout>
             }

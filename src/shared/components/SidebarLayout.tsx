@@ -33,11 +33,12 @@ const ITEMS: SidebarItem[] = [
   { to: '/terminals', label: 'Terminals', short: 'Terminals', icon: 'config', roles: STAFF },
   { to: '/configuration', label: 'Settings', short: 'Settings', icon: 'config', roles: STAFF },
   { to: '/super-admin/pending', label: 'Pending Approvals', short: 'Approvals', icon: 'branches', roles: ['superadmin'] },
+  { to: '/super-admin/businesses', label: 'Businesses', short: 'Businesses', icon: 'businesses', roles: ['superadmin'] },
   { to: '/super-admin/analytics-sync', label: 'Analytics Sync', short: 'Sync', icon: 'analytics', roles: ['superadmin'] },
 ];
 
 /** The four pages used most on the counter-side of the day get a phone tab; the rest live under More. */
-const TAB_PRIORITY = ['/analytics', '/products', '/inventory', '/transactions', '/super-admin/pending'];
+const TAB_PRIORITY = ['/analytics', '/products', '/inventory', '/transactions', '/super-admin/pending', '/super-admin/businesses'];
 
 // The incoming page rises behind a roof-shaped edge (same point count so it can interpolate).
 const ROOF_HIDDEN = 'polygon(0% 118%, 50% 100%, 100% 118%, 100% 140%, 0% 140%)';
