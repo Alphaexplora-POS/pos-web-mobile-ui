@@ -25,13 +25,13 @@ export const setCache = (key: string, value: unknown): void => {
 };
 
 /**
- * Drop cached GETs whose key starts with `prefix` (e.g. 'GET /catalog/products') and refresh any
+ * Drop cached GETs whose key starts with `prefix` (e.g. '/catalog/products', with or without 'GET ') and refresh any
  * page data (useResource) built on the same path, so screens update after a save.
  */
 export const invalidateCache = (prefix: string): void => {
   const path = prefix.replace(/^GET\s+/, '');
   queryClient.removeQueries({
-    predicate: (q) => q.queryKey[0] === 'api' && String(q.queryKey[1]).startsWith(prefix),
+    predicate: (q) => q.queryKey[0] === 'api' && String(q.queryKey[1]).startsWith(`GET ${path}`),
   });
   void queryClient.invalidateQueries({
     predicate: (q) => q.queryKey[0] === 'res' && String(q.queryKey[1]).startsWith(path),

@@ -20,8 +20,8 @@ interface BulkAdjustFormProps {
   defaultBranchId: string | null;
   canPickBranch: boolean;
   reasonCodes: { id: string; name: string }[];
-  employees: { id: string; name: string; email?: string }[];
-  sessionEmail?: string;
+  /** The signed-in person; the server saves the change under them. */
+  performedByName: string;
   onSubmit: (input: InventoryBulkAdjustInput) => Promise<void>;
   onDone: () => void;
 }
@@ -42,8 +42,7 @@ export default function BulkAdjustForm({
   defaultBranchId,
   canPickBranch,
   reasonCodes,
-  employees,
-  sessionEmail,
+  performedByName,
   onSubmit,
   onDone,
 }: BulkAdjustFormProps) {
@@ -86,15 +85,6 @@ export default function BulkAdjustForm({
     return v?.stocks.find((s) => s.branchId === branchId)?.quantity ?? 0;
   };
 
-  const performedBy = useMemo(() => {
-    if (!employees.length) return '';
-    const match = sessionEmail
-      ? employees.find((e) => e.email && e.email.toLowerCase() === sessionEmail.toLowerCase())
-      : undefined;
-    return (match ?? employees[0]).id;
-  }, [employees, sessionEmail]);
-  const performedByName = employees.find((e) => e.id === performedBy)?.name ?? '';
-
   const filled = allVariants.filter((v) => (quantities[v.id] ?? '') !== '');
 
   const fail = (msg: string) => {
@@ -106,7 +96,6 @@ export default function BulkAdjustForm({
     e.preventDefault();
     if (!branchId) return fail('Select a branch');
     if (!reasonId) return fail('Select a reason');
-    if (!performedBy) return fail('No active employee available');
     if (filled.length === 0) return fail('Enter a quantity for at least one variant');
     for (const v of filled) {
       const qty = Number(quantities[v.id]);
@@ -123,7 +112,6 @@ export default function BulkAdjustForm({
         action,
         reasonId,
         notes: notes.trim() || undefined,
-        performedBy,
         items: filled.map((v) => ({ productVariantId: v.id, quantity: Number(quantities[v.id]) })),
       });
       onDone();

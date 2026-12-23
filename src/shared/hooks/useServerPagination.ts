@@ -118,9 +118,10 @@ export const useServerPagination = <T,>(
     goToPage: (p: number) => goToOffset((clampedPage(p) - 1) * size),
     next: () => goToOffset(displayOffset + size),
     prev: () => goToOffset(displayOffset - size),
-    reset: () => {
-      void queryClient.invalidateQueries({ queryKey: [...queryKey] });
+    /** Back to page 1 with fresh data. Await it after a save so the form closes on the new list. */
+    reset: async () => {
       setOffset(0);
+      await queryClient.invalidateQueries({ queryKey: [...queryKey] });
     },
     refetch: () => void query.refetch(),
   };

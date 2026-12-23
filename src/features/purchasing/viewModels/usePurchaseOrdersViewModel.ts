@@ -45,13 +45,13 @@ export const usePurchaseOrdersViewModel = (managerBranchId?: string | null) => {
     await createPurchaseOrder(input);
     notifySuccess('Purchase order saved as pending');
     void optionsQuery.refetch(); // a new item may now have its default variant
-    orders.reset();
+    await orders.reset();
   };
 
   const receive = async (id: string, lines: ReceiveLine[]) => {
     const result = await receivePurchaseOrder(id, lines);
     notifySuccess(result.status === 'received' ? 'Order fully received. Stock and cost updated' : 'Partial delivery recorded. The order stays open');
-    orders.reset();
+    await orders.reset();
     await detailQuery.refetch();
     return result;
   };

@@ -6,27 +6,22 @@ import { fetchBranches } from '../../../shared/models/branchesApi';
 import type { Branch } from '../../../shared/models/branchTypes';
 import type { ReasonCode } from '../../configuration/models/configTypes';
 import { fetchReasonCodes } from '../../configuration/models/configApi';
-import type { Employee } from '../../branches/models/branchTypes';
-import { fetchEmployees } from '../../branches/models/branchesApi';
 import { notifySuccess } from '../../../shared/utils/notify';
 
-/** Reference data for Global Inventory (branches, reasons, employees) and the bulk adjust action. */
+/** Reference data for Global Inventory (branches, reasons) and the bulk adjust action. */
 export const useInventoryViewModel = (isOwner: boolean, managerBranchId?: string | null) => {
   const branchesQuery = useResource('/identity/branches', fetchBranches);
   const reasonsQuery = useResource('/reference/reason-codes', fetchReasonCodes);
-  const employeesQuery = useResource('/identity/employees', fetchEmployees);
   const branches: Branch[] = branchesQuery.data ?? [];
   const reasonCodes: ReasonCode[] = reasonsQuery.data ?? [];
-  const employees: Employee[] = employeesQuery.data ?? [];
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const error = errorMessage(branchesQuery.error);
   const { refetch: refetchBranches } = branchesQuery;
   const { refetch: refetchReasons } = reasonsQuery;
-  const { refetch: refetchEmployees } = employeesQuery;
 
   const loadReference = useCallback(async () => {
-    await Promise.all([refetchBranches(), refetchReasons(), refetchEmployees()]);
-  }, [refetchBranches, refetchReasons, refetchEmployees]);
+    await Promise.all([refetchBranches(), refetchReasons()]);
+  }, [refetchBranches, refetchReasons]);
 
   // Branch-scoped users always work on their own branch.
   useEffect(() => {
@@ -47,7 +42,6 @@ export const useInventoryViewModel = (isOwner: boolean, managerBranchId?: string
     selectedBranchId,
     setSelectedBranchId,
     reasonCodes,
-    employees,
     error,
     refresh: loadReference,
     bulkAdjust,

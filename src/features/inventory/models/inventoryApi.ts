@@ -49,7 +49,7 @@ interface RawAuditLog {
   branch_id: string;
   product_variant_id: string;
   product_sku: string;
-  action: 'stock_in' | 'stock_out' | 'adjustment';
+  action: string;
   quantity_change: number;
   quantity_before: number;
   quantity_after: number;
@@ -62,13 +62,25 @@ interface RawAuditLog {
   product_name?: string | null;
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  stock_in: 'Stock In',
+  stock_out: 'Stock Out',
+  adjustment: 'Set Quantity',
+  sale: 'Sale',
+  void: 'Voided sale',
+  restock: 'Returned to stock',
+  writeoff: 'Written off (refund)',
+};
+
 const toAuditLog = (raw: RawAuditLog): InventoryAuditLog => ({
   id: raw.id,
   productName: raw.product_name ?? raw.product_sku,
   variantSku: raw.product_sku,
   branchName: raw.branch_name ?? '',
-  action: raw.action === 'stock_in' ? 'Stock In' : raw.action === 'stock_out' ? 'Stock Out' : 'Stock Adjustment',
-  quantityDelta: Math.abs(raw.quantity_change),
+  action: ACTION_LABELS[raw.action] ?? raw.action,
+  quantityChange: raw.quantity_change,
+  quantityBefore: raw.quantity_before,
+  quantityAfter: raw.quantity_after,
   reasonLabel: raw.reason_label ?? '',
   notes: raw.notes ?? null,
   performedBy: raw.performed_by,
@@ -138,8 +150,9 @@ export const fetchInventoryAuditLogsPage = async (
   const params = new URLSearchParams({
     page: String(page),
     limit: String(limit),
-    sortDirection: 'asc',
+    sortDirection: 'desc',
   });
+  if (filters?.type && filters.type !== 'all') params.set('type', filters.type);
   if (filters?.branchId) params.set('branchId', filters.branchId);
   if (filters?.productId) params.set('productVariantId', filters.productId);
   const data = await apiRequest<{ auditLogs: RawAuditLog[] }>(

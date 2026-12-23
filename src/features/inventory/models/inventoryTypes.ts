@@ -13,13 +13,19 @@ export interface InventoryItem {
   origin: StockOrigin;
 }
 
+/** Which stock log entries to show; 'all' is both groups. */
+export type AuditLogType = 'manual' | 'sales' | 'all';
+
 export interface InventoryAuditLog {
   id: string;
   productName: string;
   variantSku: string;
   branchName: string;
   action: string;
-  quantityDelta: number;
+  /** Signed: +50 added, -2 taken out. */
+  quantityChange: number;
+  quantityBefore: number;
+  quantityAfter: number;
   reasonLabel: string;
   notes: string | null;
   performedBy: string;
@@ -42,6 +48,7 @@ export interface InventoryAdjustInput {
 }
 
 export interface InventoryFilters {
+  type?: AuditLogType;
   branchId?: string;
   productId?: string;
 }
@@ -93,6 +100,5 @@ export interface InventoryBulkAdjustInput {
   action: InventoryAdjustAction;
   reasonId: string;
   notes?: string;
-  performedBy: string;
   items: { productVariantId: string; quantity: number }[];
 }

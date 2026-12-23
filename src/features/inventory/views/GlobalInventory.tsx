@@ -17,6 +17,7 @@ import ViewportTable from '../../../shared/components/ViewportTable';
 import ViewModeToggle, { parseViewMode, type ViewMode } from '../../../shared/components/ViewModeToggle';
 import PurchaseOrders from '../../purchasing/views/PurchaseOrders';
 import { fetchInventoryProductsPage, fetchInventoryAuditLogsPage } from '../models/inventoryApi';
+import type { AuditLogType } from '../models/inventoryTypes';
 import InventoryProductCard from './InventoryProductCard';
 import InventoryProductTable from './InventoryProductTable';
 import InventoryProductDetail from './InventoryProductDetail';
@@ -24,6 +25,12 @@ import BulkAdjustForm from './BulkAdjustForm';
 import { useChangedKeys } from '../../../shared/hooks/useChangedKeys';
 
 const PRODUCTS_PAGE_SIZE = 20;
+
+const LOG_TYPES: { value: AuditLogType; label: string; empty: string }[] = [
+  { value: 'manual', label: 'Manual changes', empty: 'No manual stock changes yet' },
+  { value: 'sales', label: 'Sales and refunds', empty: 'No stock changes from sales yet' },
+  { value: 'all', label: 'All', empty: 'No stock changes yet' },
+];
 
 type AdjustTarget = { productIds: string[]; variantIds?: string[] } | null;
 
@@ -36,6 +43,9 @@ const GlobalInventory: React.FC = () => {
     'section',
     'stock',
     (v) => (v === 'audit' || v === 'orders' ? v : 'stock'),
+  );
+  const [logType, setLogType] = useUrlSection<AuditLogType>('log', 'manual', (v) =>
+    LOG_TYPES.find((t) => t.value === v)?.value ?? null,
   );
   const [viewMode, setViewMode] = useUrlSection<ViewMode>('view', 'grid', parseViewMode);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,12 +78,12 @@ const GlobalInventory: React.FC = () => {
     },
   );
   const auditPage = useServerPagination(
-    (page) => fetchInventoryAuditLogsPage(page, vm.selectedBranchId ? { branchId: vm.selectedBranchId } : undefined, pageSize),
+    (page) => fetchInventoryAuditLogsPage(page, { branchId: vm.selectedBranchId ?? undefined, type: logType }, pageSize),
     pageSize,
     {
       fetchSize: pageSize,
-      deps: [branchKey, pageSize],
-      queryKey: ['inventory-audit', branchKey, String(pageSize)],
+      deps: [branchKey, logType, pageSize],
+      queryKey: ['inventory-audit', branchKey, logType, String(pageSize)],
       refetchInterval: 90_000,
     },
   );
@@ -91,7 +101,6 @@ const GlobalInventory: React.FC = () => {
   }} />;
 
   const inventoryReasonCodes = vm.reasonCodes.filter((r) => r.type === 'inventory' && r.isActive);
-  const employees = vm.employees.filter((e) => e.isActive);
   const formBranches = isOwner ? vm.branches : vm.branches.filter((b) => b.id === vm.selectedBranchId);
 
   const toggleProduct = (id: string, name: string) =>
@@ -108,6 +117,7 @@ const GlobalInventory: React.FC = () => {
       stockPage.items.forEach((p) => (pageAllSelected ? next.delete(p.id) : next.set(p.id, p.name)));
       return next;
     });
+  const logHeaders = ['Product', ...(isOwner ? ['Branch'] : []), 'Action', 'Change', 'Stock', 'Performed By', 'Timestamp'];
   const selectedIds = new Set(selectedProducts.keys());
 
   const tabBtn = (section: 'stock' | 'audit' | 'orders', label: string) => (
@@ -241,34 +251,57 @@ const GlobalInventory: React.FC = () => {
 
         {activeSection === 'audit' && (
         <div className="bg-white rounded-lg border border-line p-6">
-          <h2 className="text-lg font-semibold text-ink-primary mb-4">Audit Log</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-ink-primary">Audit Log</h2>
+            <div role="group" aria-label="Show" className="inline-flex items-center gap-1 rounded-lg border border-line p-1">
+              {LOG_TYPES.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={logType === value}
+                  className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${
+                    logType === value ? 'bg-brand text-white' : 'text-ink-secondary hover:text-ink-primary hover:bg-surface-hover'
+                  }`}
+                  onClick={() => setLogType(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <ViewportTable onFitHeightChange={setTableHeight} onRowHeightChange={setRowHeight}>
             <div className="flex-1 overflow-x-auto overflow-y-hidden">
-              {auditPage.items.length === 0 ? (
-                <TableEmptyState message="No audit logs yet" />
+              {auditPage.loading ? (
+                <SkeletonTable headers={logHeaders} rows={pageSize} />
+              ) : auditPage.items.length === 0 ? (
+                <TableEmptyState message={LOG_TYPES.find((t) => t.value === logType)!.empty} />
               ) : (
               <table className="w-full text-base">
                 <thead>
                   <tr className="bg-canvas border-b border-line">
-                    <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Product</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">SKU</th>
-                    {isOwner && <th className="py-3 text-left font-semibold text-ink-muted">Branch</th>}
-                    <th className="py-3 text-left font-semibold text-ink-muted">Action</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">Delta</th>
-                    <th className="py-3 text-left font-semibold text-ink-muted">Performed By</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Timestamp</th>
+                    {logHeaders.map((h) => (
+                      <th key={h} className="py-3 pr-4 text-left font-semibold text-ink-muted first:pl-4">{h}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {auditPage.items.map((log) => (
                     <tr key={log.id} className="border-b border-line last:border-0 hover:bg-canvas transition-colors">
-                      <td className="py-3.5 pl-4 font-medium text-ink-primary">{log.productName}</td>
-                      <td className="py-3.5">{log.variantSku}</td>
-                      {isOwner && <td className="py-3.5">{log.branchName}</td>}
-                      <td className="py-3.5">{log.action}</td>
-                      <td className="py-3.5 font-medium text-ink-primary">{log.quantityDelta}</td>
-                      <td className="py-3.5 text-ink-secondary">{log.performedByName || '—'}</td>
-                      <td className="py-3.5 pr-4">{new Date(log.timestamp).toLocaleString()}</td>
+                      <td className="py-2.5 pl-4 pr-4">
+                        <p className="font-medium text-ink-primary">{log.productName}</p>
+                        <p className="text-xs text-ink-muted">{log.variantSku}</p>
+                      </td>
+                      {isOwner && <td className="py-2.5 pr-4">{log.branchName}</td>}
+                      <td className="py-2.5 pr-4">
+                        <p>{log.action}</p>
+                        {log.reasonLabel && <p className="text-xs text-ink-muted">{log.reasonLabel}</p>}
+                      </td>
+                      <td className={`py-2.5 pr-4 font-medium tabular-nums ${log.quantityChange < 0 ? 'text-error' : 'text-ink-primary'}`}>
+                        {log.quantityChange > 0 ? `+${log.quantityChange}` : String(log.quantityChange).replace('-', '−')}
+                      </td>
+                      <td className="py-2.5 pr-4 whitespace-nowrap tabular-nums text-ink-secondary">{log.quantityBefore} → {log.quantityAfter}</td>
+                      <td className="py-2.5 pr-4 text-ink-secondary">{log.performedByName || '—'}</td>
+                      <td className="py-2.5 pr-4">{new Date(log.timestamp).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -303,13 +336,11 @@ const GlobalInventory: React.FC = () => {
             defaultBranchId={vm.selectedBranchId}
             canPickBranch={isOwner}
             reasonCodes={inventoryReasonCodes}
-            employees={employees}
-            sessionEmail={session?.email}
+            performedByName={session ? `${session.firstName} ${session.lastName}`.trim() : ''}
             onSubmit={async (input) => {
               await vm.bulkAdjust(input);
-              stockPage.reset();
-              auditPage.reset();
               setDetailReloadKey((k) => k + 1);
+              await Promise.all([stockPage.reset(), auditPage.reset()]);
             }}
             onDone={() => {
               if (adjustTarget.productIds.length > 1) setSelectedProducts(new Map());

@@ -86,7 +86,7 @@ const PendingApprovals: React.FC = () => {
     try {
       await approveOwner(approveTarget.id);
       toast.success('Registration approved. The owner can now sign in.');
-      page.reset();
+      await page.reset();
     } catch {
       // apiRequest already surfaces errors for non-GET calls
     } finally {
@@ -101,7 +101,7 @@ const PendingApprovals: React.FC = () => {
     try {
       await rejectOwner(rejectTarget.id);
       toast.success('Registration rejected.');
-      page.reset();
+      await page.reset();
     } catch {
       // apiRequest already surfaces errors for non-GET calls
     } finally {
@@ -116,7 +116,7 @@ const PendingApprovals: React.FC = () => {
     try {
       await activateOwner(activateTarget.id);
       toast.success('Registration activated.');
-      page.reset();
+      await page.reset();
     } catch {
       // apiRequest already surfaces errors for non-GET calls
     } finally {
@@ -131,7 +131,7 @@ const PendingApprovals: React.FC = () => {
     try {
       await deactivateOwner(deactivateTarget.id);
       toast.success('Registration deactivated.');
-      page.reset();
+      await page.reset();
     } catch {
       // apiRequest already surfaces errors for non-GET calls
     } finally {
