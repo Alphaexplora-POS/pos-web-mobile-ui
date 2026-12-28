@@ -282,7 +282,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
                 <input type="checkbox" className="mt-0.5" checked={requiresPrescription} onChange={(e) => setRequiresPrescription(e.target.checked)} />
                 <span>
                   Needs a prescription
-                  <span className="block text-xs text-ink-muted">The tablet asks for the patient, the doctor and the license number.</span>
+                  <span className="block text-xs text-ink-muted">A label on the product, to remind the cashier. The tablet does not ask for any details.</span>
                 </span>
               </label>
             </>
