@@ -43,7 +43,9 @@ src/
    ├─ inventory/      # global inventory + audit
    ├─ transactions/   # transaction history + refunds
    ├─ analytics/      # dashboards + top products
-   ├─ terminals/      # terminals, invoice series, pairing, end of day (Z), X/Z history
+   ├─ terminals/      # terminals (view only), their changes, end of day (Z), X/Z history
+   ├─ shifts/         # shift logs of every cashier, with CSV
+   ├─ superadmin/     # approvals, businesses, and the terminals of a business
    └─ configuration/  # payment methods + reason codes
 ```
 
@@ -53,11 +55,14 @@ terminals; a terminal card opens a popup with everything that can be done with i
 
 **End of day (Terminals page).** Owners, area managers and branch managers see which terminals wait for a
 Z-reading, run it, reopen a day ended by mistake, and print past X- and Z-readings. The branch's cut-off and
-cash difference limit are changed there by owners and area managers. The rules live in the backend:
-`pos-backend-v1/docs/day-close.md`. Printed slips (`readingSlip.ts`) mirror the tablet's `ReadingSlip.kt`.
+cash difference limit are changed there by owners and area managers, with the opening hours; the two tablet switches
+are for the owner only. The rules live in the backend:
+`pos-backend-v1/docs/day-close.md`. Slips are previewed before printing (`SlipPreview.tsx`);
+their lines (`readingSlip.ts`) mirror the tablet's `ReadingSlip.kt`.
 
-**Invoice numbers (Terminals page).** Owners and area managers set each branch's invoice series and the business details
-printed on invoices. The rules: `pos-backend-v1/docs/invoice-numbers.md`.
+**Terminals and invoice numbers (super admin).** Only the super admin registers and pairs terminals and changes invoice
+series and invoice details (Businesses, then "Terminals"), always with a reason. The business sees each change under
+"Changes" of a terminal. The rules: `pos-backend-v1/docs/invoice-numbers.md`.
 
 The mobile app's color scheme is ported here: brand teal `#01A2AD`, navy `#1B2A47`, and the
 full pill palette are defined as Tailwind tokens in `tailwind.config.js` (`brand`, `navy`,

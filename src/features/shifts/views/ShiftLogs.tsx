@@ -15,7 +15,7 @@ import { useShiftLogs } from '../viewModels/useShiftLogs';
 import ShiftDetails from './ShiftDetails';
 import ShiftFilterBar from './ShiftFilterBar';
 
-const HEADERS = ['Cashier', 'Business day', 'Opened', 'Closed', 'Opening cash', 'Counted', 'Over or short', 'Vault deposit', 'Note', ''];
+const HEADERS = ['Cashier', 'Business day', 'Opened and closed', 'Opening cash', 'Counted', 'Over or short', 'Vault deposit', 'Note', ''];
 const RIGHT = ['Opening cash', 'Counted', 'Vault deposit'];
 
 const ShiftRow: React.FC<{ shift: ShiftLog; showBranch: boolean; onOpen: () => void }> = ({ shift: s, showBranch, onOpen }) => {
@@ -24,21 +24,21 @@ const ShiftRow: React.FC<{ shift: ShiftLog; showBranch: boolean; onOpen: () => v
   const closedBy = s.closedByName && s.closedByName !== s.cashier ? `${s.forceClosed ? 'Force-closed' : 'Closed'} by ${s.closedByName}` : null;
   return (
     <tr className="border-b border-line align-top last:border-0 hover:bg-canvas transition-colors">
-      <td className="py-2.5 pl-4 pr-3">
+      <td className="whitespace-nowrap py-2.5 pl-4 pr-3">
         <div className="font-medium text-ink-primary">{s.cashier ?? 'Unknown cashier'}</div>
         <div className="text-xs text-ink-muted">{[showBranch && s.branchName, s.terminalName].filter(Boolean).join(', ')}</div>
       </td>
       <td className="whitespace-nowrap py-2.5 pr-3 text-ink-secondary">{formatBusinessDate(s.businessDate) || '-'}</td>
-      <td className="whitespace-nowrap py-2.5 pr-3 text-ink-secondary">{formatManilaTime(s.openedAt)}</td>
       <td className="whitespace-nowrap py-2.5 pr-3 text-ink-secondary">
-        {isOpen ? <StatusBadge tone="ok">Open</StatusBadge> : formatManilaTime(s.closedAt)}
+        <div>{formatManilaTime(s.openedAt)}</div>
+        {isOpen ? <StatusBadge tone="ok">Still open</StatusBadge> : <div>to {formatManilaTime(s.closedAt)}</div>}
         {closedBy && <div className="text-xs text-ink-muted">{closedBy}</div>}
       </td>
       <td className="py-2.5 pr-3 text-right tabular-nums">{formatMoney(s.openingFloat)}</td>
       <td className="py-2.5 pr-3 text-right tabular-nums">{formatMoney(s.countedCash)}</td>
       <td className="whitespace-nowrap py-2.5 pr-3">{isOpen ? '-' : <Difference variance={s.cashVariance} />}</td>
       <td className="py-2.5 pr-3 text-right tabular-nums">{formatMoney(s.vaultDeposit)}</td>
-      <td className="max-w-[14rem] truncate py-2.5 pr-3 text-ink-secondary" title={s.note ?? undefined}>
+      <td className="max-w-[9rem] truncate py-2.5 pr-3 text-ink-secondary" title={s.note ?? undefined}>
         {s.note || '-'}
       </td>
       <td className="py-2.5 pr-4 text-right">
