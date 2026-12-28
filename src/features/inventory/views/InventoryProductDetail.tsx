@@ -102,7 +102,7 @@ export default function InventoryProductDetail({ productId, branchId, reloadKey,
             {!data ? (
               <SkeletonTable headers={['', 'Variant', 'SKU', 'On Hand', 'Status', 'Actions']} rows={4} />
             ) : variants.length === 0 ? (
-              <TableEmptyState message="No variants yet. Add variants in Product Management to track stock." />
+              <TableEmptyState message="No variants yet. Add variants in SKU management to track stock." />
             ) : (
               <table className="w-full text-base">
                 <thead>

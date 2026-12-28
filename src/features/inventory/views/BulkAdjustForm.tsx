@@ -227,7 +227,7 @@ export default function BulkAdjustForm({
         <SkeletonList />
       ) : groups.length === 0 ? (
         <p className="rounded-lg border border-line p-4 text-sm text-ink-muted">
-          No variants to adjust. Add variants in Product Management first.
+          No variants to adjust. Add variants in SKU management first.
         </p>
       ) : (
         <div className="max-h-[45vh] overflow-y-auto rounded-lg border border-line">

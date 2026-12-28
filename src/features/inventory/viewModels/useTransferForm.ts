@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebounced } from '../../../shared/hooks/useDebounced';
-import { fetchSkusPage } from '../../products/models/productsApi';
+import { SKUS_KEY, fetchSkusPage } from '../../products/models/productsApi';
 import { variantName, type SkuRow } from '../../products/models/productTypes';
 import type { Transfer, TransferInput } from '../models/transferTypes';
 
@@ -15,6 +15,9 @@ export interface TransferLine {
   /** What the sending branch has; null when it is not known here. */
   stock: number | null;
 }
+
+/** A product without a SKU is in the list too, with no id. */
+type StockedSku = SkuRow & { id: string };
 
 const optionOf = (row: Pick<SkuRow, 'size' | 'color'>) => (row.size || row.color ? `, ${variantName(row)}` : '');
 
@@ -35,7 +38,7 @@ export const useTransferForm = (initial?: Transfer, lockedFromBranchId?: string 
 
   const text = useDebounced(search.trim());
   const found = useQuery({
-    queryKey: ['skus', 'pick', fromBranchId, text],
+    queryKey: [SKUS_KEY, 'pick', fromBranchId, text],
     queryFn: () => fetchSkusPage(1, { search: text, status: 'active', branchId: fromBranchId }, RESULTS),
     enabled: Boolean(fromBranchId && text),
     placeholderData: keepPreviousData,
@@ -47,11 +50,11 @@ export const useTransferForm = (initial?: Transfer, lockedFromBranchId?: string 
     setLines((prev) => prev.map((l) => ({ ...l, stock: null }))); // counted in the other branch
   };
 
-  const add = (row: SkuRow) => {
+  const add = ({ id, ...row }: StockedSku) => {
     setLines((prev) =>
-      prev.some((l) => l.productVariantId === row.id)
+      prev.some((l) => l.productVariantId === id)
         ? prev
-        : [...prev, { productVariantId: row.id, name: `${row.productName}${optionOf(row)}`, sku: row.sku, quantity: '1', stock: row.stock }],
+        : [...prev, { productVariantId: id, name: `${row.productName}${optionOf(row)}`, sku: row.sku ?? '', quantity: '1', stock: row.stock }],
     );
     setSearch('');
   };
@@ -78,7 +81,7 @@ export const useTransferForm = (initial?: Transfer, lockedFromBranchId?: string 
     search, setSearch,
     searching: search.trim() !== text || (Boolean(text) && found.isFetching),
     searchError: found.error,
-    results: text ? found.data?.items ?? [] : [],
+    results: text ? (found.data?.items ?? []).filter((row): row is StockedSku => row.id !== null) : [],
     nameOf: (row: SkuRow) => `${row.productName}${optionOf(row)}`,
     lines, add,
     setQuantity: (id: string, quantity: string) =>

@@ -10,7 +10,7 @@ interface InventoryProductCardProps {
   onOpen: () => void;
 }
 
-/** Product card for Global Inventory, styled like the Product Management card. */
+/** Product card for Global Inventory. */
 export default function InventoryProductCard({ product, selected, canSelect, onToggleSelect, onOpen }: InventoryProductCardProps) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const imageUrl = product.imageUrl;

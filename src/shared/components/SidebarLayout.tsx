@@ -27,7 +27,7 @@ const STAFF: Role[] = ['owner', 'area_manager', 'branch_manager'];
 const ITEMS: SidebarItem[] = [
   { to: '/analytics', label: 'Analytics', short: 'Analytics', icon: 'analytics', roles: STAFF },
   { to: '/branches', label: 'Branches & Employees', short: 'Branches', icon: 'branches', roles: STAFF },
-  { to: '/products', label: 'Product Management', short: 'Products', icon: 'products', roles: STAFF },
+  { to: '/products', label: 'SKU management', short: 'Products', icon: 'products', roles: STAFF },
   { to: '/inventory', label: 'Global Inventory', short: 'Inventory', icon: 'inventory', roles: STAFF },
   { to: '/transfers', label: 'Transfers', short: 'Transfers', icon: 'transfers', roles: STAFF },
   { to: '/transactions', label: 'Transaction History', short: 'Sales', icon: 'transactions', roles: STAFF },

@@ -12,11 +12,14 @@ import type {
   RemoveBatchInput,
 } from './inventoryTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
+import { queryClient } from '../../../shared/models/queryClient';
+import { SKUS_KEY } from '../../products/models/productsApi';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
 
 const CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 60_000 };
 
 export const invalidateInventoryCache = (): void => {
+  void queryClient.invalidateQueries({ queryKey: [SKUS_KEY] }); // the SKU list shows stock too
   invalidateCache('GET /inventory');
 };
 
@@ -395,5 +398,5 @@ export const bulkAdjustInventory = async (input: InventoryBulkAdjustInput): Prom
     method: 'POST',
     body: JSON.stringify(input),
   });
-  invalidateCache('GET /inventory');
+  invalidateInventoryCache();
 };

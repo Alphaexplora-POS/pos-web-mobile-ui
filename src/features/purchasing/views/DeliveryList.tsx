@@ -97,8 +97,10 @@ const DeliveryList: React.FC<{ order: PurchaseOrderDetail; onAddPapers: AddPaper
                     {opening === r.id ? 'Opening…' : 'View file'}
                   </button>
                 )}
-                {(!r.hasFile || !r.drNumber || !r.invoiceNumber) && addingTo !== r.id && (
-                  <button type="button" className={linkClass} onClick={() => setAddingTo(r.id)}>Add papers</button>
+                {addingTo !== r.id && (
+                  <button type="button" className={linkClass} onClick={() => setAddingTo(r.id)}>
+                    {r.hasFile && r.drNumber && r.invoiceNumber ? 'Correct numbers' : 'Add papers'}
+                  </button>
                 )}
               </div>
             </div>

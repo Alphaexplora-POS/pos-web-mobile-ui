@@ -9,7 +9,7 @@ export const TRANSFERS_KEY = 'stock-transfers';
 /** Sending, receiving and cancelling move stock, so every list with stock in it is old now. */
 const stockMoved = (): void => {
   invalidateInventoryCache();
-  ['inventory-products', 'inventory-audit', 'inventory-batches', 'skus'].forEach((key) => void queryClient.invalidateQueries({ queryKey: [key] }));
+  ['inventory-products', 'inventory-audit', 'inventory-batches'].forEach((key) => void queryClient.invalidateQueries({ queryKey: [key] }));
 };
 
 export const fetchTransfersPage = async (

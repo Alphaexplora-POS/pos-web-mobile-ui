@@ -124,7 +124,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
           {optionsLoading && <Spinner />}
         </div>
         {!optionsLoading && options.length === 0 && (
-          <p className="mt-1 text-xs text-ink-muted">No products yet. Add products in Product Management first.</p>
+          <p className="mt-1 text-xs text-ink-muted">No products yet. Add products in SKU management first.</p>
         )}
         <div className="mt-2 space-y-2">
           {lines.map((l) => (

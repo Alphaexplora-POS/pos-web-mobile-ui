@@ -80,19 +80,14 @@ export const ProductCardSkeletons = () => (
   </div>
 );
 
-export const ProductsSkeleton: React.FC<{ isOwner?: boolean }> = ({ isOwner = false }) => (
-  <PageLayout title="Product Management">
+export const ProductsSkeleton = () => (
+  <PageLayout title="SKU management">
     <div className="mb-6 inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">
-      {['Products', 'Categories', 'Promotions'].map((t) => (
+      {['SKUs', 'Categories', 'Promotions'].map((t) => (
         <Skeleton key={t} className="h-8 w-24 rounded-md" />
       ))}
     </div>
-    {isOwner && (
-      <div className="mb-4 flex justify-end">
-        <Skeleton className="h-10 w-28 rounded-md" />
-      </div>
-    )}
-    <ProductCardSkeletons />
+    <SkeletonTable headers={['Product', 'Size / color', 'SKU', 'Price', 'Stock', 'Status']} rows={6} />
   </PageLayout>
 );
 

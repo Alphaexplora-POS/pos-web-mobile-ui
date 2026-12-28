@@ -54,12 +54,13 @@ export interface ProductVariant {
 
 /** One SKU with its product, as the SKU list shows it. */
 export interface SkuRow {
-  id: string;
+  /** Null for a product that has no SKU yet. */
+  id: string | null;
   productId: string;
   productName: string;
   categoryId: string | null;
   categoryName: string | null;
-  sku: string;
+  sku: string | null;
   barcode: string | null;
   label: string | null;
   size: string | null;

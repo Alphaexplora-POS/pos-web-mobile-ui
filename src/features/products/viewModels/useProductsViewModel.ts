@@ -21,7 +21,7 @@ import {
   updateCategory,
   setCategoryActive,
   fetchProducts,
-  fetchProductsPage,
+  fetchProduct,
   createProduct,
   updateProduct,
   setProductActive,
@@ -42,8 +42,6 @@ import {
 } from '../models/productsApi';
 import { notifySuccess } from '../../../shared/utils/notify';
 
-const PRODUCTS_PAGE_SIZE = 20;
-
 interface ProductsViewOptions {
   managerBranchId: string | null;
   tablePageSize: number;
@@ -53,6 +51,7 @@ interface ProductsViewOptions {
   detailSection: 'variants' | 'attributes' | null;
 }
 
+const productKey = (productId: string | null) => ['product', productId] as const;
 const variantsKey = (productId: string | null) => ['product-variants', productId] as const;
 const attributesKey = (productId: string | null) => ['product-attributes', productId] as const;
 
@@ -77,17 +76,6 @@ export const useProductsViewModel = ({
   const isLoading = categoriesQuery.isPending || productsQuery.isPending || promotionsQuery.isPending;
   const error = errorMessage(categoriesQuery.error ?? productsQuery.error ?? promotionsQuery.error);
 
-  const productPage = useServerPagination(
-    (page) => fetchProductsPage(page, managerBranchId, PRODUCTS_PAGE_SIZE),
-    PRODUCTS_PAGE_SIZE,
-    {
-      fetchSize: PRODUCTS_PAGE_SIZE,
-      deps: [managerBranchId ?? ''],
-      queryKey: ['products', managerBranchId ?? '', String(PRODUCTS_PAGE_SIZE)],
-      refetchInterval: 90_000,
-      showPendingPage: true,
-    },
-  );
   const categoriesPage = useServerPagination((page) => fetchCategoriesPage(page, tablePageSize), tablePageSize, {
     fetchSize: tablePageSize,
     deps: [tablePageSize],
@@ -104,6 +92,10 @@ export const useProductsViewModel = ({
       refetchInterval: 90_000,
     },
   );
+  const productQuery = useQuery({
+    queryKey: productKey(detailProductId),
+    queryFn: detailProductId ? () => fetchProduct(detailProductId) : skipToken,
+  });
   const variantQuery = useQuery({
     queryKey: variantsKey(detailProductId),
     queryFn: detailProductId ? () => fetchVariants(detailProductId) : skipToken,
@@ -127,6 +119,7 @@ export const useProductsViewModel = ({
 
   const retryDetails = () => {
     if (detailProductId) {
+      void productQuery.refetch();
       void variantQuery.refetch();
       void attributeQuery.refetch();
     }
@@ -134,7 +127,6 @@ export const useProductsViewModel = ({
 
   const retry = () => {
     void load();
-    productPage.refetch();
     categoriesPage.refetch();
     promotionsPage.refetch();
     retryDetails();
@@ -172,6 +164,7 @@ export const useProductsViewModel = ({
   const handleUpdateProduct = async (id: string, input: Partial<CreateProductInput>) => {
     await updateProduct(id, input);
     notifySuccess('Product updated');
+    void queryClient.invalidateQueries({ queryKey: productKey(id) });
     invalidateProductCaches();
     void load();
   };
@@ -247,7 +240,9 @@ export const useProductsViewModel = ({
   return {
     categories,
     products,
-    productPage,
+    /** The product that is open. */
+    product: productQuery.data,
+    productError: productQuery.isError && !productQuery.data ? productQuery.error.message : null,
     categoriesPage,
     promotionsPage,
     promotions,
@@ -264,6 +259,7 @@ export const useProductsViewModel = ({
     error,
     retry,
     retryDetails,
+    reload: () => void load(),
     createCategory: handleCreateCategory,
     updateCategory: handleUpdateCategory,
     setCategoryActive: handleSetCategoryActive,

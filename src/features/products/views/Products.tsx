@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useProductsViewModel } from '../viewModels/useProductsViewModel';
+import { useSkuList } from '../viewModels/useSkuList';
 import CategoryForm from './CategoryForm';
 import ProductForm from './ProductForm';
 import PromoForm from './PromoForm';
@@ -8,16 +9,16 @@ import PriceTagsForm from './PriceTagsForm';
 import VariantForm from './VariantForm';
 import VariantThumb from './VariantThumb';
 import AttributeForm from './AttributeForm';
-import ProductCard from './ProductCard';
-import ProductTable from './ProductTable';
-import ViewModeToggle, { parseViewMode, type ViewMode } from '../../../shared/components/ViewModeToggle';
+import BulkAddProducts from './BulkAddProducts';
+import SkuList from './SkuList';
 import ProductSummary from './ProductSummary';
 import { isCategoryCovered } from '../models/scPwd';
 import { packLabel, variantName } from '../models/productTypes';
 import type { Category, Product, ProductAttribute, ProductVariant, Promotion } from '../models/productTypes';
 import PageLayout from '../../../shared/components/PageLayout';
-import { ProductCardSkeletons, ProductsSkeleton, SkeletonTable } from '../../../shared/components/Skeletons';
+import { SkeletonList, SkeletonTable } from '../../../shared/components/Skeletons';
 import ErrorState from '../../../shared/components/ErrorState';
+import Drawer from '../../../shared/components/Drawer';
 import Modal from '../../../shared/components/Modal';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
@@ -27,11 +28,9 @@ import Pagination from '../../../shared/components/Pagination';
 import { useUrlSection } from '../../../shared/hooks/useUrlSection';
 import { useResponsivePageSize } from '../../../shared/hooks/useResponsivePageSize';
 import ViewportTable from '../../../shared/components/ViewportTable';
-import { useChangedKeys } from '../../../shared/hooks/useChangedKeys';
 
 type CategoryModalState = { mode: 'create' } | { mode: 'edit'; category: Category } | null;
 type Section = 'products' | 'categories' | 'promotions';
-type ProductDetailView = { kind: 'variants' | 'attributes'; product: Product };
 type ProductItemForm =
   | { kind: 'variant'; productId: string; editing?: ProductVariant }
   | { kind: 'attribute'; productId: string; editing?: ProductAttribute };
@@ -44,12 +43,13 @@ const Products: React.FC = () => {
     'products',
     (v) => (v === 'categories' || v === 'promotions' ? v : 'products'),
   );
-  const [viewMode, setViewMode] = useUrlSection<ViewMode>('view', 'grid', parseViewMode);
-  const [summarizeProductId, setSummarizeProductId] = useState<string | null>(null);
+  const [openProductId, setOpenProductId] = useState<string | null>(null);
+  const openRowKey = useRef('');
+  const skuList = useSkuList(session?.branchId ?? null);
   const catalogSection = useRef<HTMLElement>(null);
   const [categoryModal, setCategoryModal] = useState<CategoryModalState>(null);
-  const [editingProductId, setEditingProductId] = useState<string | null>(null);
-  const [addingProduct, setAddingProduct] = useState(false);
+  const [productForm, setProductForm] = useState<'add' | 'edit' | null>(null);
+  const [addingInBulk, setAddingInBulk] = useState(false);
   const [promoModalOpen, setPromoModalOpen] = useState(false);
   const [editingPromo, setEditingPromo] = useState<Promotion | null>(null);
   const [promoStatusTab, setPromoStatusTab] = useUrlSection<'active' | 'inactive'>(
@@ -57,7 +57,7 @@ const Products: React.FC = () => {
     'active',
     (v) => (v === 'active' || v === 'inactive' ? v : null),
   );
-  const [productDetailView, setProductDetailView] = useState<ProductDetailView | null>(null);
+  const [detailView, setDetailView] = useState<'variants' | 'attributes' | null>(null);
   const [variantTool, setVariantTool] = useState<'grid' | 'tags' | null>(null);
   const [itemForm, setItemForm] = useState<ProductItemForm | null>(null);
   const [confirmState, setConfirmState] = useState<{
@@ -73,30 +73,34 @@ const Products: React.FC = () => {
   const [detailTableHeight, setDetailTableHeight] = useState(0);
   const [detailRowHeight, setDetailRowHeight] = useState(0);
   const detailPageSize = useResponsivePageSize(detailTableHeight, detailRowHeight);
-  const variantViewProduct = productDetailView?.kind === 'variants' ? productDetailView.product : null;
-  const attributeViewProduct = productDetailView?.kind === 'attributes' ? productDetailView.product : null;
   const vm = useProductsViewModel({
     managerBranchId: session?.branchId ?? null,
     tablePageSize: pageSize,
     detailPageSize,
     showActivePromotions: promoStatusTab === 'active',
-    detailProductId: activeSection === 'products' ? productDetailView?.product.id ?? summarizeProductId : null,
-    detailSection: productDetailView?.kind ?? null,
+    detailProductId: activeSection === 'products' ? openProductId : null,
+    detailSection: detailView,
   });
 
-  const { productPage, categoriesPage, promotionsPage, variantPagination, attributePagination } = vm;
-  const loading = productPage.loading && productPage.totalCount === 0;
-  const flashIds = useChangedKeys(productPage.items, (p) => p.id);
-
-  const summarizeProduct = productPage.items.find((p) => p.id === summarizeProductId);
-  const editingProduct = productPage.items.find((p) => p.id === editingProductId) ?? null;
+  const { categoriesPage, promotionsPage, variantPagination, attributePagination } = vm;
+  const variantViewProduct = detailView === 'variants' ? vm.product : undefined;
+  const attributeViewProduct = detailView === 'attributes' ? vm.product : undefined;
+  const editingProduct = productForm === 'edit' ? vm.product : undefined;
+  const branches = session?.branchId ? vm.branches.filter((b) => b.id === session.branchId) : vm.branches;
   const categoryName = (product: Product) =>
     vm.categories.find((category) => category.id === product.categoryId)?.name ?? 'No category';
   const closeItemForm = () => setItemForm(null);
   const closeVariantTool = () => setVariantTool(null);
 
-  if (loading) return <ProductsSkeleton isOwner={isOwner} />;
-  const pageError = activeSection === 'products' ? productPage.error
+  const closeProduct = () => {
+    setOpenProductId(null);
+    catalogSection.current
+      ?.querySelector<HTMLButtonElement>(`[data-row-key="${CSS.escape(openRowKey.current)}"]`)
+      ?.focus({ preventScroll: true });
+  };
+
+  // the SKU list shows its own error, so the search stays usable
+  const pageError = activeSection === 'products' ? null
     : activeSection === 'categories' ? categoriesPage.error : promotionsPage.error;
   const detailError = variantViewProduct ? vm.variantsError : attributeViewProduct ? vm.attributesError : null;
   const loadError = vm.error ?? pageError ?? (activeSection === 'products' ? detailError : null);
@@ -116,9 +120,9 @@ const Products: React.FC = () => {
   );
 
   return (
-    <PageLayout title="Product Management">
+    <PageLayout title="SKU management">
       <div className="mb-6 inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1">
-        {tabBtn('products', 'Products')}
+        {tabBtn('products', 'SKUs')}
         {tabBtn('categories', 'Categories')}
         {tabBtn('promotions', 'Promotions')}
       </div>
@@ -129,7 +133,7 @@ const Products: React.FC = () => {
             <div>
               <button
                 className="mb-3 inline-flex items-center gap-1.5 rounded-md border-2 border-brand bg-brand-light px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-                onClick={() => setProductDetailView(null)}
+                onClick={() => setDetailView(null)}
               >
                 ← Back to Product Summary
               </button>
@@ -259,7 +263,7 @@ const Products: React.FC = () => {
             <div>
               <button
                 className="mb-3 inline-flex items-center gap-1.5 rounded-md border-2 border-brand bg-brand-light px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-                onClick={() => setProductDetailView(null)}
+                onClick={() => setDetailView(null)}
               >
                 ← Back to Product Summary
               </button>
@@ -267,11 +271,6 @@ const Products: React.FC = () => {
             </div>
           </div>
           <p className="text-xs text-ink-muted mb-3">Extra product details like material or origin</p>
-{productPage.error && (
-            <div className="mb-3 rounded-lg border border-error/30 bg-error/5 px-4 py-3 text-sm text-error">
-              {productPage.error}, try refreshing.
-            </div>
-          )}
           <ViewportTable onFitHeightChange={setDetailTableHeight} onRowHeightChange={setDetailRowHeight}>
             <div className="flex-1 overflow-x-auto overflow-y-hidden">
             {vm.attributesLoading ? (
@@ -325,72 +324,38 @@ const Products: React.FC = () => {
         </div>
       )}
 
-      {activeSection === 'products' && !productDetailView && (
-        <section ref={catalogSection} aria-label="Products" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+      {activeSection === 'products' && !detailView && (
+        <section ref={catalogSection} aria-label="SKUs" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <button
+              type="button"
+              className="rounded-md border border-line bg-white px-4 py-2 font-medium text-ink-secondary transition-colors hover:bg-canvas"
+              onClick={() => setAddingInBulk(true)}
+            >
+              Add in bulk
+            </button>
             {isOwner && (
               <button
                 type="button"
                 className="rounded-md bg-brand px-4 py-2 text-white transition-colors hover:bg-brand-dark"
-                onClick={() => setAddingProduct(true)}
+                onClick={() => setProductForm('add')}
               >
                 Add Product
               </button>
             )}
           </div>
-
-          {productPage.pageLoading ? (
-            viewMode === 'table' ? (
-              <SkeletonTable headers={['Product', 'Category', 'Base Price', 'Variants', 'Status']} rows={6} />
-            ) : (
-              <ProductCardSkeletons />
-            )
-          ) : productPage.items.length === 0 ? (
-            <p className="rounded-lg border border-line bg-white p-8 text-center text-sm text-ink-muted">
-              {isOwner ? 'No products yet. Add one to get started.' : 'No products yet.'}
-            </p>
-          ) : viewMode === 'table' ? (
-            <ProductTable
-              products={productPage.items}
-              categoryName={categoryName}
-              flashIds={flashIds}
-              onOpen={(product) => setSummarizeProductId(product.id)}
-            />
-          ) : (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-4">
-              {productPage.items.map((product) => (
-                <li key={product.id} className={`min-w-0 rounded-lg ${flashIds.has(product.id) ? 'animate-flash' : ''}`}>
-                  <ProductCard
-                    product={product}
-                    categoryName={categoryName(product)}
-                    onOpen={() => setSummarizeProductId(product.id)}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {productPage.totalCount > 0 && (
-            <div className="overflow-hidden rounded-lg border border-line bg-white">
-              <Pagination
-                page={productPage.page}
-                totalPages={productPage.totalPages}
-                onPageChange={(page) => {
-                  if (page === productPage.page) return;
-                  productPage.goToPage(page);
-                  catalogSection.current?.scrollIntoView({ block: 'start' });
-                }}
-                totalCount={productPage.totalCount}
-                pageStart={productPage.pageStart}
-                pageEnd={productPage.pageEnd}
-                loading={productPage.pageLoading}
-              />
-            </div>
-          )}
+          <SkuList
+            list={skuList}
+            categories={vm.categories}
+            branches={branches}
+            isOwner={isOwner}
+            onOpen={(row, key) => {
+              openRowKey.current = key;
+              setOpenProductId(row.productId);
+            }}
+          />
         </section>
       )}
-
 
       {activeSection === 'categories' && (
         <div className="bg-white rounded-lg border border-line p-6">
@@ -645,10 +610,16 @@ const Products: React.FC = () => {
         </div>
       )}
 
-      {activeSection === 'products' && summarizeProduct && !productDetailView && !itemForm && !editingProduct && (
+      {activeSection === 'products' && openProductId && !vm.product && (
+        <Drawer title="Product Summary" onClose={closeProduct}>
+          {vm.productError ? <ErrorState message={vm.productError} onRetry={vm.retryDetails} /> : <SkeletonList />}
+        </Drawer>
+      )}
+
+      {activeSection === 'products' && vm.product && !detailView && !itemForm && !productForm && (
         <ProductSummary
-          product={summarizeProduct}
-          categoryName={categoryName(summarizeProduct)}
+          product={vm.product}
+          categoryName={categoryName(vm.product)}
           variants={vm.variants}
           attributes={vm.attributes}
           variantsLoading={vm.variantsLoading}
@@ -656,21 +627,29 @@ const Products: React.FC = () => {
           variantsError={vm.variantsError}
           attributesError={vm.attributesError}
           onRetry={vm.retryDetails}
-          onClose={() => {
-            setSummarizeProductId(null);
-            const card = catalogSection.current?.querySelector<HTMLButtonElement>(
-              `[data-product-id="${CSS.escape(summarizeProduct.id)}"]`,
-            );
-            card?.focus({ preventScroll: true });
-          }}
-          onViewVariants={() => setProductDetailView({ kind: 'variants', product: summarizeProduct })}
-          onViewAttributes={() => setProductDetailView({ kind: 'attributes', product: summarizeProduct })}
-          onEditProduct={isOwner ? () => setEditingProductId(summarizeProduct.id) : undefined}
-          onAddVariant={isOwner ? () => setItemForm({ kind: 'variant', productId: summarizeProduct.id }) : undefined}
-          onAddAttribute={isOwner ? () => setItemForm({ kind: 'attribute', productId: summarizeProduct.id }) : undefined}
+          onClose={closeProduct}
+          onViewVariants={() => setDetailView('variants')}
+          onViewAttributes={() => setDetailView('attributes')}
+          onEditProduct={isOwner ? () => setProductForm('edit') : undefined}
+          onAddVariant={isOwner ? () => setItemForm({ kind: 'variant', productId: vm.product!.id }) : undefined}
+          onAddAttribute={isOwner ? () => setItemForm({ kind: 'attribute', productId: vm.product!.id }) : undefined}
         />
       )}
 
+      {addingInBulk && (
+        <Modal title="Add products in bulk" size="2xl" onClose={() => setAddingInBulk(false)}>
+          <BulkAddProducts
+            branches={branches}
+            isOwner={isOwner}
+            isPharmacy={isPharmacy}
+            onSaved={() => {
+              setAddingInBulk(false);
+              vm.reload();
+            }}
+            onCancel={() => setAddingInBulk(false)}
+          />
+        </Modal>
+      )}
 
       {isOwner && categoryModal && (
         <Modal
@@ -695,31 +674,22 @@ const Products: React.FC = () => {
         </Modal>
       )}
 
-      {isOwner && (addingProduct || editingProduct) && (
-        <Modal
-          title={editingProduct ? 'Edit Product' : 'Add Product'}
-          size="lg"
-          onClose={() => {
-            setAddingProduct(false);
-            setEditingProductId(null);
-          }}
-        >
+      {isOwner && (productForm === 'add' || editingProduct) && (
+        <Modal title={editingProduct ? 'Edit Product' : 'Add Product'} size="lg" onClose={() => setProductForm(null)}>
           <ProductForm
             categories={vm.categories}
             isOwner={isOwner}
             onSubmit={async (data) => {
               await vm.createProduct(data);
-              await productPage.reset();
-              setAddingProduct(false);
+              setProductForm(null);
             }}
             editingProduct={editingProduct}
             onUpdate={async (id, data) => {
               await vm.updateProduct(id, data);
-              setSummarizeProductId(null);
-              await productPage.reset();
-              setEditingProductId(null);
+              setOpenProductId(null);
+              setProductForm(null);
             }}
-            onCancelEdit={() => setEditingProductId(null)}
+            onCancelEdit={() => setProductForm(null)}
           />
         </Modal>
       )}

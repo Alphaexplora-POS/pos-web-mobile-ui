@@ -10,13 +10,18 @@ import type {
   SkuFilters,
   SkuRow,
 } from './productTypes';
+import type { BulkResult, BulkRow } from './bulkProducts';
 import { apiRequest, invalidateCache, getCache } from '../../../shared/models/apiClient';
+import { queryClient } from '../../../shared/models/queryClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
 
 const CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 5 * 60_000 };
 const DETAIL_CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 60_000 };
 
+export const SKUS_KEY = 'skus';
+
 export const invalidateProductCaches = (): void => {
+  void queryClient.invalidateQueries({ queryKey: [SKUS_KEY] });
   invalidateCache('GET /catalog/products');
   invalidateCache('GET /catalog/categories');
   invalidateCache('GET /promotion/promotions');
@@ -214,6 +219,18 @@ export const fetchProductsPage = async (
   const data = await apiRequest<{ products: RawProduct[] }>(`/catalog/products?${params.toString()}`);
   const products = (data.products ?? []).map(toProduct);
   return toServerPage<Product>({ ...data, products }, 'products');
+};
+
+export const fetchProduct = async (id: string): Promise<Product> => toProduct(await apiRequest<RawProduct>(`/catalog/products/${id}`));
+
+/** All rows are saved, or none. With `dryRun` they are only checked. */
+export const bulkAddProducts = async (rows: BulkRow[], branchId: string | undefined, dryRun: boolean): Promise<BulkResult> => {
+  const result = await apiRequest<BulkResult>('/catalog/products/bulk', { method: 'POST', body: JSON.stringify({ dryRun, branchId, rows }) });
+  if (result.saved) {
+    invalidateProductCaches();
+    invalidateCache('GET /inventory'); // opening stock
+  }
+  return result;
 };
 
 export const createProduct = async (input: CreateProductInput): Promise<Product> => {
