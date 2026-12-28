@@ -58,21 +58,6 @@ export interface Transaction {
   returnNumber?: string;
 }
 
-/** Kept for a sale with medicine that needs a prescription. */
-export interface Prescription {
-  id: string;
-  branchId: string;
-  patientName: string;
-  doctorName: string;
-  doctorLicense: string;
-  prescribedOn: string | null;
-  soldAt: string;
-  saleNumber: string | null;
-  saleStatus: string;
-  employeeName: string;
-  items: { productName: string; variantLabel: string; quantity: number }[];
-}
-
 export type RefundStatus = 'pending_approval' | 'approved' | 'denied' | 'completed';
 
 /** Money back, other items instead, or the items come back without money. */
