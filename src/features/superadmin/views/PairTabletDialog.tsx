@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import LoadingButton from '../../../shared/components/LoadingButton';
-import type { PairingCode, Terminal } from '../models/terminalTypes';
+import type { Terminal } from '../../terminals/models/terminalTypes';
+import type { PairingCode } from '../models/terminalAdminApi';
+import { ReasonField, reasonIsMissing } from './parts';
 
 interface PairTabletDialogProps {
   /** Live row: it changes by itself once a tablet uses the code. */
   terminal: Terminal;
-  onRequestCode: () => Promise<PairingCode | null>;
+  onRequestCode: (reason: string) => Promise<PairingCode | null>;
   onClose: () => void;
 }
 
@@ -17,6 +19,7 @@ const formatLeft = (ms: number): string => {
 /** Gives the tablet its own access, so nobody types a web password on it. */
 const PairTabletDialog: React.FC<PairTabletDialogProps> = ({ terminal, onRequestCode, onClose }) => {
   const [code, setCode] = useState<PairingCode | null>(null);
+  const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // pairedAt changes when a tablet uses the code, also when it replaces another tablet
@@ -32,7 +35,7 @@ const PairTabletDialog: React.FC<PairTabletDialogProps> = ({ terminal, onRequest
   const request = async () => {
     setLoading(true);
     try {
-      const next = await onRequestCode();
+      const next = await onRequestCode(reason.trim());
       if (next) {
         setNow(Date.now());
         setCode(next);
@@ -68,7 +71,7 @@ const PairTabletDialog: React.FC<PairTabletDialogProps> = ({ terminal, onRequest
     >
       {code && left > 0 ? (
         <>
-          <p className="text-sm text-ink-secondary">On the tablet, open Steward POS and enter this code:</p>
+          <p className="text-sm text-ink-secondary">Give this code to the store. On the tablet, they open Steward POS and enter it:</p>
           <p className="rounded-lg bg-canvas py-4 text-center font-mono text-3xl font-semibold tracking-widest text-ink-primary">
             {code.code.slice(0, 4)}-{code.code.slice(4)}
           </p>
@@ -81,7 +84,7 @@ const PairTabletDialog: React.FC<PairTabletDialogProps> = ({ terminal, onRequest
           <p className="text-sm text-ink-secondary">
             {code
               ? 'That code has expired. Get a new one.'
-              : 'Get a one-time code and enter it on the tablet. No email or password is needed on the tablet.'}
+              : 'Get a one-time code for the tablet. No email or password is needed on the tablet.'}
           </p>
           {terminal.isPaired && (
             <p className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-800">
@@ -89,12 +92,13 @@ const PairTabletDialog: React.FC<PairTabletDialogProps> = ({ terminal, onRequest
               have synced first.
             </p>
           )}
+          <ReasonField value={reason} onChange={setReason} />
         </>
       )}
       <div className="flex justify-end gap-3 pt-2">
         {closeButton}
         {(!code || left <= 0) && (
-          <LoadingButton loading={loading} loadingLabel="Getting code...">
+          <LoadingButton loading={loading} loadingLabel="Getting code..." disabled={reasonIsMissing(reason)}>
             Get pairing code
           </LoadingButton>
         )}

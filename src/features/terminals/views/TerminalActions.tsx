@@ -1,12 +1,11 @@
 import type { TerminalRow } from '../viewModels/useTerminalsViewModel';
-import { formatManilaTime } from '../models/readingFormat';
+import { formatBusinessDate, formatManilaTime } from '../models/readingFormat';
 
 /** What can be done with one terminal. Each opens its own dialog. */
-export type TerminalAction = 'day' | 'history' | 'force' | 'pair' | 'unpair' | 'edit' | 'series' | 'useBranch' | 'toggle';
+export type TerminalAction = 'day' | 'history' | 'changes' | 'force';
 
 interface TerminalActionsProps {
   row: TerminalRow;
-  isTenantWide: boolean;
   onPick: (action: TerminalAction) => void;
 }
 
@@ -23,44 +22,16 @@ const TONE = {
   plain: { box: 'border-line hover:border-brand hover:bg-canvas', label: 'text-ink-primary', hint: 'text-ink-muted' },
 };
 
-const TerminalActions: React.FC<TerminalActionsProps> = ({ row: { terminal: t, status: s }, isTenantWide, onPick }) => {
+const TerminalActions: React.FC<TerminalActionsProps> = ({ row: { terminal: t, status: s }, onPick }) => {
   const shiftOpen = s?.status === 'open' && Boolean(s.sessionId);
-  const groups: { title: string; items: (Item | false)[] }[] = [
-    {
-      title: 'Daily',
-      items: [
-        Boolean(s?.day?.businessDate) && {
-          action: 'day', label: 'End of day', hint: 'See the totals and run the Z-reading',
-          tone: s?.day.state === 'awaiting_z' ? 'primary' : undefined,
-        },
-        { action: 'history', label: 'Readings', hint: `See and reprint past readings (${t.zCounter} so far)` },
-        shiftOpen && { action: 'force', label: 'Force-close shift', hint: `Close the shift of ${s?.cashier ?? 'the cashier'}`, tone: 'danger' },
-      ],
+  const items: (Item | false)[] = [
+    Boolean(s?.day?.businessDate) && {
+      action: 'day', label: 'End of day', hint: 'See the totals and run the Z-reading',
+      tone: s?.day.state === 'awaiting_z' ? 'primary' : undefined,
     },
-    {
-      title: 'Tablet',
-      items: [
-        t.isActive && {
-          action: 'pair', label: t.isPaired ? 'Pair another tablet' : 'Pair tablet',
-          hint: t.isPaired ? 'Replaces the current tablet' : 'Get a one-time code for the tablet',
-        },
-        t.isPaired && { action: 'unpair', label: 'Unpair', hint: 'Sign the tablet out right away', tone: 'danger' },
-      ],
-    },
-    {
-      title: 'Settings',
-      items: [
-        { action: 'edit', label: 'Edit details', hint: 'Name, MIN, permit and serial number' },
-        {
-          action: 'series', label: t.orSeries ? 'Renew own series' : 'Set own series',
-          hint: t.orSeries ? `Now at ${t.orNextNumber?.toLocaleString()} of ${t.orRangeEnd?.toLocaleString()}` : 'Only if it must count by itself',
-        },
-        Boolean(t.orSeries) && isTenantWide && { action: 'useBranch', label: 'Use branch series', hint: 'Share the numbers of the branch' },
-        t.isActive
-          ? { action: 'toggle', label: 'Deactivate', hint: 'Stop it from selling', tone: 'danger' }
-          : { action: 'toggle', label: 'Activate', hint: 'Let it sell again' },
-      ],
-    },
+    { action: 'history', label: 'Readings', hint: `See and reprint past readings (${t.zCounter} so far)` },
+    { action: 'changes', label: 'Changes', hint: 'What changed on this terminal, who did it and why' },
+    shiftOpen && { action: 'force', label: 'Force-close shift', hint: `Close the shift of ${s?.cashier ?? 'the cashier'}`, tone: 'danger' },
   ];
 
   return (
@@ -71,32 +42,35 @@ const TerminalActions: React.FC<TerminalActionsProps> = ({ row: { terminal: t, s
           {t.serialNumber && <>, serial number <span className="font-mono">{t.serialNumber}</span></>}
         </p>
         <p>
+          Permit to Use <span className="font-mono">{t.ptuNumber ?? 'not set'}</span>
+          {t.ptuNumber && t.ptuIssuedOn && `, issued ${formatBusinessDate(t.ptuIssuedOn)}`}
+        </p>
+        <p>
           {t.isPaired
             ? `Tablet paired ${formatManilaTime(t.pairedAt)}${t.pairedByName ? ` by ${t.pairedByName}` : ''}`
             : 'No tablet is paired yet'}
         </p>
+        {t.orSeries && (
+          <p>
+            Its own invoice series <span className="font-mono">{t.orSeries}</span>, next {t.orNextNumber?.toLocaleString()} of {t.orRangeEnd?.toLocaleString()}
+          </p>
+        )}
       </div>
-      {groups.map(({ title, items }) => {
-        const shown = items.filter((i) => i !== false);
-        return shown.length > 0 && (
-          <section key={title}>
-            <h3 className="mb-2 text-sm font-semibold text-ink-muted">{title}</h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {shown.map(({ action, label, hint, tone }) => (
-                <button
-                  key={action}
-                  type="button"
-                  onClick={() => onPick(action)}
-                  className={`flex flex-col items-start rounded-lg border px-4 py-3 text-left transition-colors ${TONE[tone ?? 'plain'].box}`}
-                >
-                  <span className={`block font-medium ${TONE[tone ?? 'plain'].label}`}>{label}</span>
-                  <span className={`block text-xs ${TONE[tone ?? 'plain'].hint}`}>{hint}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {items
+          .filter((i) => i !== false)
+          .map(({ action, label, hint, tone }) => (
+            <button
+              key={action}
+              type="button"
+              onClick={() => onPick(action)}
+              className={`flex flex-col items-start rounded-lg border px-4 py-3 text-left transition-colors ${TONE[tone ?? 'plain'].box}`}
+            >
+              <span className={`block font-medium ${TONE[tone ?? 'plain'].label}`}>{label}</span>
+              <span className={`block text-xs ${TONE[tone ?? 'plain'].hint}`}>{hint}</span>
+            </button>
+          ))}
+      </div>
     </div>
   );
 };

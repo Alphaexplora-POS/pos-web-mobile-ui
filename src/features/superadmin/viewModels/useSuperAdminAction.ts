@@ -3,7 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 // Approving, suspending or changing a business shows on every one of these lists.
-const LISTS = ['owner-approvals', 'businesses', 'superadmin-activity', 'analytics-sync'];
+// BUSINESS_KEY is one opened business, 'terminals' the list of changes on a terminal.
+export const BUSINESS_KEY = 'business';
+const LISTS = ['owner-approvals', 'businesses', 'superadmin-activity', 'analytics-sync', BUSINESS_KEY, 'terminals'];
 
 /** Runs one change at a time and refreshes the lists. Returns false if it failed, so the dialog can stay open. */
 export const useSuperAdminAction = () => {

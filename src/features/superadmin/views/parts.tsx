@@ -49,15 +49,41 @@ export const formatDate = (value: string): string => {
 };
 
 const MIN_REASON = 3;
+export const reasonIsMissing = (reason: string): boolean => reason.trim().length < MIN_REASON;
+
+export const OWNER_SEES_REASON = 'The owner sees it with the change, under "Changes" of the terminal.';
+
+/** Why a change is made. The server refuses a terminal change without it. */
+export const ReasonField: React.FC<{ value: string; onChange: (value: string) => void; hint?: string; autoFocus?: boolean }> = ({
+  value,
+  onChange,
+  hint = OWNER_SEES_REASON,
+  autoFocus = false,
+}) => (
+  <label className="block text-sm text-ink-secondary">
+    Reason
+    <textarea
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      maxLength={255}
+      rows={2}
+      autoFocus={autoFocus}
+      className="mt-1 w-full rounded-md border border-line px-3 py-2 text-ink-primary"
+    />
+    <span className="text-xs text-ink-muted">{hint}</span>
+  </label>
+);
 
 /** Confirms something serious and asks why; the reason goes into the activity log. */
 export const ReasonModal: React.FC<{
   title: string;
   message: string;
   confirmLabel: string;
+  /** Who gets to read the reason. */
+  hint?: string;
   onConfirm: (reason: string) => Promise<boolean>;
   onClose: () => void;
-}> = ({ title, message, confirmLabel, onConfirm, onClose }) => {
+}> = ({ title, message, confirmLabel, hint = 'Only super admins see it, in the activity log.', onConfirm, onClose }) => {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -73,18 +99,7 @@ export const ReasonModal: React.FC<{
     <Modal title={title} onClose={onClose}>
       <form className="space-y-4" onSubmit={submit}>
         <p className="text-sm text-ink-secondary">{message}</p>
-        <label className="block text-sm text-ink-secondary">
-          Reason
-          <textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            maxLength={300}
-            rows={3}
-            autoFocus
-            className="mt-1 w-full rounded-md border border-line px-3 py-2 text-ink-primary"
-          />
-          <span className="text-xs text-ink-muted">Only super admins see it, in the activity log.</span>
-        </label>
+        <ReasonField value={reason} onChange={setReason} hint={hint} autoFocus />
         <div className="flex justify-end gap-2">
           <button
             type="button"
@@ -94,7 +109,7 @@ export const ReasonModal: React.FC<{
           >
             Cancel
           </button>
-          <LoadingButton loading={submitting} loadingLabel="Saving…" disabled={reason.trim().length < MIN_REASON}>
+          <LoadingButton loading={submitting} loadingLabel="Saving…" disabled={reasonIsMissing(reason)}>
             {confirmLabel}
           </LoadingButton>
         </div>

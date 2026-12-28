@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
-import type { InvoiceDetails, InvoiceDetailsInput } from '../models/terminalTypes';
+import type { InvoiceDetails } from '../../terminals/models/terminalTypes';
+import type { InvoiceDetailsInput } from '../models/terminalAdminApi';
+import { ReasonField, reasonIsMissing } from './parts';
 
 interface InvoiceDetailsFormProps {
   details: InvoiceDetails;
@@ -18,6 +20,7 @@ const InvoiceDetailsForm: React.FC<InvoiceDetailsFormProps> = ({ details, onSubm
   const [tin, setTin] = useState(details.tin ?? '');
   const [registeredAddress, setRegisteredAddress] = useState(details.registeredAddress ?? '');
   const [footer, setFooter] = useState(details.footer ?? '');
+  const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -25,7 +28,7 @@ const InvoiceDetailsForm: React.FC<InvoiceDetailsFormProps> = ({ details, onSubm
     if (tin.trim() && !TIN_RE.test(tin.trim())) return void toast.error('Enter the TIN with its branch code, like 123-456-789-00000');
     setSubmitting(true);
     try {
-      if (await onSubmit({ registeredName: registeredName.trim(), tin: tin.trim(), registeredAddress: registeredAddress.trim(), footer: footer.trim() })) onClose();
+      if (await onSubmit({ registeredName: registeredName.trim(), tin: tin.trim(), registeredAddress: registeredAddress.trim(), footer: footer.trim(), reason: reason.trim() })) onClose();
     } finally {
       setSubmitting(false);
     }
@@ -53,11 +56,12 @@ const InvoiceDetailsForm: React.FC<InvoiceDetailsFormProps> = ({ details, onSubm
         <textarea id="inv-footer" value={footer} onChange={(e) => setFooter(e.target.value)} maxLength={500} rows={3} className={INPUT} />
         <p className="mt-1 text-xs text-ink-muted">For example the POS supplier's name, TIN and accreditation number, if the BIR asks for them.</p>
       </div>
+      <ReasonField value={reason} onChange={setReason} />
       <div className="flex justify-end gap-3 pt-2">
         <button type="button" onClick={onClose} className="px-4 py-2 rounded-md border border-line text-ink-secondary hover:bg-canvas">
           Cancel
         </button>
-        <LoadingButton loading={submitting} loadingLabel="Saving...">
+        <LoadingButton loading={submitting} loadingLabel="Saving..." disabled={reasonIsMissing(reason)}>
           Save invoice details
         </LoadingButton>
       </div>

@@ -2,24 +2,19 @@ import { useState } from 'react';
 import PageLayout from '../../../shared/components/PageLayout';
 import ErrorState from '../../../shared/components/ErrorState';
 import Modal from '../../../shared/components/Modal';
-import ConfirmModal from '../../../shared/components/ConfirmModal';
 import Select from '../../../shared/components/Select';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
 import { SkeletonCards } from '../../../shared/components/Skeletons';
 import { useTerminalsViewModel } from '../viewModels/useTerminalsViewModel';
 import type { TerminalRow } from '../viewModels/useTerminalsViewModel';
-import type { BranchSeries } from '../models/terminalTypes';
-import TerminalForm from './TerminalForm';
-import OrSeriesForm from './OrSeriesForm';
-import InvoiceDetailsForm from './InvoiceDetailsForm';
-import ReservedNumbers from './ReservedNumbers';
+import ChangesList from './ChangesList';
 import ForceCloseDialog from './ForceCloseDialog';
-import PairTabletDialog from './PairTabletDialog';
 import StatusBadge from './StatusBadge';
-import { LeftBadge } from './SeriesStatus';
+import { isLow, LeftBadge } from './SeriesStatus';
 import TerminalCard from './TerminalCard';
 import TerminalActions from './TerminalActions';
 import type { TerminalAction } from './TerminalActions';
+import type { BranchSeries, InvoiceDetails } from '../models/terminalTypes';
 import EndOfDayDialog from './EndOfDayDialog';
 import ReadingHistoryDialog from './ReadingHistoryDialog';
 import EndOfDaySettingsForm from './EndOfDaySettingsForm';
@@ -27,52 +22,51 @@ import { formatBusinessDate, formatCutoff, formatMoney } from '../models/reading
 import { useEndOfDaySettings } from '../viewModels/useReadings';
 
 type Dialog =
-  | { kind: 'register' }
   | { kind: 'settings' }
-  | { kind: 'branchSeries' }
   | { kind: 'invoiceDetails' }
-  | { kind: 'reserved' }
   | { kind: 'actions' | TerminalAction; row: TerminalRow };
 
-const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode; danger?: boolean; primary?: boolean }> = ({ onClick, children, danger = false, primary = false }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`text-sm px-3 py-1 rounded-md border transition-colors ${
-      primary
-        ? 'border-brand bg-brand text-white hover:bg-brand-dark'
-        : danger
-          ? 'border-error text-error hover:bg-error/5'
-          : 'border-line text-ink-secondary hover:bg-canvas'
-    }`}
-  >
+const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode }> = ({ onClick, children }) => (
+  <button type="button" onClick={onClick} className="rounded-md border border-line px-3 py-1 text-sm text-ink-secondary transition-colors hover:bg-canvas">
     {children}
   </button>
 );
 
-const ownSeries = ({ terminal: t }: TerminalRow) =>
-  t.orSeries ? { series: t.orSeries, nextNumber: t.orNextNumber, rangeEnd: t.orRangeEnd, remaining: t.orRemaining } : null;
+/** Selling stops when the numbers run out, and only support can add a range, so say it early. */
+const numbersWarning = (series: BranchSeries | null, rows: TerminalRow[]): string | null => {
+  // terminals that all count by themselves show their own numbers on their cards
+  if (rows.length > 0 && rows.every((r) => r.terminal.orSeries)) return null;
+  if (!series) return 'This branch has no invoice numbers yet, so it cannot sell. Ask Steward support to set its series.';
+  if (series.remaining === 0) return 'All invoice numbers of this branch are used, so it cannot sell. Ask Steward support for a new range.';
+  if (isLow(series.remaining)) return `Only ${series.remaining.toLocaleString()} invoice numbers are left. Ask Steward support to add a new range before they run out.`;
+  return null;
+};
 
-const useBranchMessage = ({ terminal: t }: TerminalRow, branch: BranchSeries | null): string =>
-  branch
-    ? `${t.name} will take its numbers from the branch series ${branch.series}. The ${(t.orRemaining ?? 0).toLocaleString()} unused numbers of its own series ${t.orSeries} will not be used.`
-    : `This branch has no series yet, so ${t.orSeries} becomes the branch series, continuing at number ${t.orNextNumber}. All terminals of the branch will share it.`;
+const InvoiceDetailsView: React.FC<{ details: InvoiceDetails }> = ({ details: d }) => (
+  <dl className="space-y-3 text-sm">
+    {[
+      ['Registered name', d.registeredName],
+      ['TIN with branch code', d.tin],
+      ['Registered address', d.registeredAddress],
+      ['Lines at the bottom', d.footer],
+    ].map(([label, value]) => (
+      <div key={label}>
+        <dt className="text-ink-muted">{label}</dt>
+        <dd className="whitespace-pre-line text-ink-primary">{value || 'Not set, so it is not printed'}</dd>
+      </div>
+    ))}
+  </dl>
+);
 
 const Terminals: React.FC = () => {
   const vm = useTerminalsViewModel();
   const { data: endOfDay } = useEndOfDaySettings(vm.branchId);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const close = () => {
-    setDialog(null);
-    vm.setIsPairing(false);
-  };
-  const openAction = (kind: TerminalAction, row: TerminalRow) => {
-    setDialog({ kind, row });
-    vm.setIsPairing(kind === 'pair');
-  };
+  const close = () => setDialog(null);
   /** The list refreshes while a dialog is open, so show what the terminal is now. */
   const latest = (row: TerminalRow) => vm.rows.find((r) => r.terminal.id === row.terminal.id) ?? row;
   const noBranch = vm.branchId === '';
+  const warning = vm.invoice && numbersWarning(vm.invoice.series, vm.rows);
   const details = vm.invoice?.details;
   const detailsMissing = !details?.registeredName || !details.tin || !details.registeredAddress;
   const slipHeader = (row: TerminalRow) => ({
@@ -80,19 +74,8 @@ const Terminals: React.FC = () => {
     ptuNumber: row.terminal.ptuNumber, ptuIssuedOn: row.terminal.ptuIssuedOn,
   });
 
-  const actions = (
-    <button
-      type="button"
-      disabled={noBranch}
-      onClick={() => setDialog({ kind: 'register' })}
-      className="bg-brand text-white px-4 py-2 rounded-md hover:bg-brand-dark transition-colors disabled:opacity-60"
-    >
-      Register terminal
-    </button>
-  );
-
   return (
-    <PageLayout title="Terminals" actions={actions}>
+    <PageLayout title="Terminals">
       <div className="mx-auto max-w-7xl px-4 md:px-6 space-y-4">
         {vm.isTenantWide && (
           <div className="flex items-center gap-3">
@@ -149,26 +132,29 @@ const Terminals: React.FC = () => {
                 <StatusBadge tone="bad">Not set</StatusBadge>
               )}
             </span>
-            {vm.isTenantWide && (
-              <RowButton primary={!vm.invoice.series} onClick={() => setDialog({ kind: 'branchSeries' })}>
-                {vm.invoice.series ? 'Renew' : 'Set series'}
-              </RowButton>
-            )}
-            <RowButton onClick={() => setDialog({ kind: 'reserved' })}>Reserved numbers</RowButton>
             <span className="flex items-center gap-2">
               Invoice details:
               {detailsMissing ? <StatusBadge tone="warn">Incomplete</StatusBadge> : <StatusBadge tone="ok">Set</StatusBadge>}
             </span>
-            {vm.isTenantWide && <RowButton onClick={() => setDialog({ kind: 'invoiceDetails' })}>Edit details</RowButton>}
+            <RowButton onClick={() => setDialog({ kind: 'invoiceDetails' })}>View details</RowButton>
           </div>
         )}
+        {warning && (
+          <p className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-800" role="alert">
+            {warning}
+          </p>
+        )}
+        <p className="text-sm text-ink-secondary">
+          Steward support (super admin) registers and pairs terminals and changes invoice numbers and invoice details. Contact them with the
+          reason, and you will see each change under a terminal's "Changes".
+        </p>
 
         {vm.error ? (
           <ErrorState message={vm.error instanceof Error ? vm.error.message : 'Could not load terminals'} onRetry={vm.reload} />
         ) : vm.isLoading ? (
           <SkeletonCards />
         ) : vm.rows.length === 0 ? (
-          <TableEmptyState message={noBranch ? 'Choose a branch to see its terminals.' : 'No terminals yet. Register the first one for this branch.'} />
+          <TableEmptyState message={noBranch ? 'Choose a branch to see its terminals.' : 'No terminals yet. Steward support adds the first one for this branch.'} />
         ) : (
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {vm.rows.map((row) => (
@@ -182,69 +168,30 @@ const Terminals: React.FC = () => {
             ))}
           </ul>
         )}
+        <p className="text-xs text-ink-muted">
+          A sale made with no internet prints a PR slip, which is not an invoice. It gets its invoice number when the tablet is online again, so it
+          can have a later number than newer sales.
+        </p>
         <p className="text-xs text-ink-muted">Click a terminal to see what you can do with it. Shift status refreshes every 30 seconds.</p>
       </div>
 
-      {dialog?.kind === 'register' && (
-        <Modal title="Register terminal" onClose={close} size="sm">
-          <TerminalForm
-            onClose={close}
-            onSubmit={(d) => vm.register({ ...d, branchId: vm.branchId })}
-          />
-        </Modal>
-      )}
       {dialog?.kind === 'actions' && (
         <Modal title={dialog.row.terminal.name} onClose={close}>
           <TerminalActions
             row={latest(dialog.row)}
-            isTenantWide={vm.isTenantWide}
-            onPick={(action) => openAction(action, latest(dialog.row))}
-          />
-        </Modal>
-      )}
-      {dialog?.kind === 'edit' && (
-        <Modal title={`Edit ${dialog.row.terminal.name}`} onClose={close} size="sm">
-          <TerminalForm initial={dialog.row.terminal} onClose={close} onSubmit={(d) => vm.update(dialog.row.terminal.id, { name: d.name, min: d.min, ptuNumber: d.ptuNumber, serialNumber: d.serialNumber })} />
-        </Modal>
-      )}
-      {dialog?.kind === 'series' && (
-        <Modal title={`Own invoice series: ${dialog.row.terminal.name}`} onClose={close} size="sm">
-          <OrSeriesForm
-            current={ownSeries(dialog.row)}
-            hint="Only for a terminal that must count by itself. Without its own series it shares the branch's, which is what most stores need."
-            onClose={close} onSubmit={(input) => vm.saveSeries(dialog.row.terminal.id, input)} />
-        </Modal>
-      )}
-      {dialog?.kind === 'branchSeries' && (
-        <Modal title={`Invoice series: ${vm.branchName}`} onClose={close} size="sm">
-          <OrSeriesForm
-            current={vm.invoice?.series ?? null}
-            hint="All terminals of this branch share it. Tablets reserve their numbers from it by themselves."
-            onClose={close}
-            onSubmit={vm.saveBranchSeries}
+            onPick={(kind) => setDialog({ kind, row: latest(dialog.row) })}
           />
         </Modal>
       )}
       {dialog?.kind === 'invoiceDetails' && vm.invoice && (
         <Modal title={`Invoice details: ${vm.branchName}`} onClose={close} size="sm">
-          <InvoiceDetailsForm details={vm.invoice.details} onClose={close} onSubmit={vm.saveInvoiceDetails} />
+          <InvoiceDetailsView details={vm.invoice.details} />
         </Modal>
       )}
-      {dialog?.kind === 'reserved' && vm.invoice && (
-        <Modal title={`Reserved numbers: ${vm.branchName}`} onClose={close} size="lg">
-          <ReservedNumbers blocks={vm.invoice.blocks} />
+      {dialog?.kind === 'changes' && (
+        <Modal title={`Changes: ${dialog.row.terminal.name}`} onClose={close} size="lg">
+          <ChangesList terminalId={dialog.row.terminal.id} />
         </Modal>
-      )}
-      {dialog?.kind === 'useBranch' && (
-        <ConfirmModal
-          title="Use branch series"
-          message={useBranchMessage(dialog.row, vm.invoice?.series ?? null)}
-          confirmLabel="Use branch series"
-          onClose={close}
-          onConfirm={async () => {
-            if (await vm.useBranchSeries(dialog.row.terminal.id)) close();
-          }}
-        />
       )}
       {dialog?.kind === 'force' && dialog.row.status?.sessionId && (
         <Modal title="Force-close shift" onClose={close} size="sm">
@@ -282,41 +229,6 @@ const Terminals: React.FC = () => {
         <Modal title={`Readings: ${dialog.row.terminal.name}`} onClose={close} size="xl">
           <ReadingHistoryDialog terminalId={dialog.row.terminal.id} header={slipHeader(dialog.row)} />
         </Modal>
-      )}
-      {dialog?.kind === 'pair' && (
-        <Modal title={`Pair tablet: ${dialog.row.terminal.name}`} onClose={close} size="sm">
-          <PairTabletDialog
-            terminal={latest(dialog.row).terminal}
-            onRequestCode={() => vm.requestPairingCode(dialog.row.terminal.id)}
-            onClose={close}
-          />
-        </Modal>
-      )}
-      {dialog?.kind === 'unpair' && (
-        <ConfirmModal
-          title="Unpair tablet"
-          message={`The tablet on ${dialog.row.terminal.name} will be signed out right away. Use this for a lost or replaced tablet. Sales it has not synced yet stay on it until it is paired again.`}
-          confirmLabel="Unpair"
-          onClose={close}
-          onConfirm={async () => {
-            if (await vm.unpair(dialog.row.terminal.id)) close();
-          }}
-        />
-      )}
-      {dialog?.kind === 'toggle' && (
-        <ConfirmModal
-          title={dialog.row.terminal.isActive ? 'Deactivate terminal' : 'Activate terminal'}
-          message={
-            dialog.row.terminal.isActive
-              ? `${dialog.row.terminal.name} will no longer be able to open shifts or record sales.`
-              : `${dialog.row.terminal.name} will be able to open shifts again.`
-          }
-          confirmLabel={dialog.row.terminal.isActive ? 'Deactivate' : 'Activate'}
-          onClose={close}
-          onConfirm={async () => {
-            if (await vm.update(dialog.row.terminal.id, { isActive: !dialog.row.terminal.isActive })) close();
-          }}
-        />
       )}
     </PageLayout>
   );

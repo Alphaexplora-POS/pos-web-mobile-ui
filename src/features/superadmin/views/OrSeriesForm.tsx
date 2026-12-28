@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import { sanitizeInteger } from '../../../shared/utils/numeric';
-import type { OrSeriesInput } from '../models/terminalTypes';
+import type { OrSeriesInput } from '../models/terminalAdminApi';
 import { MAX_INVOICE_NUMBER, previewOrRange } from '../models/orNumber';
+import { ReasonField, reasonIsMissing } from './parts';
 
 /** The range in use now, of a branch or of one terminal. */
 interface CurrentSeries {
@@ -29,6 +30,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ current, hint, onSubmit, on
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [next, setNext] = useState('');
+  const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const preview = previewOrRange(series, toInt(start), toInt(end), toInt(next));
@@ -52,6 +54,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ current, hint, onSubmit, on
         rangeStart,
         rangeEnd,
         ...(nextNumber !== null ? { nextNumber } : {}),
+        reason: reason.trim(),
       });
       if (ok) onClose();
     } finally {
@@ -106,7 +109,7 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ current, hint, onSubmit, on
         <label className="block text-sm text-ink-secondary">Start at (optional)</label>
         {numberInput(next, setNext, 'Defaults to the first number')}
         <p className="mt-1 text-xs text-ink-muted">
-          Only if some numbers in this range were already used (for example, invoices issued before you started using this app). Otherwise leave it blank.
+          Only if some numbers in this range were already used (for example, invoices issued before the store started using this app). Otherwise leave it blank.
         </p>
       </div>
       <div className="rounded-md border border-line px-3 py-2 text-sm" aria-live="polite">
@@ -132,11 +135,12 @@ const OrSeriesForm: React.FC<OrSeriesFormProps> = ({ current, hint, onSubmit, on
           </p>
         )}
       </div>
+      <ReasonField value={reason} onChange={setReason} />
       <div className="flex justify-end gap-3 pt-2">
         <button type="button" onClick={onClose} className="px-4 py-2 rounded-md border border-line text-ink-secondary hover:bg-canvas">
           Cancel
         </button>
-        <LoadingButton loading={submitting} loadingLabel="Saving...">
+        <LoadingButton loading={submitting} loadingLabel="Saving..." disabled={reasonIsMissing(reason)}>
           Save invoice series
         </LoadingButton>
       </div>

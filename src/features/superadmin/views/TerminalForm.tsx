@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
-import type { Terminal } from '../models/terminalTypes';
+import type { Terminal } from '../../terminals/models/terminalTypes';
+import type { TerminalInput } from '../models/terminalAdminApi';
+import { ReasonField, reasonIsMissing } from './parts';
 
 interface TerminalFormProps {
   /** Set when editing an existing terminal; its branch cannot change. */
   initial?: Terminal;
-  onSubmit: (data: { name: string; min: string; ptuNumber: string; serialNumber: string; deviceId?: string }) => Promise<boolean>;
+  onSubmit: (data: TerminalInput) => Promise<boolean>;
   onClose: () => void;
 }
 
@@ -18,7 +20,8 @@ const TerminalForm: React.FC<TerminalFormProps> = ({ initial, onSubmit, onClose 
   const [min, setMin] = useState(initial?.min ?? '');
   const [ptu, setPtu] = useState(initial?.ptuNumber ?? '');
   const [serial, setSerial] = useState(initial?.serialNumber ?? '');
-  const [deviceId, setDeviceId] = useState(initial?.deviceId ?? '');
+  const [ptuIssuedOn, setPtuIssuedOn] = useState(initial?.ptuIssuedOn ?? '');
+  const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -27,14 +30,16 @@ const TerminalForm: React.FC<TerminalFormProps> = ({ initial, onSubmit, onClose 
     if (!name.trim()) return void toast.error('Please name the terminal');
     if (!trimmedMin || !MIN_RE.test(trimmedMin)) return void toast.error('Enter the BIR MIN (letters, numbers and dashes only)');
     if (ptu.trim() && !MIN_RE.test(ptu.trim())) return void toast.error('The Permit to Use number may only use letters, numbers and dashes');
+    if (ptuIssuedOn && !ptu.trim()) return void toast.error('Enter the Permit to Use number that goes with the issue date');
     setSubmitting(true);
     try {
       const ok = await onSubmit({
         name: name.trim(),
         min: trimmedMin,
         ptuNumber: ptu.trim(),
+        ptuIssuedOn: ptuIssuedOn || null,
         serialNumber: serial.trim(),
-        ...(!initial && deviceId.trim() ? { deviceId: deviceId.trim() } : {}),
+        reason: reason.trim(),
       });
       if (ok) onClose();
     } finally {
@@ -70,29 +75,20 @@ const TerminalForm: React.FC<TerminalFormProps> = ({ initial, onSubmit, onClose 
           <input id="terminal-ptu" value={ptu} onChange={(e) => setPtu(e.target.value)} maxLength={40} className="mt-1 w-full rounded border border-line px-3 py-2 font-mono" />
         </div>
         <div>
-          <label htmlFor="terminal-serial" className="block text-sm text-ink-secondary">Serial number (optional)</label>
-          <input id="terminal-serial" value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={60} className="mt-1 w-full rounded border border-line px-3 py-2 font-mono" />
+          <label htmlFor="terminal-ptu-date" className="block text-sm text-ink-secondary">Permit issued on (optional)</label>
+          <input id="terminal-ptu-date" type="date" value={ptuIssuedOn} onChange={(e) => setPtuIssuedOn(e.target.value)} className="mt-1 w-full rounded border border-line px-3 py-2" />
         </div>
       </div>
-      {!initial && (
-        <div>
-          <label className="block text-sm text-ink-secondary">Device ID (optional)</label>
-          <input
-            value={deviceId}
-            onChange={(e) => setDeviceId(e.target.value)}
-            maxLength={60}
-            className="mt-1 w-full rounded border border-line px-3 py-2 font-mono"
-          />
-          <p className="mt-1 text-xs text-ink-muted">
-            Leave blank: it is filled in when you pair a tablet with this terminal.
-          </p>
-        </div>
-      )}
+      <div>
+        <label htmlFor="terminal-serial" className="block text-sm text-ink-secondary">Serial number (optional)</label>
+        <input id="terminal-serial" value={serial} onChange={(e) => setSerial(e.target.value)} maxLength={60} className="mt-1 w-full rounded border border-line px-3 py-2 font-mono" />
+      </div>
+      <ReasonField value={reason} onChange={setReason} />
       <div className="flex justify-end gap-3 pt-2">
         <button type="button" onClick={onClose} className="px-4 py-2 rounded-md border border-line text-ink-secondary hover:bg-canvas">
           Cancel
         </button>
-        <LoadingButton loading={submitting} loadingLabel="Saving...">
+        <LoadingButton loading={submitting} loadingLabel="Saving..." disabled={reasonIsMissing(reason)}>
           {initial ? 'Save changes' : 'Register terminal'}
         </LoadingButton>
       </div>

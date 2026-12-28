@@ -45,40 +45,6 @@ export interface TerminalStatus {
   day: TerminalDay;
 }
 
-/** Optional BIR details of one machine; an empty text clears them. */
-export interface MachineDetails {
-  ptuNumber?: string;
-  serialNumber?: string;
-}
-
-export interface TerminalPatch extends MachineDetails {
-  name?: string;
-  min?: string;
-  isActive?: boolean;
-}
-
-export interface RegisterTerminalInput extends MachineDetails {
-  branchId: string;
-  name: string;
-  min: string;
-  deviceId?: string;
-}
-
-/** One-time code typed on the tablet. The server keeps only a hash, so it cannot be shown again. */
-export interface PairingCode {
-  terminalId: string;
-  code: string;
-  expiresAt: string;
-}
-
-export interface OrSeriesInput {
-  series: string;
-  rangeStart: number;
-  rangeEnd: number;
-  /** Continue numbering from here instead of the first number of the range. */
-  nextNumber?: number;
-}
-
 export interface ShiftReason {
   id: string;
   label: string;
@@ -90,7 +56,7 @@ export interface BranchSeries {
   rangeStart: number;
   rangeEnd: number;
   nextNumber: number;
-  /** Not reserved by any tablet yet. */
+  /** Numbers left in the range. */
   remaining: number;
 }
 
@@ -102,28 +68,11 @@ export interface InvoiceDetails {
   footer: string | null;
 }
 
-/** Numbers one tablet reserved so it can sell with no internet. */
-export interface InvoiceBlock {
-  id: string;
-  terminalId: string;
-  terminalName: string;
-  series: string;
-  rangeStart: number;
-  rangeEnd: number;
-  reservedAt: string;
-  /** How many of them are on a sale the server has. */
-  used: number;
-}
-
 export interface InvoiceSettings {
   branchId: string;
   series: BranchSeries | null;
   details: InvoiceDetails;
-  blocks: InvoiceBlock[];
 }
-
-/** An empty text clears the field. */
-export type InvoiceDetailsInput = { [K in keyof InvoiceDetails]: string };
 
 /** At or below this many numbers left the series is flagged so a new range can be registered in time. */
 export const OR_LOW_THRESHOLD = 1000;

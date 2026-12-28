@@ -64,7 +64,7 @@ const HoursLine: React.FC<{ label: string; expected: string | null; actual: stri
   <div>
     <dt className="text-xs text-ink-muted">{label}</dt>
     <dd className="text-sm text-ink-primary">
-      {actual ? formatManilaTime(actual) : 'Not yet'}
+      {actual ? formatManilaTime(actual) : '-'}
       {expected && <span className="text-ink-secondary">, expected {formatCutoff(expected)}</span>}
       {diff != null && <span className={diff === 0 ? 'text-ink-muted' : 'text-warning'}> ({lateText(diff)})</span>}
     </dd>

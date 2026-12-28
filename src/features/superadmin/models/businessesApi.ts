@@ -1,5 +1,6 @@
 import { apiRequest } from '../../../shared/models/apiClient';
 import { toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
+import { terminalActionText } from '../../terminals/models/terminalChanges';
 import { businessTypeLabel, type BusinessType } from '../../../shared/models/businessTypes';
 
 export type BusinessStatus = 'active' | 'pending' | 'rejected' | 'suspended' | 'closed';
@@ -93,7 +94,7 @@ export const describeActivity = ({ action, metadata }: ActivityEntry): string =>
     case 'analytics.refresh_run':
       return 'Refreshed its reports';
     default:
-      return action;
+      return terminalActionText(action) ?? action;
   }
 };
 

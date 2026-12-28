@@ -75,6 +75,9 @@ const BranchForm: React.FC<BranchFormProps> = ({ onSubmit, initial, isOwner }) =
         />
         <p className="text-xs text-ink-muted mt-1">Exactly 11 digits.</p>
       </div>
+      {!initial && (
+        <p className="text-xs text-ink-muted">After this, ask Steward support to add the branch's terminals and invoice numbers. It cannot sell before that.</p>
+      )}
       <LoadingButton loading={submitting} loadingLabel={initial ? 'Saving…' : 'Creating…'}>
         {initial ? 'Save Branch' : 'Create Branch'}
       </LoadingButton>

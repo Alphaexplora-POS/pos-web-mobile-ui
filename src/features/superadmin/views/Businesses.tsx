@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import ConfirmModal from '../../../shared/components/ConfirmModal';
 import ErrorState from '../../../shared/components/ErrorState';
 import PageLayout from '../../../shared/components/PageLayout';
@@ -12,6 +13,7 @@ import { businessTypeLabel } from '../../../shared/models/businessTypes';
 import { BUSINESS_STATUS_LABELS, type Business, type BusinessStatus } from '../models/businessesApi';
 import { useBusinessesViewModel } from '../viewModels/useBusinessesViewModel';
 import ActivityList from './ActivityList';
+import BusinessTerminals from './BusinessTerminals';
 import ChangeTypeModal from './ChangeTypeModal';
 import { ActionButton, formatDate, ReasonModal, SearchBox, StatusPill } from './parts';
 
@@ -34,7 +36,7 @@ const STATUS_OPTIONS: { value: BusinessStatus | 'all'; label: string }[] = [
   ...(Object.keys(BUSINESS_STATUS_LABELS) as BusinessStatus[]).map((s) => ({ value: s, label: BUSINESS_STATUS_LABELS[s] })),
 ];
 
-const BusinessList: React.FC = () => {
+const BusinessList: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen }) => {
   const [target, setTarget] = useState<{ business: Business; action: 'suspend' | 'reactivate' | 'type' } | null>(null);
   const vm = useBusinessesViewModel();
   const { page } = vm;
@@ -94,6 +96,7 @@ const BusinessList: React.FC = () => {
                       </td>
                       <td className="py-2.5 pr-4">
                         <div className="flex items-center justify-end gap-2">
+                          <ActionButton onClick={() => onOpen(b.id)}>Terminals</ActionButton>
                           {b.status !== 'closed' && (
                             <ActionButton onClick={() => setTarget({ business: b, action: 'type' })} disabled={busy}>Change type</ActionButton>
                           )}
@@ -159,6 +162,17 @@ const BusinessList: React.FC = () => {
 
 const Businesses: React.FC = () => {
   const [section, setSection] = useUrlSection<Section>('section', 'list', asSection);
+  // The opened business is in the address, so refresh and the browser's Back button work.
+  const [params, setParams] = useSearchParams();
+  const opened = params.get('business');
+
+  if (opened) {
+    return (
+      <PageLayout title="Terminals">
+        <BusinessTerminals key={opened} tenantId={opened} onBack={() => setParams({})} />
+      </PageLayout>
+    );
+  }
   return (
     <PageLayout title="Businesses">
       <div className="mb-4 inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">
@@ -176,7 +190,7 @@ const Businesses: React.FC = () => {
         ))}
       </div>
       <div className="bg-white rounded-lg border border-line p-6">
-        {section === 'list' ? <BusinessList /> : <ActivityList />}
+        {section === 'list' ? <BusinessList onOpen={(id) => setParams({ business: id })} /> : <ActivityList />}
       </div>
     </PageLayout>
   );

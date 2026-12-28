@@ -21,7 +21,7 @@ export const useApprovalsViewModel = () => {
     setSearch,
     page,
     busyId,
-    approve: (owner: PendingOwner) => run(owner.id, () => approveOwner(owner.id), 'Registration approved. The owner can now sign in.'),
+    approve: (owner: PendingOwner) => run(owner.id, () => approveOwner(owner.id), 'Registration approved. The owner can now sign in. Set up its terminals under Businesses.'),
     reject: (owner: PendingOwner, reason: string) => run(owner.id, () => rejectOwner(owner.id, reason), 'Registration rejected.'),
     activate: (owner: PendingOwner) => run(owner.id, () => activateOwner(owner.id), 'Account activated.'),
   };
