@@ -569,6 +569,8 @@ const Products: React.FC = () => {
                     ? `${promo.config.percentOff}% off`
                     : promo.promoType === 'fixed'
                     ? `₱${promo.config.fixedAmountOff} off`
+                    : promo.promoType === 'buy1take1'
+                    ? 'Buy 1 take 1, the cheaper one is free'
                     : String(promo.config.bundleRule ?? '')}
                   {promo.isStackable ? ' · Stackable' : ''}
                 </td>

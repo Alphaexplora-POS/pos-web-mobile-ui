@@ -17,6 +17,7 @@ interface PromoFormProps {
 const TYPES: { type: PromoType; label: string; hint: string; field: string }[] = [
   { type: 'percentage', label: 'Percent off', hint: 'Like 10% off', field: 'Percent off' },
   { type: 'fixed', label: 'Pesos off', hint: 'Like ₱20 off', field: 'Pesos off' },
+  { type: 'buy1take1', label: 'Buy 1 take 1', hint: 'The cheaper one is free', field: '' },
   { type: 'bundle', label: 'Bundle', hint: 'A set for one price', field: 'Price for the whole set' },
 ];
 
@@ -34,6 +35,9 @@ const PromoForm: React.FC<PromoFormProps> = ({ products, categories, onSubmit, i
   const [query, setQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const isBundle = form.type === 'bundle';
+  const isPair = form.type === 'buy1take1';
+  // bundles are no longer made, but the ones that exist can be changed
+  const types = TYPES.filter((t) => t.type !== 'bundle' || initial?.promoType === 'bundle');
   const { field } = TYPES.find((t) => t.type === form.type)!;
 
   const matches = (name: string) => name.toLowerCase().includes(query.trim().toLowerCase());
@@ -114,8 +118,8 @@ const PromoForm: React.FC<PromoFormProps> = ({ products, categories, onSubmit, i
     >
       <fieldset>
         <legend className="mb-1 text-sm text-ink-secondary">Type of promotion</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {TYPES.map((t) => (
+        <div className={`grid gap-2 ${types.length > 3 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+          {types.map((t) => (
             <label
               key={t.type}
               className={`cursor-pointer rounded-lg border px-3 py-2.5 focus-within:ring-2 focus-within:ring-brand/40 ${
@@ -162,7 +166,13 @@ const PromoForm: React.FC<PromoFormProps> = ({ products, categories, onSubmit, i
         </div>
       )}
 
-      <div>
+      {isPair && (
+        <p className="rounded-lg bg-brand-light/60 px-3 py-2.5 text-sm text-ink-secondary">
+          Pay ₱100, get the ₱80 one free. The customer always pays the higher price.
+        </p>
+      )}
+
+      {!isPair && <div>
         <label htmlFor="promo-value" className="mb-1 block text-sm text-ink-secondary">{field}</label>
         <div className="flex items-center gap-2">
           {form.type !== 'percentage' && <span className="text-ink-muted">₱</span>}
@@ -186,12 +196,12 @@ const PromoForm: React.FC<PromoFormProps> = ({ products, categories, onSubmit, i
                 : '. The set must cost less than this to give a discount.')}
           </p>
         )}
-      </div>
+      </div>}
 
       {!isBundle && (
         <fieldset>
-          <legend className="mb-1 text-sm text-ink-secondary">Applies to</legend>
-          <div className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <legend className="mb-1 text-sm text-ink-secondary">{isPair ? 'Products and categories in the promotion' : 'Applies to'}</legend>
+          {!isPair && <div className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <label className="flex items-center gap-2">
               <input type="radio" name="promo-scope" checked={!form.onlySome} onChange={() => form.setOnlySome(false)} />
               Everything
@@ -200,8 +210,8 @@ const PromoForm: React.FC<PromoFormProps> = ({ products, categories, onSubmit, i
               <input type="radio" name="promo-scope" checked={form.onlySome} onChange={() => form.setOnlySome(true)} />
               Only some categories or products
             </label>
-          </div>
-          {form.onlySome && productList}
+          </div>}
+          {(isPair || form.onlySome) && productList}
           <FieldError text={form.errors.items} />
         </fieldset>
       )}

@@ -90,7 +90,7 @@ export interface ProductAttribute {
   attributeValue: string;
 }
 
-export type PromoType = 'percentage' | 'fixed' | 'bundle';
+export type PromoType = 'percentage' | 'fixed' | 'buy1take1' | 'bundle';
 
 export interface PromotionApplicableItem {
   id: string;

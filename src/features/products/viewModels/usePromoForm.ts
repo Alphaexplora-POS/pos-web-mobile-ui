@@ -117,6 +117,8 @@ export const usePromoForm = ({ products, categories, initial, isOwner, branchId 
     clearError('items');
   };
 
+  const isPair = type === 'buy1take1';
+  const scoped = isPair || onlySome; // buy 1 take 1 never covers the whole store
   const amount = Number(value) || 0;
   const bundleItems = Object.entries(bundle).map(([productId, quantity]) => ({ productId, quantity }));
   const bundleNames = bundleItems.map((i) => productById.get(i.productId)?.name);
@@ -129,20 +131,20 @@ export const usePromoForm = ({ products, categories, initial, isOwner, branchId 
     ...categories.filter((c) => categoryIds.includes(c.id) && !(c.parentId && categoryIds.includes(c.parentId))).map((c) => c.name),
     ...productIds.flatMap((id) => productById.get(id)?.name ?? []),
   ];
-  const off = type === 'percentage' ? `${amount}% off` : `${formatCurrency(amount)} off`;
+  const off = isPair ? 'Buy 1 take 1' : type === 'percentage' ? `${amount}% off` : `${formatCurrency(amount)} off`;
   const suggestedName = (() => {
     if (type === 'bundle') return bundleItems.length > 0 && namesKnown ? `${bundleNames.join(' + ')} bundle` : '';
-    if (amount <= 0) return '';
-    if (!onlySome || chosenNames.length === 0) return off;
+    if (!isPair && amount <= 0) return '';
+    if (!scoped || chosenNames.length === 0) return off;
     return `${off} ${chosenNames.length > 2 ? `${chosenNames.length} selected` : chosenNames.join(' and ')}`;
   })().slice(0, NAME_LIMIT);
 
   const check = (): PromoErrors => {
     const found: PromoErrors = {};
-    if (amount <= 0) found.value = type === 'bundle' ? 'Enter the bundle price' : 'Enter the discount';
+    if (!isPair && amount <= 0) found.value = type === 'bundle' ? 'Enter the bundle price' : 'Enter the discount';
     else if (type === 'percentage' && amount > 100) found.value = 'Enter 100 or less';
     if (type === 'bundle' && bundleItems.length === 0) found.items = 'Add at least one product';
-    if (type !== 'bundle' && onlySome && productIds.length + categoryIds.length === 0) {
+    if (type !== 'bundle' && scoped && productIds.length + categoryIds.length === 0) {
       found.items = 'Choose at least one category or product';
     }
     // a start date that was already saved may be in the past
@@ -168,6 +170,8 @@ export const usePromoForm = ({ products, categories, initial, isOwner, branchId 
           ? { percentOff: amount }
           : type === 'fixed'
             ? { fixedAmountOff: amount }
+            : isPair
+            ? {}
             : {
                 bundleRule: `${bundleItems.map((i, n) => `${i.quantity}× ${bundleNames[n]}`).join(', ')} for ${formatCurrency(amount)}`,
                 bundlePrice: amount,
@@ -178,7 +182,7 @@ export const usePromoForm = ({ products, categories, initial, isOwner, branchId 
       startDate: changedDate(startDate, initial?.startDate),
       endDate: changedDate(endDate, initial?.endDate),
       applicableItems:
-        type === 'bundle' || !onlySome
+        type === 'bundle' || !scoped
           ? []
           : [
               ...categoryIds.map((categoryId) => ({ scope: 'category' as const, categoryId })),
