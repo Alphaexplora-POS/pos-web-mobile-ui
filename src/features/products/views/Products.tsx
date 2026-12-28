@@ -704,7 +704,7 @@ const Products: React.FC = () => {
         </Modal>
       )}
 
-      {activeSection === 'products' && isOwner && itemForm?.kind === 'variant' && (
+      {activeSection === 'products' && itemForm?.kind === 'variant' && (isOwner || itemForm.editing) && (
         <Modal title={itemForm.editing ? 'Edit Variant' : 'Add Variant'} onClose={closeItemForm}>
           <VariantForm
             products={vm.products}
