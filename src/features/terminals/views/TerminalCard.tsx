@@ -45,8 +45,10 @@ const TerminalCard: React.FC<TerminalCardProps> = ({ row: { terminal: t, status:
             <StatusBadge tone="ok">Open</StatusBadge>
             <div className="mt-1 text-xs text-ink-muted">{s.cashier}, since {formatManilaTime(s.shiftStartedAt)}</div>
           </>
-        ) : (
+        ) : s ? (
           <StatusBadge tone="muted">No open shift</StatusBadge>
+        ) : (
+          <span className="text-ink-muted">-</span>
         )}
       </Line>
       <Line label="End of day">{s?.day ? <DayStatus day={s.day} /> : <span className="text-ink-muted">-</span>}</Line>

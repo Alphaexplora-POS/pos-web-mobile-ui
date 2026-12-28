@@ -63,6 +63,14 @@ const parseAsJson = async (res: Response): Promise<unknown> => {
   }
 };
 
+/** fetch() throws a TypeError when it cannot reach the server. A save that failed so is told right away. */
+const noConnection = (err: unknown, isSave: boolean): never => {
+  if (!(err instanceof TypeError)) throw err;
+  const message = 'No connection to the server. Please try again.';
+  if (isSave) toast.error(message, { id: 'no-connection' });
+  throw new TypeError(message);
+};
+
 const doFetch = async <T>(path: string, init: RequestInit, generation: number): Promise<T> => {
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: 'include',
@@ -74,7 +82,7 @@ const doFetch = async <T>(path: string, init: RequestInit, generation: number): 
             'Content-Type': 'application/json',
             ...init?.headers,
           },
-  });
+  }).catch((err: unknown) => noConnection(err, (init?.method ?? 'GET') !== 'GET'));
   const data = await parseAsJson(res);
   if (!res.ok) {
     const message = errorText(data) ?? 'The API request failed (HTTP ' + res.status + '). Please try again.';

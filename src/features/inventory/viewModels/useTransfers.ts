@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { errorMessage, useResource } from '../../../shared/hooks/useResource';
 import { SERVER_PAGE_SIZE, useServerPagination } from '../../../shared/hooks/useServerPagination';
 import { queryClient } from '../../../shared/models/queryClient';
-import { notifyError, notifySuccess } from '../../../shared/utils/notify';
+import { notifySuccess } from '../../../shared/utils/notify';
 import {
   TRANSFERS_KEY,
   cancelTransfer,
@@ -41,10 +41,6 @@ export const useTransfers = () => {
     try {
       await action();
       notifySuccess(done);
-    } catch (err) {
-      // fetch throws a TypeError when it cannot reach the server; other errors were shown already
-      if (err instanceof TypeError) notifyError(new Error('No connection to the server. Please try again.'));
-      throw err;
     } finally {
       await refresh();
     }

@@ -32,12 +32,12 @@ const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode }> = 
   </button>
 );
 
-/** Selling stops when the numbers run out, and only support can add a range, so say it early. */
+/** Only support can add a range, so say early that the numbers run out. */
 const numbersWarning = (series: BranchSeries | null, rows: TerminalRow[]): string | null => {
   // terminals that all count by themselves show their own numbers on their cards
   if (rows.length > 0 && rows.every((r) => r.terminal.orSeries)) return null;
   if (!series) return 'This branch has no invoice numbers yet, so it cannot sell. Ask Steward support to set its series.';
-  if (series.remaining === 0) return 'All invoice numbers of this branch are used, so it cannot sell. Ask Steward support for a new range.';
+  if (series.remaining === 0) return 'All invoice numbers of this branch are used, so each sale needs a manual invoice. Ask Steward support for a new range.';
   if (isLow(series.remaining)) return `Only ${series.remaining.toLocaleString()} invoice numbers are left. Ask Steward support to add a new range before they run out.`;
   return null;
 };
