@@ -8,18 +8,10 @@ interface TransactionDetailProps {
 const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) => {
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-ink-primary">
-          Transaction Details
-          {transaction.status === 'voided' && (
-            <span className="ml-2 align-middle text-xs px-2 py-1 rounded bg-error/10 text-error">Voided</span>
-          )}
-        </h3>
-        <span className="text-sm text-ink-muted">
-          {new Date(transaction.timestamp).toLocaleString()}
-        </span>
-      </div>
       <p className="text-sm text-ink-secondary mb-4">
+        {new Date(transaction.timestamp).toLocaleString()}
+        {transaction.status === 'voided' && <span className="ml-2 rounded bg-error/10 px-2 py-1 text-xs text-error">Voided</span>}
+        <br />
         Branch: {transaction.branchName}
         {transaction.employeeName ? (
           <>
@@ -45,22 +37,22 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
         <table className="w-full text-base">
           <thead>
             <tr className="bg-canvas border-b border-line">
-              <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Item</th>
-              <th className="py-3 text-left font-semibold text-ink-muted">SKU</th>
-              <th className="py-3 text-left font-semibold text-ink-muted">Qty</th>
-              <th className="py-3 text-left font-semibold text-ink-muted">Unit Price</th>
-              {transaction.vatRemoved > 0 && <th className="py-3 text-left font-semibold text-ink-muted">Less VAT</th>}
+              <th className="py-3 pl-4 pr-3 text-left font-semibold text-ink-muted">Item</th>
+              <th className="py-3 pr-3 text-left font-semibold text-ink-muted">SKU</th>
+              <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Qty</th>
+              <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Unit Price</th>
+              {transaction.vatRemoved > 0 && <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Less VAT</th>}
               <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Discount</th>
             </tr>
           </thead>
           <tbody>
             {transaction.items.map((item, i) => (
               <tr key={i} className="border-b border-line last:border-0 hover:bg-canvas transition-colors">
-                <td className="py-3.5 pl-4">{item.productName}</td>
-                <td className="py-3.5">{item.variantSku}</td>
-                <td className="py-3.5">{item.quantity}</td>
-                <td className="py-3.5">{formatAmount(item.unitPrice)}</td>
-                {transaction.vatRemoved > 0 && <td className="py-3.5">{formatAmount(item.vatRemoved)}</td>}
+                <td className="py-3.5 pl-4 pr-3">{item.productName}</td>
+                <td className="py-3.5 pr-3">{item.variantSku}</td>
+                <td className="py-3.5 pr-3">{item.quantity}</td>
+                <td className="py-3.5 pr-3">{formatAmount(item.unitPrice)}</td>
+                {transaction.vatRemoved > 0 && <td className="py-3.5 pr-3">{formatAmount(item.vatRemoved)}</td>}
                 <td className="py-3.5 pr-4">{formatAmount(item.discount)}</td>
               </tr>
             ))}
@@ -80,7 +72,7 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
         </div>
         <div>
           <p className="text-ink-muted">{transaction.discountLabel ?? 'Discounts'}</p>
-          <p className="font-medium text-ink-primary">-{formatAmount(transaction.discountTotal)}</p>
+          <p className="font-medium text-ink-primary">{transaction.discountTotal > 0 && '-'}{formatAmount(transaction.discountTotal)}</p>
         </div>
         {transaction.vatRemoved > 0 && (
           <>
