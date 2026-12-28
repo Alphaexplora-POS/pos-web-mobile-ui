@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useResource, errorMessage } from '../../../shared/hooks/useResource';
+import { useDebounced } from '../../../shared/hooks/useDebounced';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import type { Refund, RefundDraft, Transaction, TransactionDateRange, TransactionFilters } from '../models/transactionTypes';
 import type { Branch } from '../../../shared/models/branchTypes';
@@ -42,7 +43,11 @@ export const useTransactionsViewModel = () => {
   // WEB-01: branch filter ('' = all branches the user can see)
   const [branchId, setBranchId] = useState<string>('');
 
+  const [searchText, setSearchText] = useState<string>('');
+  const search = useDebounced(searchText.trim());
+
   const filters: TransactionFilters = { range, startDate, endDate, branchId };
+  const saleFilters: TransactionFilters = { ...filters, search };
   const paginationOptions = {
     fetchSize: HISTORY_PAGE_SIZE,
     deps: [range, startDate, endDate, branchId],
@@ -50,9 +55,13 @@ export const useTransactionsViewModel = () => {
     showPendingPage: true,
   };
   const txPage = useServerPagination(
-    (page) => fetchTransactionsPage(page, filters, HISTORY_PAGE_SIZE),
+    (page) => fetchTransactionsPage(page, saleFilters, HISTORY_PAGE_SIZE),
     HISTORY_PAGE_SIZE,
-    { ...paginationOptions, queryKey: ['transactions', range, startDate, endDate, branchId, String(HISTORY_PAGE_SIZE)] },
+    {
+      ...paginationOptions,
+      deps: [...paginationOptions.deps, search],
+      queryKey: ['transactions', range, startDate, endDate, branchId, search, String(HISTORY_PAGE_SIZE)],
+    },
   );
   const refundPage = useServerPagination(
     (page) => fetchRefundsPage(page, filters, HISTORY_PAGE_SIZE),
@@ -154,23 +163,23 @@ export const useTransactionsViewModel = () => {
     return returned;
   };
 
-  // Export uses the same date filter as the table (Today / Week / Month / Custom range).
+  // Export uses the same filter as the table (Today / Week / Month / Custom range, or a number that was searched).
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const exportTransactionsCsv = async () => {
-    const rangeError = exportRangeError(filters);
+    const rangeError = exportRangeError(saleFilters);
     if (rangeError) {
       notifyError(new Error(rangeError));
       return;
     }
     setIsExporting(true);
     try {
-      const rows = await fetchAllTransactions(filters, EXPORT_MAX_ROWS);
+      const rows = await fetchAllTransactions(saleFilters, EXPORT_MAX_ROWS);
       if (rows.length === 0) {
-        notifyError(new Error('No transactions to export for this period'));
+        notifyError(new Error(search ? 'No transactions to export with this number' : 'No transactions to export for this period'));
         return;
       }
       const branchName = branches.find((b) => b.id === branchId)?.name;
-      downloadTextFile(transactionsToCsv(rows), transactionsCsvFileName(filters, branchName));
+      downloadTextFile(transactionsToCsv(rows), transactionsCsvFileName(saleFilters, branchName));
       notifySuccess(`Exported ${rows.length} transaction${rows.length === 1 ? '' : 's'}`);
     } catch (err) {
       notifyError(err, 'Export failed');
@@ -187,6 +196,10 @@ export const useTransactionsViewModel = () => {
     applyCustomDateRange,
     branchId,
     setBranchId,
+    searchText,
+    setSearchText,
+    /** What the list on screen was searched for; '' when it follows the dates. */
+    search,
     branches,
     waitingRefunds,
     waitingLoading: waitingQuery.isPending,

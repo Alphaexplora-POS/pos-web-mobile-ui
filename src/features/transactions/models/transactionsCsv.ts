@@ -91,7 +91,7 @@ const addMonths = (ymd: string, months: number): string => {
 // Today / Week / Month are always within the limit; a custom range may span at most
 // EXPORT_MAX_MONTHS months (e.g. Oct 1 – Nov 30 is fine, Oct 1 – Dec 1 is not).
 export const exportRangeError = (filters: TransactionFilters): string | null => {
-  if (filters.range !== 'custom' || !filters.startDate || !filters.endDate) return null;
+  if (filters.search || filters.range !== 'custom' || !filters.startDate || !filters.endDate) return null;
   if (filters.endDate >= addMonths(filters.startDate, EXPORT_MAX_MONTHS)) {
     return `Export up to ${EXPORT_MAX_MONTHS} months at a time. Choose a shorter date range.`;
   }
@@ -108,6 +108,7 @@ const slug = (text: string): string =>
 // with a branch selected, transactions_main-branch_week_2026-12-09.csv
 export const transactionsCsvFileName = (filters: TransactionFilters, branchName?: string): string => {
   const branchPart = filters.branchId && branchName ? `_${slug(branchName) || 'branch'}` : '';
+  if (filters.search) return `transactions${branchPart}_search-${slug(filters.search) || 'number'}_${todayInBusinessTimeZone()}.csv`;
   return filters.range === 'custom'
     ? `transactions${branchPart}_${filters.startDate || 'start'}_to_${filters.endDate || 'end'}.csv`
     : `transactions${branchPart}_${filters.range}_${todayInBusinessTimeZone()}.csv`;

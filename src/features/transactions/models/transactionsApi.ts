@@ -186,7 +186,7 @@ export const fetchTransactionsPage = async (
   filters: TransactionFilters,
   limit: number = SERVER_PAGE_SIZE,
 ): Promise<ServerPage<Transaction>> => {
-  const params = new URLSearchParams(daysParams(filters));
+  const params = new URLSearchParams(filters.search ? { search: filters.search } : daysParams(filters));
   if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
   params.set('page', String(page));
   params.set('limit', String(limit));

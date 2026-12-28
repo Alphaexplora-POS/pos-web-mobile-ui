@@ -101,7 +101,8 @@ const Transactions: React.FC = () => {
 
   const selectedTx = txPage.items.find((t) => t.id === selectedTxId);
 
-  const loading = (txPage.loading || refundPage.loading) && txPage.totalCount === 0 && refundPage.totalCount === 0;
+  // while searching, the box stays on the page so typing goes on
+  const loading = !vm.searchText && (txPage.loading || refundPage.loading) && txPage.totalCount === 0 && refundPage.totalCount === 0;
 
   if (loading) return <TransactionsSkeleton />;
   const loadError = vm.error ?? (activeTab === 'history' ? txPage.error : refundPage.error);
@@ -200,12 +201,24 @@ const Transactions: React.FC = () => {
                 Export CSV
               </LoadingButton>
             </div>
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <input
+                type="search"
+                value={vm.searchText}
+                onChange={(e) => vm.setSearchText(e.target.value)}
+                maxLength={50}
+                placeholder="Invoice or PR number"
+                aria-label="Search by invoice or PR number"
+                className="w-72 max-w-full rounded-md border border-line bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none"
+              />
+              {vm.searchText.trim() && <p role="status" className="text-sm text-ink-muted">Searching all days</p>}
+            </div>
             <ViewportTable>
               <div className="flex-1 overflow-x-auto" aria-busy={txPage.pageLoading}>
                 {txPage.loading || txPage.pageLoading ? (
                   <TableLoadingState columns={8} />
                 ) : txPage.items.length === 0 ? (
-                  <TableEmptyState message="No transactions in this period" />
+                  <TableEmptyState message={vm.search ? 'No transaction has this number' : 'No transactions in this period'} />
                 ) : (
                 <table className="w-full text-sm">
                   <thead>
