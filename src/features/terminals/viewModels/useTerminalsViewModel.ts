@@ -36,7 +36,7 @@ export interface TerminalRow {
 
 export const useTerminalsViewModel = () => {
   const { session } = useAuth();
-  const { isTenantWide } = useRole();
+  const { isTenantWide, isOwner } = useRole();
   const queryClient = useQueryClient();
 
   const branches = useResource('/identity/branches', fetchBranches);
@@ -125,6 +125,7 @@ export const useTerminalsViewModel = () => {
   return {
     branches: branches.data ?? [],
     isTenantWide,
+    isOwner,
     branchId,
     branchName: branches.data?.find((b) => b.id === branchId)?.name ?? '',
     businessName: session?.tenantName ?? '',

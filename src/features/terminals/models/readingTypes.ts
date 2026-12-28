@@ -169,9 +169,16 @@ export interface EndOfDaySettings {
   nextDayCutoff: string | null;
   nextDayCutoffFrom: string | null;
   cashVarianceLimit: number;
+  /** Opening hours as "HH:mm", both or none. They only inform; nothing is blocked. */
+  opensAt: string | null;
+  closesAt: string | null;
+  /** Off: the tablet has no inventory screen, and stock can only be changed in the back office. */
+  tabletInventory: boolean;
+  /** On: cashiers do not see sales totals or expected cash on the tablet. */
+  hideCashierTotals: boolean;
 }
 
-export interface EndOfDayPatch {
-  dayCutoff?: string;
-  cashVarianceLimit?: number;
-}
+/** Only an owner may send the last two. */
+export type EndOfDayPatch = Partial<
+  Pick<EndOfDaySettings, 'dayCutoff' | 'cashVarianceLimit' | 'opensAt' | 'closesAt' | 'tabletInventory' | 'hideCashierTotals'>
+>;

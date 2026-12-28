@@ -116,6 +116,18 @@ const Terminals: React.FC = () => {
             <span>
               Cash difference that needs a note: <span className="font-medium text-ink-primary">{formatMoney(endOfDay.cashVarianceLimit)}</span>
             </span>
+            <span>
+              Opening hours:{' '}
+              <span className="font-medium text-ink-primary">
+                {endOfDay.opensAt && endOfDay.closesAt ? `${formatCutoff(endOfDay.opensAt)} to ${formatCutoff(endOfDay.closesAt)}` : 'not set'}
+              </span>
+            </span>
+            <span>
+              Inventory on the tablet: <span className="font-medium text-ink-primary">{endOfDay.tabletInventory ? 'on' : 'off'}</span>
+            </span>
+            <span>
+              Totals for cashiers: <span className="font-medium text-ink-primary">{endOfDay.hideCashierTotals ? 'hidden' : 'shown'}</span>
+            </span>
             {vm.isTenantWide && <RowButton onClick={() => setDialog({ kind: 'settings' })}>Change</RowButton>}
           </div>
         )}
@@ -245,8 +257,8 @@ const Terminals: React.FC = () => {
         </Modal>
       )}
       {dialog?.kind === 'settings' && endOfDay && (
-        <Modal title={`End of day: ${vm.branchName}`} onClose={close} size="sm">
-          <EndOfDaySettingsForm settings={endOfDay} onClose={close} onSubmit={vm.saveEndOfDay} />
+        <Modal title={`Branch settings: ${vm.branchName}`} onClose={close}>
+          <EndOfDaySettingsForm settings={endOfDay} isOwner={vm.isOwner} onClose={close} onSubmit={vm.saveEndOfDay} />
         </Modal>
       )}
       {dialog?.kind === 'day' && (
