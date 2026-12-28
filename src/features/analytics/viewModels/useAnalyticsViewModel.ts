@@ -8,12 +8,11 @@ import {
   discountMix,
   manilaToday,
   rangeError,
-  rangeForPreset,
   rangeLabel,
   trendView,
 } from '../models/reportDerive';
 import { buildReportCsv } from '../models/reportExport';
-import type { DateRange, RangePreset, ReportDashboard, Summary } from '../models/reportTypes';
+import type { DateRange, RangePreset, ReportDashboard, ReportDays, Summary } from '../models/reportTypes';
 
 const messageOf = (err: unknown, fallback: string): string => (err instanceof Error ? err.message : fallback);
 
@@ -26,9 +25,8 @@ export const useAnalyticsViewModel = (tenantWide: boolean) => {
   const [custom, setCustom] = useState<DateRange>({ from: '', to: '' });
   const [branchId, setBranchId] = useState('');
 
-  const today = manilaToday();
-  const range = preset === 'custom' ? custom : rangeForPreset(preset, today);
-  const rangeProblem = preset === 'custom' ? rangeError(custom, today) : null;
+  const days: ReportDays = preset === 'custom' ? custom : { period: preset };
+  const rangeProblem = preset === 'custom' ? rangeError(custom, manilaToday()) : null;
   const ready = rangeProblem === null;
 
   const branches = useQuery({
@@ -39,8 +37,8 @@ export const useAnalyticsViewModel = (tenantWide: boolean) => {
   });
 
   const dashboard = useQuery<ReportDashboard>({
-    queryKey: ['analytics', 'dashboard', range.from, range.to, branchId],
-    queryFn: () => fetchReportDashboard({ ...range, branchId }),
+    queryKey: ['analytics', 'dashboard', days, branchId],
+    queryFn: () => fetchReportDashboard({ days, branchId }),
     enabled: ready,
     staleTime: 30_000,
     refetchInterval: 90_000,
@@ -49,8 +47,8 @@ export const useAnalyticsViewModel = (tenantWide: boolean) => {
 
   // The "today" card is always today, whatever range is selected.
   const todayQuery = useQuery<Summary>({
-    queryKey: ['analytics', 'today', today, branchId],
-    queryFn: () => fetchReportSummary({ from: today, to: today, branchId }),
+    queryKey: ['analytics', 'today', branchId],
+    queryFn: () => fetchReportSummary({ days: { period: 'today' }, branchId }),
     staleTime: 30_000,
     refetchInterval: 90_000,
     placeholderData: (prev) => prev,
@@ -67,7 +65,7 @@ export const useAnalyticsViewModel = (tenantWide: boolean) => {
     };
   }, [data]);
 
-  const label = rangeLabel(preset, range);
+  const label = rangeLabel(preset, custom);
 
   return {
     data,
@@ -82,7 +80,6 @@ export const useAnalyticsViewModel = (tenantWide: boolean) => {
     ...derived,
     preset,
     setPreset,
-    range,
     custom,
     setCustom,
     rangeProblem,

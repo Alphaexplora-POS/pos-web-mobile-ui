@@ -136,3 +136,6 @@ export interface ReportDashboard {
 }
 
 export type RangePreset = 'today' | 'month' | '14d' | 'custom';
+
+/** The days to report on. A period ends "today", which the server works out for each branch from its cut-off time. */
+export type ReportDays = { period: Exclude<RangePreset, 'custom'> } | DateRange;

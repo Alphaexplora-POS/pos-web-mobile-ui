@@ -10,26 +10,14 @@ import type {
 
 // Pure helpers: no React, no network.
 
-/** Today's date in Manila, as YYYY-MM-DD (the backend books every sale on a Manila day). */
+/** The calendar date in Manila, YYYY-MM-DD. No business day is later; which one it is now, only the server knows. */
 export const manilaToday = (now: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-
-const shiftDay = (day: string, delta: number): string => {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-};
 
 export const daysBetween = (from: string, to: string): number =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 
 export const MAX_RANGE_DAYS = 366;
-
-export const rangeForPreset = (preset: Exclude<RangePreset, 'custom'>, today: string): DateRange => {
-  if (preset === 'today') return { from: today, to: today };
-  if (preset === 'month') return { from: `${today.slice(0, 7)}-01`, to: today };
-  return { from: shiftDay(today, -13), to: today };
-};
 
 /** Why a custom range can't be used, or null when it can. */
 export const rangeError = (r: DateRange, today: string): string | null => {

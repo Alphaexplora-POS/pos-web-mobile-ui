@@ -118,7 +118,7 @@ const Analytics: React.FC = () => {
 
             <BranchTable
               branches={data.branches.branches}
-              lastDayLabel={vm.range.to === data.summary.range.to && vm.preset !== 'custom' ? 'Today' : data.summary.range.to}
+              lastDayLabel={vm.preset !== 'custom' ? 'Today' : data.summary.range.to}
             />
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">

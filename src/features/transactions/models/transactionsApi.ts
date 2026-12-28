@@ -177,61 +177,16 @@ const toSession = (raw: RawSession): PosSession => ({
   status: raw.status === 'closed' ? 'closed' : 'open',
 });
 
-const BUSINESS_HOURS_AHEAD = 8; // Asia/Manila (UTC+8, no DST) - matches BusinessZone on the POS app
-
-/** Wall-clock "now" in the business zone, carried on a fake UTC date. */
-const businessNow = (): Date => new Date(Date.now() + BUSINESS_HOURS_AHEAD * 3_600_000);
-
-/** Business-day start/end as true UTC instants, independent of the browser's timezone. */
-const businessDayBounds = (d: Date): { start: Date; end: Date } => {
-  const y = d.getUTCFullYear();
-  const m = d.getUTCMonth();
-  const day = d.getUTCDate();
-  const shift = -BUSINESS_HOURS_AHEAD * 3_600_000;
-  return {
-    start: new Date(Date.UTC(y, m, day) + shift),
-    end: new Date(Date.UTC(y, m, day, 23, 59, 59, 999) + shift),
-  };
-};
-
-const dayBoundsFromString = (date: string): { start: Date; end: Date } => {
-  const [y, m, d] = date.split('-').map(Number);
-  return businessDayBounds(new Date(Date.UTC(y, m - 1, d)));
-};
-
-const buildDateRange = (filters: TransactionFilters): { dateFrom?: string; dateTo?: string } => {
-  const now = businessNow();
-  if (filters.range === 'today') {
-    const b = businessDayBounds(now);
-    return { dateFrom: b.start.toISOString(), dateTo: b.end.toISOString() };
-  }
-  if (filters.range === 'week') {
-    const week = new Date(now);
-    week.setUTCDate(week.getUTCDate() - 6);
-    const from = businessDayBounds(week);
-    const to = businessDayBounds(now);
-    return { dateFrom: from.start.toISOString(), dateTo: to.end.toISOString() };
-  }
-  if (filters.range === 'month') {
-    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const from = businessDayBounds(monthStart);
-    const to = businessDayBounds(now);
-    return { dateFrom: from.start.toISOString(), dateTo: to.end.toISOString() };
-  }
-  const from = filters.startDate ? dayBoundsFromString(filters.startDate).start.toISOString() : undefined;
-  const to = filters.endDate ? dayBoundsFromString(filters.endDate).end.toISOString() : undefined;
-  return { dateFrom: from, dateTo: to };
-};
+/** Today, week and month end on each branch's own business day, which only the server knows. Picked dates are business days too. */
+const daysParams = ({ range, startDate, endDate }: TransactionFilters): Record<string, string> =>
+  range === 'custom' ? { ...(startDate && { date_from: startDate }), ...(endDate && { date_to: endDate }) } : { period: range };
 
 export const fetchTransactionsPage = async (
   page: number,
   filters: TransactionFilters,
   limit: number = SERVER_PAGE_SIZE,
 ): Promise<ServerPage<Transaction>> => {
-  const { dateFrom, dateTo } = buildDateRange(filters);
-  const params = new URLSearchParams();
-  if (dateFrom) params.set('date_from', dateFrom);
-  if (dateTo) params.set('date_to', dateTo);
+  const params = new URLSearchParams(daysParams(filters));
   if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
   params.set('page', String(page));
   params.set('limit', String(limit));
@@ -286,10 +241,7 @@ export const fetchRefundsPage = async (
   filters: TransactionFilters,
   limit: number = SERVER_PAGE_SIZE,
 ): Promise<ServerPage<Refund>> => {
-  const { dateFrom, dateTo } = buildDateRange(filters);
-  const params = new URLSearchParams();
-  if (dateFrom) params.set('date_from', dateFrom);
-  if (dateTo) params.set('date_to', dateTo);
+  const params = new URLSearchParams(daysParams(filters));
   if (filters.branchId) params.set('branch_id', filters.branchId); // WEB-01 / POS-BE-04
   params.set('page', String(page));
   params.set('limit', String(limit));
