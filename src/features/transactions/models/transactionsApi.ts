@@ -1,4 +1,4 @@
-import type { CreateRefundInput, CreateSaleInput, PaymentLine, PosSession, Prescription, Refund, RefundStatus, SessionSummary, Transaction, TransactionFilters } from './transactionTypes';
+import type { CreateRefundInput, CreateSaleInput, PaymentLine, PosSession, Prescription, Refund, RefundKind, RefundStatus, SessionSummary, Transaction, TransactionFilters } from './transactionTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
 
@@ -57,6 +57,7 @@ interface RawTransaction {
   items: RawTransactionItem[];
   payments: RawPayment[];
   discounts?: RawDiscount[];
+  returnNumber?: string | null;
 }
 
 interface RawRefund {
@@ -64,16 +65,23 @@ interface RawRefund {
   transactionId: string;
   branchId: string;
   saleNumber?: string | null;
-  salePayments?: { paymentMethodName: string }[];
+  salePayments?: RawPayment[];
+  kind?: RefundKind;
+  returnNumber?: string | null;
+  returnTerminalId?: string | null;
   refundAmount: string | number;
+  vatableAmount?: string | number;
+  vatAmount?: string | number;
+  vatExemptAmount?: string | number;
   reasonLabel: string | null;
   notes?: string | null;
   initiatedByName?: string | null;
   approvedByName?: string | null;
   createdAt: string;
+  completedAt?: string | null;
   status: string;
-  items?: { transactionItemId: string; productName: string; quantity: number; restock: boolean }[];
-  payments?: { paymentMethodName: string; referenceNumber?: string | null }[];
+  items?: { transactionItemId: string; productName: string; variantLabel: string; quantity: number; lineTotal: string | number; restock: boolean }[];
+  payments?: RawPayment[];
 }
 
 interface RawSession {
@@ -131,6 +139,7 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
   total: num(raw.totalAmount),
   timestamp: raw.createdAt,
   issuedAt: raw.issuedAt ?? undefined,
+  returnNumber: raw.returnNumber ?? undefined,
 });
 
 const toRefund = (raw: RawRefund): Refund => ({
@@ -138,16 +147,23 @@ const toRefund = (raw: RawRefund): Refund => ({
   transactionId: raw.transactionId,
   branchId: raw.branchId,
   saleNumber: raw.saleNumber ?? '',
-  salePaidWith: (raw.salePayments ?? []).map((p) => p.paymentMethodName),
+  salePayments: (raw.salePayments ?? []).map(toPayment),
+  kind: raw.kind ?? 'refund',
+  returnNumber: raw.returnNumber ?? '',
+  terminalId: raw.returnTerminalId ?? '',
   amount: num(raw.refundAmount),
+  vatableAmount: num(raw.vatableAmount ?? 0),
+  vatAmount: num(raw.vatAmount ?? 0),
+  vatExemptAmount: num(raw.vatExemptAmount ?? 0),
   reason: raw.reasonLabel ?? '',
   notes: raw.notes ?? '',
   requestedBy: raw.initiatedByName ?? '',
   approvedBy: raw.approvedByName ?? '',
-  paidOut: (raw.payments ?? []).map((p) => p.paymentMethodName + (p.referenceNumber ? ` (${p.referenceNumber})` : '')).join(', '),
+  payments: (raw.payments ?? []).map(toPayment),
   createdAt: raw.createdAt,
+  completedAt: raw.completedAt ?? '',
   status: raw.status as RefundStatus,
-  items: raw.items ?? [],
+  items: (raw.items ?? []).map(({ lineTotal, ...item }) => ({ ...item, amount: num(lineTotal) })),
 });
 
 const toSession = (raw: RawSession): PosSession => ({
@@ -327,12 +343,21 @@ export const denyRefund = async (id: string, approvedBy: string, approvedByName:
   invalidateTransactionsCache();
 };
 
-export const completeRefund = async (id: string, paymentMethodId: string, paymentMethodName: string, amount: number, referenceNumber?: string): Promise<void> => {
-  await apiRequest<unknown>(`/refund/refunds/${id}/complete`, {
+export interface Payout {
+  paymentMethodId: string;
+  paymentMethodName: string;
+  amount: number;
+  referenceNumber?: string;
+}
+
+/** Ends an approved refund, which gives it its return number. A return without money has no payout. */
+export const completeRefund = async (id: string, payout?: Payout): Promise<Refund> => {
+  const data = await apiRequest<RawRefund>(`/refund/refunds/${id}/complete`, {
     method: 'PATCH',
-    body: JSON.stringify({ paymentMethodId, paymentMethodName, amount, referenceNumber: referenceNumber || undefined }),
+    body: JSON.stringify(payout ?? {}),
   });
   invalidateTransactionsCache();
+  return toRefund(data);
 };
 
 export const createSale = async (input: CreateSaleInput): Promise<Transaction> => {

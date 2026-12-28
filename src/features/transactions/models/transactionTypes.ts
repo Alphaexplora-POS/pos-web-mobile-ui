@@ -54,6 +54,8 @@ export interface Transaction {
   timestamp: string;
   /** The date and time printed on the invoice. */
   issuedAt?: string;
+  /** Only on an exchange: the return whose items paid for it. */
+  returnNumber?: string;
 }
 
 /** Kept for a sale with medicine that needs a prescription. */
@@ -73,10 +75,16 @@ export interface Prescription {
 
 export type RefundStatus = 'pending_approval' | 'approved' | 'denied' | 'completed';
 
+/** Money back, other items instead, or the items come back without money. */
+export type RefundKind = 'refund' | 'exchange' | 'return_only';
+
 export interface RefundItem {
   transactionItemId: string;
   productName: string;
+  variantLabel: string;
   quantity: number;
+  /** What was given back for this line. */
+  amount: number;
   restock: boolean;
 }
 
@@ -86,16 +94,26 @@ export interface Refund {
   branchId: string;
   /** Invoice number of the sale, or its manual invoice or PR number. */
   saleNumber: string;
-  /** Names of the methods the sale was paid with. */
-  salePaidWith: string[];
+  /** How the sale was paid. */
+  salePayments: PaymentLine[];
+  kind: RefundKind;
+  /** RET-000001, per terminal. Empty until it is completed, and on older refunds. */
+  returnNumber: string;
+  /** The terminal that gave the return number. */
+  terminalId: string;
   amount: number;
+  /** The parts of the amount. All 0 when the sale is from before its VAT was saved. */
+  vatableAmount: number;
+  vatAmount: number;
+  vatExemptAmount: number;
   reason: string;
   notes: string;
   requestedBy: string;
   approvedBy: string;
-  /** e.g. 'Cash' or 'GCash (REF-1)'; empty until it is paid out. */
-  paidOut: string;
+  /** How the money was given back; none until then. */
+  payments: PaymentLine[];
   createdAt: string;
+  completedAt: string;
   status: RefundStatus;
   items: RefundItem[];
 }
@@ -103,6 +121,8 @@ export interface Refund {
 /** The server works out every amount from the original sale. */
 export interface RefundDraft {
   clientId: string;
+  /** An exchange is only done on the tablet. */
+  kind: Exclude<RefundKind, 'exchange'>;
   refundType: 'full' | 'partial';
   reasonId: string;
   notes?: string;

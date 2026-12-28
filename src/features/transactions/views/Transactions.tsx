@@ -8,7 +8,8 @@ import TransactionDetail from './TransactionDetail';
 import RefundForm from './RefundForm';
 import WaitingRefunds from './WaitingRefunds';
 import PrescriptionList from './PrescriptionList';
-import { REFUND_STATUS } from './refundStatus';
+import RefundHistory from './RefundHistory';
+import ReturnSlipDialog, { type SlipOfRefund } from './ReturnSlipDialog';
 import PageLayout from '../../../shared/components/PageLayout';
 import Modal from '../../../shared/components/Modal';
 import { TransactionsSkeleton } from '../../../shared/components/Skeletons';
@@ -95,6 +96,7 @@ const Transactions: React.FC = () => {
   // Owner and area manager can start a refund here. Branch managers approve what their cashiers ask for.
   const { isTenantWide: isOwner, isPharmacy } = useRole();
   const { txPage, refundPage } = vm;
+  const [slip, setSlip] = useState<SlipOfRefund | null>(null);
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useUrlSection<'history' | 'refunds' | 'prescriptions'>(
     'tab',
@@ -287,8 +289,9 @@ const Transactions: React.FC = () => {
                   sale={selectedTx}
                   reasonCodes={vm.refundReasons}
                   onSubmit={async (draft) => {
-                    await vm.refundSale(selectedTx, draft);
+                    const returned = await vm.refundSale(selectedTx, draft);
                     setSelectedTxId(null);
+                    if (returned) setSlip({ refund: returned, reprint: false });
                     setActiveTab('refunds');
                   }}
                 />
@@ -305,66 +308,13 @@ const Transactions: React.FC = () => {
           branchNames={new Map(vm.branches.map((b) => [b.id, b.name]))}
           paymentMethods={vm.paymentMethods}
           onDecide={vm.decideRefund}
-          onPay={vm.payRefund}
+          onComplete={async (refund) => setSlip({ refund: await vm.completeReturn(refund), reprint: false })}
+          onPay={async (...payout) => setSlip({ refund: await vm.payRefund(...payout), reprint: false })}
         />
-        <div className="bg-white rounded-lg border border-line p-6">
-          <h2 className="text-lg font-semibold text-ink-primary mb-4">All refunds in this period</h2>
-          <ViewportTable>
-            <div className="flex-1 overflow-x-auto" aria-busy={refundPage.pageLoading}>
-              {refundPage.loading || refundPage.pageLoading ? (
-                <TableLoadingState columns={8} />
-              ) : refundPage.items.length === 0 ? (
-                  <TableEmptyState message="No refunds in this period" />
-                ) : (
-              <table className="w-full text-base">
-                <thead>
-                  <tr className="bg-canvas border-b border-line">
-                    <th className="py-3 pl-4 pr-4 text-left font-semibold text-ink-muted">Invoice No.</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Items</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Amount</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Reason</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Asked by</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Approved by</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Status</th>
-                    <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {refundPage.items.map((r) => (
-                    <tr key={r.id} className="border-b border-line last:border-0 hover:bg-canvas transition-colors align-top">
-                      <td className="py-3.5 pl-4 pr-4 text-ink-secondary">{r.saleNumber || '—'}</td>
-                      <td className="py-3.5 pr-4 text-ink-secondary">{r.items.map((i) => `${i.quantity} × ${i.productName}`).join(', ')}</td>
-                      <td className="py-3.5 pr-4 font-semibold text-ink-primary whitespace-nowrap">{formatAmount(r.amount)}</td>
-                      <td className="py-3.5 pr-4 text-ink-secondary">{r.reason || '—'}</td>
-                      <td className="py-3.5 pr-4 text-ink-secondary">{r.requestedBy || '—'}</td>
-                      <td className="py-3.5 pr-4 text-ink-secondary">{(r.status !== 'denied' && r.approvedBy) || '—'}</td>
-                      <td className="py-3.5 pr-4">
-                        <span className={`whitespace-nowrap rounded px-3 py-1 text-sm ${REFUND_STATUS[r.status].chip}`}>
-                          {REFUND_STATUS[r.status].label}{r.paidOut ? ` · ${r.paidOut}` : ''}
-                        </span>
-                      </td>
-                      <td className="py-3.5 pr-4 text-ink-secondary">{new Date(r.createdAt).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              )}
-            </div>
-            {refundPage.totalCount > 0 && (
-              <Pagination
-                page={refundPage.page}
-                totalPages={refundPage.totalPages}
-                onPageChange={refundPage.goToPage}
-                totalCount={refundPage.totalCount}
-                pageStart={refundPage.pageStart}
-                pageEnd={refundPage.pageEnd}
-                loading={refundPage.pageLoading}
-              />
-            )}
-            </ViewportTable>
-        </div>
+        <RefundHistory page={refundPage} onSlip={(refund) => setSlip({ refund, reprint: true })} />
         </div>
       )}
+      {slip && <ReturnSlipDialog {...slip} onClose={() => setSlip(null)} />}
     </PageLayout>
   );
 };

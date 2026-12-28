@@ -35,6 +35,11 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
             {' · '}PR No.: <span className="font-medium text-ink-primary">{transaction.prNumber}</span>
           </>
         ) : null}
+        {transaction.returnNumber ? (
+          <>
+            {' · '}Exchange for return: <span className="font-medium text-ink-primary">{transaction.returnNumber}</span>
+          </>
+        ) : null}
       </p>
       <div className="flex-1 overflow-x-auto">
         <table className="w-full text-base">

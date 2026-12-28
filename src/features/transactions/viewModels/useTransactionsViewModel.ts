@@ -94,8 +94,12 @@ export const useTransactionsViewModel = () => {
     await Promise.all([waitingQuery.refetch(), refundPage.reset()]);
   };
 
-  /** Owner or area manager: asking for it is also approving it. The payout comes after. */
-  const refundSale = async (tx: Transaction, draft: RefundDraft) => {
+  /**
+   * Owner or area manager: asking for it is also approving it. The payout comes after. A return without money has no
+   * payout, so it is completed at once and given back for its slip.
+   */
+  const refundSale = async (tx: Transaction, draft: RefundDraft): Promise<Refund | null> => {
+    const returnOnly = draft.kind === 'return_only';
     const reason = refundReasons.find(({ id }) => id === draft.reasonId);
     if (!reason) throw new Error('Select a reason');
     const saved = await createRefund({
@@ -109,26 +113,45 @@ export const useTransactionsViewModel = () => {
       initiatedByName: userName,
       reasonLabel: reason.name,
     });
+    let returned: Refund | null = null;
     try {
       if (saved.status === 'pending_approval') await approveRefund(saved.id, session?.userId ?? '', userName);
-      notifySuccess('Refund approved. Next: pay the customer.');
+      if (returnOnly && saved.status !== 'completed') returned = await completeRefund(saved.id);
+      notifySuccess(returnOnly ? 'Return completed' : 'Refund approved. Next: pay the customer.');
     } catch (err) {
       // It is saved, so it waits in the list; sending the form again would not help.
-      notifyError(new Error(`The refund is saved but not approved yet. ${err instanceof Error ? err.message : ''}`.trim()));
+      const what = returnOnly ? 'The return is saved but not completed yet.' : 'The refund is saved but not approved yet.';
+      notifyError(new Error(`${what} ${err instanceof Error ? err.message : ''}`.trim()));
     }
     await reloadRefunds();
+    return returned;
   };
 
   const decideRefund = async (refund: Refund, approve: boolean) => {
     await (approve ? approveRefund : denyRefund)(refund.id, session?.userId ?? '', userName);
-    notifySuccess(approve ? 'Refund approved' : 'Refund denied');
+    const what = refund.kind === 'return_only' ? 'Return' : 'Refund';
+    notifySuccess(approve ? `${what} approved` : `${what} denied`);
     await reloadRefunds();
   };
 
-  const payRefund = async (refund: Refund, method: PaymentMethod, referenceNumber: string) => {
-    await completeRefund(refund.id, method.id, method.name, refund.amount, referenceNumber);
+  const payRefund = async (refund: Refund, method: PaymentMethod, referenceNumber: string): Promise<Refund> => {
+    const paid = await completeRefund(refund.id, {
+      paymentMethodId: method.id,
+      paymentMethodName: method.name,
+      amount: refund.amount,
+      referenceNumber: referenceNumber || undefined,
+    });
     notifySuccess('Refund paid');
     await reloadRefunds();
+    return paid;
+  };
+
+  /** The items are back and no money is given. */
+  const completeReturn = async (refund: Refund): Promise<Refund> => {
+    const returned = await completeRefund(refund.id);
+    notifySuccess('Return completed');
+    await reloadRefunds();
+    return returned;
   };
 
   // Export uses the same date filter as the table (Today / Week / Month / Custom range).
@@ -178,6 +201,7 @@ export const useTransactionsViewModel = () => {
     refundSale,
     decideRefund,
     payRefund,
+    completeReturn,
     isExporting,
     exportTransactionsCsv,
   };
