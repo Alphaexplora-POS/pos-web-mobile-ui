@@ -30,7 +30,7 @@ const ChangeTypeModal: React.FC<ChangeTypeModalProps> = ({ business, onSave, onC
       <form className="space-y-4" onSubmit={submit}>
         <p className="text-sm text-ink-secondary">
           Only to correct a wrong choice at sign-up. Products, stock and sales stay as they are, but the store will see
-          different screens, for example expiry dates and prescriptions in a pharmacy.
+          different screens, for example expiry dates in a pharmacy.
         </p>
         <div>
           <span className="block text-sm text-ink-secondary">Business type</span>
