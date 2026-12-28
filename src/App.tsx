@@ -28,6 +28,7 @@ const AnalyticsSync = lazy(pageLoaders['/super-admin/analytics-sync']);
 const Branches = lazy(pageLoaders['/branches']);
 const Products = lazy(pageLoaders['/products']);
 const GlobalInventory = lazy(pageLoaders['/inventory']);
+const Transfers = lazy(pageLoaders['/transfers']);
 const Transactions = lazy(pageLoaders['/transactions']);
 const Analytics = lazy(pageLoaders['/analytics']);
 const Terminals = lazy(pageLoaders['/terminals']);
@@ -129,6 +130,16 @@ const AdminApp: React.FC = () => {
                 <WithSkeleton fallback={<InventorySkeleton title="Global Inventory" />}>
                   <GlobalInventory />
                 </WithSkeleton>
+              </ProtectedLayout>
+            }
+          />
+          <Route
+            path="/transfers"
+            element={
+              <ProtectedLayout roles={ALL_ROLES}>
+                <Suspense fallback={null}>
+                  <Transfers />
+                </Suspense>
               </ProtectedLayout>
             }
           />

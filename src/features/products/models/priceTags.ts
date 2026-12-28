@@ -1,4 +1,5 @@
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
+import { escapeHtml } from '../../../shared/utils/printHtml';
 import { code128, QUIET } from './code128';
 import { variantName } from './productTypes';
 import type { Product, ProductVariant } from './productTypes';
@@ -31,9 +32,6 @@ const bars = (code: string) => {
 
 /** False when the code is too long, or has letters a barcode cannot hold. */
 export const fitsOnTag = (variant: ProductVariant): boolean => bars(tagCode(variant)) !== null;
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const barcodeSvg = (code: string): string => {
   const drawn = bars(code);

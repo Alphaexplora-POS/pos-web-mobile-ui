@@ -7,6 +7,8 @@ import type {
   ProductAttribute,
   ProductVariant,
   Promotion,
+  SkuFilters,
+  SkuRow,
 } from './productTypes';
 import { apiRequest, invalidateCache, getCache } from '../../../shared/models/apiClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
@@ -270,6 +272,19 @@ export const fetchVariants = async (productId: string): Promise<ProductVariant[]
     DETAIL_CACHE_OPTIONS,
   );
   return (Array.isArray(data) ? data : data.data ?? []).map(toVariant);
+};
+
+/** One row per SKU, sorted by product. */
+export const fetchSkusPage = async (
+  page: number,
+  filters: SkuFilters,
+  limit: number = SERVER_PAGE_SIZE,
+): Promise<ServerPage<SkuRow>> => {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit), status: filters.status });
+  if (filters.search) params.set('search', filters.search);
+  if (filters.categoryId) params.set('categoryId', filters.categoryId);
+  if (filters.branchId) params.set('branchId', filters.branchId);
+  return toServerPage<SkuRow>(await apiRequest<{ variants: SkuRow[] }>(`/catalog/variants?${params.toString()}`), 'variants');
 };
 
 export const createVariant = async (productId: string, input: CreateVariantInput & { branchId: string }): Promise<ProductVariant> => {

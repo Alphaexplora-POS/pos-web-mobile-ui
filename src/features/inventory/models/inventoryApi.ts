@@ -65,7 +65,6 @@ interface RawAuditLog {
   batches?: { batchNumber: string; expiryDate: string }[] | null;
   branch_name?: string | null;
   product_name?: string | null;
-  variantLabel?: string | null;
   size?: string | null;
   color?: string | null;
   referenceType?: string | null;
@@ -100,7 +99,7 @@ const REFERENCE_LABELS: Record<string, string> = {
 const toAuditLog = (raw: RawAuditLog): InventoryAuditLog => ({
   id: raw.id,
   productName: raw.product_name ?? raw.product_sku,
-  variantLabel: [raw.size, raw.color].filter(Boolean).join(' · ') || (raw.variantLabel ?? ''),
+  variantLabel: [raw.size, raw.color].filter(Boolean).join(' · '),
   variantSku: raw.product_sku,
   branchName: raw.branch_name ?? '',
   action: ACTION_LABELS[raw.action] ?? raw.action,

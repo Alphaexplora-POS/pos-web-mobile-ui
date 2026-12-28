@@ -12,6 +12,7 @@ export const pageLoaders = {
   '/branches': () => import('../../features/branches/views/Branches'),
   '/products': () => import('../../features/products/views/Products'),
   '/inventory': () => import('../../features/inventory/views/GlobalInventory'),
+  '/transfers': () => import('../../features/inventory/views/Transfers'),
   '/transactions': () => import('../../features/transactions/views/Transactions'),
   '/terminals': () => import('../../features/terminals/views/Terminals'),
   '/configuration': () => import('../../features/configuration/views/Configuration'),

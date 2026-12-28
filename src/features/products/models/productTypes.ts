@@ -52,6 +52,37 @@ export interface ProductVariant {
   isActive: boolean;
 }
 
+/** One SKU with its product, as the SKU list shows it. */
+export interface SkuRow {
+  id: string;
+  productId: string;
+  productName: string;
+  categoryId: string | null;
+  categoryName: string | null;
+  sku: string;
+  barcode: string | null;
+  label: string | null;
+  size: string | null;
+  color: string | null;
+  /** What the customer pays: its own price, or the product's. */
+  price: number;
+  priceOverride: number | null;
+  /** Missing for people who may not see the cost. */
+  costPrice?: number | null;
+  /** In the chosen branch, or in all of them together. */
+  stock: number;
+  isActive: boolean;
+  productIsActive: boolean;
+  imageUrl: string | null;
+}
+
+export interface SkuFilters {
+  search?: string;
+  categoryId?: string;
+  status: 'active' | 'inactive' | 'all';
+  branchId?: string;
+}
+
 export interface ProductAttribute {
   id: string;
   productId: string;
@@ -121,5 +152,5 @@ export interface CreatePromoInput {
 }
 
 /** e.g. "S - Black". */
-export const variantName = (v: Pick<ProductVariant, 'size' | 'color'>): string =>
+export const variantName = (v: { size?: string | null; color?: string | null }): string =>
   [v.size, v.color].filter(Boolean).join(' - ') || 'Default';
