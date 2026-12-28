@@ -32,6 +32,36 @@ export interface DrawerFigures {
   expectedCash: number | null;
 }
 
+/** Which invoice numbers were used. Null on readings saved before these were kept. */
+export interface InvoiceUsage {
+  firstOr: string | null;
+  lastOr: string | null;
+  /** Counted, never last minus first: terminals can share one series. */
+  orCount: number | null;
+  /** Sales with an invoice written by hand. */
+  manualInvoiceCount: number | null;
+  saleCount: number | null;
+}
+
+/** What a terminal sold since it was set up. The server works all of it out. */
+export interface RunningTotal {
+  /** Old readings added net sales; new ones add gross sales. */
+  accumulatedBasis: 'gross' | 'net';
+  previousAccumulated: number | null;
+  resetCounter: number;
+}
+
+/** Opening hours against what really happened. A difference is positive when late, null when unknown. */
+export interface ReadingHours {
+  /** "HH:mm" */
+  expectedOpen: string | null;
+  expectedClose: string | null;
+  actualOpen: string | null;
+  actualClose: string | null;
+  openDiffMinutes: number | null;
+  closeDiffMinutes: number | null;
+}
+
 interface SalesFigures {
   /** Adds up to the net sales. */
   payments: MethodTotal[];
@@ -45,19 +75,22 @@ interface SalesFigures {
   otherDiscounts: number | null;
   voidAmount: number | null;
   refundAmount: number | null;
+  /** Already inside the refunds; null on older readings. */
+  vatOnReturns: number | null;
   netSales: number | null;
 }
 
 /** X-reading: one closed shift. */
-export interface ShiftReading extends SalesFigures, DrawerFigures {
+export interface ShiftReading extends SalesFigures, DrawerFigures, InvoiceUsage {
   businessDate: string;
   cashier: string | null;
   openedAt: string;
   closedAt: string;
-  saleCount: number;
   /** Null when the shift was closed without a count. */
   countedCash: number | null;
   cashVariance: number | null;
+  /** Put in the vault after the count, so it does not change the count or the difference. */
+  vaultDeposit: number | null;
   varianceNote: string | null;
   /** Counts that were refused before the shift could close. */
   countAttempts: number;
@@ -75,6 +108,13 @@ export interface DayShift {
   xReading: ShiftReading | null;
 }
 
+/** The day while it is still going on. */
+export interface DayTotals extends SalesFigures, InvoiceUsage, RunningTotal {
+  lateSaleCount: number;
+  lateSaleAmount: number;
+  grandTotalSoFar: number;
+}
+
 /** Everything a manager checks before the Z-reading. */
 export interface DayView extends DrawerFigures {
   terminalId: string;
@@ -82,24 +122,28 @@ export interface DayView extends DrawerFigures {
   day: TerminalDay;
   canRunZ: boolean;
   shifts: DayShift[];
-  totals: SalesFigures & { saleCount: number; lateSaleCount: number; lateSaleAmount: number };
+  totals: DayTotals;
+  /** Already taken out of the expected cash. */
+  vaultDeposits: number | null;
+  hours: ReadingHours | null;
   expectedCash: number;
   lastCountedCash: number | null;
 }
 
 /** Z-reading: one business day of a terminal. */
-export interface ZReading extends SalesFigures, DrawerFigures {
+export interface ZReading extends SalesFigures, DrawerFigures, InvoiceUsage, RunningTotal {
   readingId: string;
   readingNumber: number;
   businessDate: string;
-  /** Only on a reading that was just run. */
-  saleCount?: number;
   /** Only in the history. */
   createdAt?: string;
   lateSaleCount: number;
   lateSaleAmount: number | null;
   countedCash: number | null;
   cashVariance: number | null;
+  /** Of all its shifts; already taken out of the expected cash. */
+  vaultDeposits: number | null;
+  hours: ReadingHours | null;
   /** False when the last cashier's count was used. */
   cashRecounted: boolean;
   grandAccumulatedTotal: number | null;

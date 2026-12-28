@@ -29,3 +29,19 @@ export const overShortLabel = (variance: number | null): 'Not counted' | 'Balanc
   if (Math.abs(variance) < 0.005) return 'Balanced';
   return variance < 0 ? 'Short' : 'Over';
 };
+
+/** Old readings kept a total of net sales, and it is never rewritten. So that total says it is net. */
+export const sinceOpeningTitle = ({ accumulatedBasis }: { accumulatedBasis: 'gross' | 'net' }): string =>
+  accumulatedBasis === 'gross' ? 'Total since opening' : 'Total since opening (net)';
+
+const minutesText = (minutes: number): string => {
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+  return [h > 0 && `${h} hr`, m > 0 && `${m} min`].filter(Boolean).join(' ');
+};
+
+/** "32 min late", "1 hr 5 min early", "on time", or nothing when there are no opening hours. */
+export const lateText = (minutes: number | null | undefined): string => {
+  if (minutes === null || minutes === undefined) return '';
+  if (minutes === 0) return 'on time';
+  return `${minutesText(Math.abs(minutes))} ${minutes > 0 ? 'late' : 'early'}`;
+};

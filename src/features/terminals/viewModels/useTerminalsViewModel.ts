@@ -128,6 +128,7 @@ export const useTerminalsViewModel = () => {
     branchId,
     branchName: branches.data?.find((b) => b.id === branchId)?.name ?? '',
     businessName: session?.tenantName ?? '',
+    userName: session ? `${session.firstName} ${session.lastName}`.trim() : '',
     setBranchId: (id: string) => setParams({ branch: id }, { replace: true }),
     rows,
     invoice: invoice.data ?? null,

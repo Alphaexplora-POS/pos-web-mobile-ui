@@ -9,6 +9,8 @@ export interface Terminal {
   min: string | null;
   /** BIR Permit to Use number, printed on invoices when set. */
   ptuNumber: string | null;
+  /** "YYYY-MM-DD" */
+  ptuIssuedOn: string | null;
   serialNumber: string | null;
   isActive: boolean;
   /** A tablet holds an access token for this terminal. */

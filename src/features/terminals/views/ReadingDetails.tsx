@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { SlipButton } from '../../../shared/components/SlipPreview';
 import StatusBadge from './StatusBadge';
-import { formatManilaTime, formatMoney, overShortLabel } from '../models/readingFormat';
+import { formatCutoff, formatManilaTime, formatMoney, lateText, overShortLabel, sinceOpeningTitle } from '../models/readingFormat';
 import { xReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
-import type { DayShift, DrawerFigures, MethodTotal, ShiftReading, ZReading } from '../models/readingTypes';
+import type { DayShift, DrawerFigures, InvoiceUsage, MethodTotal, ReadingHours, RunningTotal, ShiftReading, ZReading } from '../models/readingTypes';
 
 export const linkButton = 'text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-dark';
 
@@ -26,9 +26,8 @@ export const Difference: React.FC<{ variance: number | null }> = ({ variance }) 
   );
 };
 
-export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSales' | 'vat' | 'vatExemptSales' | 'vatRemoved' | 'scPwdDiscount' | 'otherDiscounts' | 'voidAmount' | 'refundAmount' | 'netSales' | 'saleCount'> }> = ({ r }) => (
+export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSales' | 'vat' | 'vatExemptSales' | 'vatRemoved' | 'scPwdDiscount' | 'otherDiscounts' | 'voidAmount' | 'refundAmount' | 'vatOnReturns' | 'netSales'> }> = ({ r }) => (
   <dl>
-    {r.saleCount !== undefined && <Row label="Sales recorded" value={String(r.saleCount)} />}
     <Row label="Gross sales" value={formatMoney(r.grossSales)} />
     <Row label="VATable sales" value={formatMoney(r.vatableSales)} />
     <Row label="VAT (12%)" value={formatMoney(r.vat)} />
@@ -38,11 +37,66 @@ export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSale
     <Row label="Other discounts" value={formatMoney(r.otherDiscounts)} />
     <Row label="Voids" value={formatMoney(r.voidAmount)} />
     <Row label="Refunds" value={formatMoney(r.refundAmount)} />
+    {r.vatOnReturns != null && <Row label="VAT on return (inside refunds)" value={formatMoney(r.vatOnReturns)} />}
     <Row label="Net sales" value={formatMoney(r.netSales)} strong />
   </dl>
 );
 
 const Heading: React.FC<{ children: string }> = ({ children }) => <h4 className="mb-1 text-sm font-semibold text-ink-primary">{children}</h4>;
+
+/** Which numbers were used. A reading saved before they were kept shows only what it knows. */
+export const InvoiceRows: React.FC<{ r: InvoiceUsage }> = ({ r }) => {
+  const rows: [string, string | number | null | undefined][] = [
+    ['Sales recorded', r.saleCount],
+    ['First invoice', r.firstOr],
+    ['Last invoice', r.lastOr],
+    ['Invoices used', r.orCount],
+    ['Handwritten invoices', r.manualInvoiceCount],
+  ];
+  const shown = rows.filter(([, value]) => value != null);
+  return shown.length === 0 ? null : (
+    <section>
+      <Heading>Invoices</Heading>
+      <dl>
+        {shown.map(([label, value]) => (
+          <Row key={label} label={label} value={String(value)} />
+        ))}
+      </dl>
+    </section>
+  );
+};
+
+/** What the terminal sold since it was set up, before and after this day. */
+export const SinceOpeningRows: React.FC<{ r: RunningTotal; total: number | null; label: string }> = ({ r, total, label }) => (
+  <section>
+    <Heading>{sinceOpeningTitle(r)}</Heading>
+    <dl>
+      {r.previousAccumulated != null && <Row label="Previous total" value={formatMoney(r.previousAccumulated)} />}
+      <Row label={label} value={formatMoney(total)} strong />
+      {r.resetCounter != null && <Row label="Reset counter" value={String(r.resetCounter)} />}
+    </dl>
+  </section>
+);
+
+const HoursLine: React.FC<{ label: string; expected: string | null; actual: string | null; diff: number | null }> = ({ label, expected, actual, diff }) => (
+  <div>
+    <dt className="text-xs text-ink-muted">{label}</dt>
+    <dd className="text-sm text-ink-primary">
+      {actual ? formatManilaTime(actual) : 'Not yet'}
+      {expected && <span className="text-ink-secondary">, expected {formatCutoff(expected)}</span>}
+      {diff != null && <span className={diff === 0 ? 'text-ink-muted' : 'text-warning'}> ({lateText(diff)})</span>}
+    </dd>
+  </div>
+);
+
+/** Opening hours against the first shift opened and the last shift closed. For information only. */
+export const HoursRows: React.FC<{ hours: ReadingHours | null | undefined }> = ({ hours: h }) =>
+  h ? (
+    <dl className="grid gap-x-8 gap-y-2 rounded-lg bg-canvas px-4 py-3 sm:grid-cols-2">
+      <HoursLine label="Start of day (first shift opened)" expected={h.expectedOpen} actual={h.actualOpen} diff={h.openDiffMinutes} />
+      <HoursLine label="End of day (last shift closed)" expected={h.expectedClose} actual={h.actualClose} diff={h.closeDiffMinutes} />
+    </dl>
+  ) : null;
 
 /** How customers paid. Only the cash is in the drawer. */
 export const PaymentRows: React.FC<{ payments: MethodTotal[]; total: number | null }> = ({ payments, total }) => (
@@ -57,8 +111,8 @@ export const PaymentRows: React.FC<{ payments: MethodTotal[]; total: number | nu
   </section>
 );
 
-/** Adds up to the expected cash, line by line. */
-export const DrawerRows: React.FC<{ r: DrawerFigures; children?: React.ReactNode }> = ({ r, children }) => (
+/** Adds up to the expected cash, line by line. A day also takes out what its shifts put in the vault. */
+export const DrawerRows: React.FC<{ r: DrawerFigures & { vaultDeposits?: number | null }; children?: React.ReactNode }> = ({ r, children }) => (
   <section>
     <Heading>Cash in the drawer</Heading>
     <dl>
@@ -67,6 +121,7 @@ export const DrawerRows: React.FC<{ r: DrawerFigures; children?: React.ReactNode
       {!!r.cashAdditions && <Row label="Cash in" value={formatMoney(r.cashAdditions)} />}
       {!!r.cashDisbursements && <Row label="Cash out" value={formatMoney(-r.cashDisbursements)} />}
       {!!r.cashRefunds && <Row label="Cash refunds" value={formatMoney(-r.cashRefunds)} />}
+      {!!r.vaultDeposits && <Row label="Vault deposits" value={formatMoney(-r.vaultDeposits)} />}
       <Row label="Expected cash" value={formatMoney(r.expectedCash)} strong />
       {children}
     </dl>
@@ -75,11 +130,16 @@ export const DrawerRows: React.FC<{ r: DrawerFigures; children?: React.ReactNode
 
 const ShiftFigures: React.FC<{ r: ShiftReading }> = ({ r }) => (
   <div className="mt-3 grid gap-x-8 gap-y-3 border-t border-line pt-3 sm:grid-cols-2">
-    <SalesRows r={r} />
+    <div className="space-y-3">
+      <InvoiceRows r={r} />
+      <SalesRows r={r} />
+    </div>
     <div className="space-y-3">
       <PaymentRows payments={r.payments} total={r.netSales} />
       <DrawerRows r={r}>
         <Row label="Counted cash" value={r.countedCash === null ? 'Not counted' : formatMoney(r.countedCash)} strong />
+        {!!r.vaultDeposit && <Row label="Put in the vault" value={formatMoney(r.vaultDeposit)} />}
+        {!!r.vaultDeposit && r.countedCash !== null && <Row label="Left in the drawer" value={formatMoney(r.countedCash - r.vaultDeposit)} />}
       </DrawerRows>
     </div>
   </div>
@@ -104,6 +164,7 @@ const ShiftItem: React.FC<{ shift: DayShift; header: SlipHeader }> = ({ shift, h
             <>
               <div className="font-medium tabular-nums text-ink-primary">{formatMoney(x.netSales)}</div>
               <Difference variance={x.cashVariance} />
+              {!!x.vaultDeposit && <div className="text-xs text-ink-muted">Vault deposit {formatMoney(x.vaultDeposit)}</div>}
             </>
           ) : (
             <span className="text-ink-muted">No X-reading saved</span>
@@ -151,8 +212,12 @@ export const ShiftList: React.FC<{ shifts: DayShift[]; header: SlipHeader }> = (
 /** A saved Z-reading in full. */
 export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader }> = ({ reading: r, header }) => (
   <div className="space-y-4">
+    <HoursRows hours={r.hours} />
     <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-      <SalesRows r={r} />
+      <div className="space-y-3">
+        <InvoiceRows r={r} />
+        <SalesRows r={r} />
+      </div>
       <div className="space-y-3">
         <PaymentRows payments={r.payments} total={r.netSales} />
         <DrawerRows r={r}>
@@ -163,9 +228,7 @@ export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader }> = ({ 
             strong
           />
         </DrawerRows>
-        <dl>
-          <Row label="Grand total" value={formatMoney(r.grandAccumulatedTotal)} strong />
-        </dl>
+        <SinceOpeningRows r={r} total={r.grandAccumulatedTotal} label="New total" />
       </div>
     </div>
     {!r.cashRecounted && r.countedCash !== null && (

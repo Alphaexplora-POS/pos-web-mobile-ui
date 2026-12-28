@@ -6,15 +6,17 @@ import { SlipButton } from '../../../shared/components/SlipPreview';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 import { errorMessage } from '../../../shared/hooks/useResource';
 import { formatBusinessDate, formatMoney } from '../models/readingFormat';
-import { zReadingSlip } from '../models/readingSlip';
+import { totalsSlip, zReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import type { DayShift, DayView, ZReading } from '../models/readingTypes';
 import { useTerminalDay } from '../viewModels/useReadings';
-import { Difference, DrawerRows, PaymentRows, Row, ShiftList, ZDetails } from './ReadingDetails';
+import { Difference, DrawerRows, HoursRows, InvoiceRows, linkButton, PaymentRows, Row, ShiftList, SinceOpeningRows, ZDetails } from './ReadingDetails';
 
 interface EndOfDayDialogProps {
   terminalId: string;
   header: SlipHeader;
+  /** Printed on the totals so far. */
+  printedBy: string;
   onRunZ: (countedCash?: number) => Promise<ZReading | null>;
   onReopen: () => Promise<boolean>;
   onForceClose: (shift: DayShift) => void;
@@ -26,7 +28,7 @@ type Step = 'review' | 'confirm-z' | 'confirm-reopen';
 const plainButton = 'px-4 py-2 rounded-md border border-line text-ink-secondary hover:bg-canvas disabled:opacity-50';
 
 /** The manager's end of day, done from the office instead of on the tablet. */
-const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, onRunZ, onReopen, onForceClose, onClose }) => {
+const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, printedBy, onRunZ, onReopen, onForceClose, onClose }) => {
   const [result, setResult] = useState<ZReading | null>(null);
   const { data: view, error, isPending, refetch } = useTerminalDay(terminalId, result === null);
 
@@ -53,7 +55,7 @@ const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, onR
     );
   }
   if (view) {
-    return <Review view={view} header={header} onRunZ={onRunZ} onDone={setResult} onReopen={onReopen} onForceClose={onForceClose} onClose={onClose} />;
+    return <Review view={view} header={header} printedBy={printedBy} onRunZ={onRunZ} onDone={setResult} onReopen={onReopen} onForceClose={onForceClose} onClose={onClose} />;
   }
   if (isPending) return <LoadingState label="Loading the day..." />;
   return <ErrorState message={errorMessage(error) ?? 'Could not load this day'} onRetry={() => void refetch()} />;
@@ -61,7 +63,7 @@ const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, onR
 
 type ReviewProps = Omit<EndOfDayDialogProps, 'terminalId'> & { view: DayView; onDone: (reading: ZReading) => void };
 
-const Review: React.FC<ReviewProps> = ({ view, header, onRunZ, onDone, onReopen, onForceClose, onClose }) => {
+const Review: React.FC<ReviewProps> = ({ view, header, printedBy, onRunZ, onDone, onReopen, onForceClose, onClose }) => {
   const [step, setStep] = useState<Step>('review');
   const [recount, setRecount] = useState(false);
   const [typed, setTyped] = useState('');
@@ -172,6 +174,8 @@ const Review: React.FC<ReviewProps> = ({ view, header, onRunZ, onDone, onReopen,
             : '. The day has not been ended on the tablet yet.'}
       </p>
 
+      <HoursRows hours={view.hours} />
+
       {openShift && (
         <div className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-800" role="alert">
           <p>{openShift.cashier ?? 'A cashier'}'s shift is still open. It should be counted and closed on the tablet first.</p>
@@ -187,17 +191,24 @@ const Review: React.FC<ReviewProps> = ({ view, header, onRunZ, onDone, onReopen,
       </section>
 
       <section>
-        <h3 className="mb-1 text-sm font-semibold text-ink-primary">Day so far</h3>
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-ink-primary">Day so far</h3>
+          <SlipButton className={linkButton} title={`Totals so far ${header.terminal}`} lines={() => totalsSlip(view, header, printedBy)}>
+            Preview and print
+          </SlipButton>
+        </div>
         <dl>
-          <Row label="Sales recorded" value={String(totals.saleCount)} />
           <Row label="Gross sales" value={formatMoney(totals.grossSales)} />
           <Row label="Discounts and VAT removed" value={formatMoney((totals.vatRemoved ?? 0) + (totals.scPwdDiscount ?? 0) + (totals.otherDiscounts ?? 0))} />
           <Row label="Refunds" value={formatMoney(totals.refundAmount)} />
+          {totals.vatOnReturns != null && <Row label="VAT on return (inside refunds)" value={formatMoney(totals.vatOnReturns)} />}
           <Row label="Net sales" value={formatMoney(totals.netSales)} strong />
         </dl>
       </section>
 
       <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <InvoiceRows r={totals} />
+        <SinceOpeningRows r={totals} total={totals.grandTotalSoFar} label="Total so far" />
         <PaymentRows payments={totals.payments} total={totals.netSales} />
         <DrawerRows r={view} />
       </div>

@@ -77,6 +77,7 @@ const Terminals: React.FC = () => {
   const detailsMissing = !details?.registeredName || !details.tin || !details.registeredAddress;
   const slipHeader = (row: TerminalRow) => ({
     business: vm.businessName, branch: vm.branchName, terminal: row.terminal.name, min: row.terminal.min,
+    ptuNumber: row.terminal.ptuNumber, ptuIssuedOn: row.terminal.ptuIssuedOn,
   });
 
   const actions = (
@@ -253,6 +254,7 @@ const Terminals: React.FC = () => {
           <EndOfDayDialog
             terminalId={dialog.row.terminal.id}
             header={slipHeader(dialog.row)}
+            printedBy={vm.userName}
             onRunZ={(countedCash) => vm.runZ(dialog.row.terminal.id, countedCash)}
             onReopen={() => vm.reopenDay(dialog.row.terminal.id)}
             onForceClose={({ sessionId, cashier }) => {
