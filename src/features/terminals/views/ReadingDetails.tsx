@@ -4,7 +4,7 @@ import { formatManilaTime, formatMoney, overShortLabel } from '../models/reading
 import { printSlip } from '../models/printSlip';
 import { xReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
-import type { DayShift, ShiftReading, ZReading } from '../models/readingTypes';
+import type { DayShift, DrawerFigures, MethodTotal, ShiftReading, ZReading } from '../models/readingTypes';
 
 export const linkButton = 'text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-dark';
 
@@ -42,18 +42,46 @@ export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSale
   </dl>
 );
 
+const Heading: React.FC<{ children: string }> = ({ children }) => <h4 className="mb-1 text-sm font-semibold text-ink-primary">{children}</h4>;
+
+/** How customers paid. Only the cash is in the drawer. */
+export const PaymentRows: React.FC<{ payments: MethodTotal[]; total: number | null }> = ({ payments, total }) => (
+  <section>
+    <Heading>Payments received</Heading>
+    <dl>
+      {payments.map((p) => (
+        <Row key={p.name} label={p.name} value={formatMoney(p.amount)} />
+      ))}
+      <Row label="Total (net sales)" value={formatMoney(total)} strong />
+    </dl>
+  </section>
+);
+
+/** Adds up to the expected cash, line by line. */
+export const DrawerRows: React.FC<{ r: DrawerFigures; children?: React.ReactNode }> = ({ r, children }) => (
+  <section>
+    <Heading>Cash in the drawer</Heading>
+    <dl>
+      <Row label="Opening cash" value={formatMoney(r.openingFloat)} />
+      <Row label="Cash sales" value={formatMoney(r.cashSales)} />
+      {!!r.cashAdditions && <Row label="Cash in" value={formatMoney(r.cashAdditions)} />}
+      {!!r.cashDisbursements && <Row label="Cash out" value={formatMoney(-r.cashDisbursements)} />}
+      {!!r.cashRefunds && <Row label="Cash refunds" value={formatMoney(-r.cashRefunds)} />}
+      <Row label="Expected cash" value={formatMoney(r.expectedCash)} strong />
+      {children}
+    </dl>
+  </section>
+);
+
 const ShiftFigures: React.FC<{ r: ShiftReading }> = ({ r }) => (
   <div className="mt-3 grid gap-x-8 gap-y-3 border-t border-line pt-3 sm:grid-cols-2">
     <SalesRows r={r} />
-    <dl>
-      <Row label="Opening float" value={formatMoney(r.openingFloat)} />
-      <Row label="Cash sales" value={formatMoney(r.cashSales)} />
-      <Row label="Cash in" value={formatMoney(r.cashAdditions)} />
-      <Row label="Cash out" value={formatMoney(r.cashDisbursements)} />
-      <Row label="Cash refunds" value={formatMoney(r.cashRefunds)} />
-      <Row label="Expected cash" value={formatMoney(r.expectedCash)} strong />
-      <Row label="Counted cash" value={r.countedCash === null ? 'Not counted' : formatMoney(r.countedCash)} strong />
-    </dl>
+    <div className="space-y-3">
+      <PaymentRows payments={r.payments} total={r.netSales} />
+      <DrawerRows r={r}>
+        <Row label="Counted cash" value={r.countedCash === null ? 'Not counted' : formatMoney(r.countedCash)} strong />
+      </DrawerRows>
+    </div>
   </div>
 );
 
@@ -125,17 +153,20 @@ export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader }> = ({ 
   <div className="space-y-4">
     <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
       <SalesRows r={r} />
-      <dl>
-        <Row label="Opening float" value={formatMoney(r.openingFloat)} />
-        <Row label="Expected cash" value={formatMoney(r.expectedCash)} />
-        <Row label="Counted cash" value={r.countedCash === null ? 'Not counted' : formatMoney(r.countedCash)} />
-        <Row
-          label={overShortLabel(r.cashVariance)}
-          value={r.cashVariance === null ? '-' : formatMoney(Math.abs(r.cashVariance))}
-          strong
-        />
-        <Row label="Grand total" value={formatMoney(r.grandAccumulatedTotal)} strong />
-      </dl>
+      <div className="space-y-3">
+        <PaymentRows payments={r.payments} total={r.netSales} />
+        <DrawerRows r={r}>
+          <Row label="Counted cash" value={r.countedCash === null ? 'Not counted' : formatMoney(r.countedCash)} />
+          <Row
+            label={overShortLabel(r.cashVariance)}
+            value={r.cashVariance === null ? '-' : formatMoney(Math.abs(r.cashVariance))}
+            strong
+          />
+        </DrawerRows>
+        <dl>
+          <Row label="Grand total" value={formatMoney(r.grandAccumulatedTotal)} strong />
+        </dl>
+      </div>
     </div>
     {!r.cashRecounted && r.countedCash !== null && (
       <p className="text-xs text-ink-muted">The cash was not counted again for this Z-reading. It uses the last cashier's count.</p>

@@ -15,7 +15,26 @@ export interface TerminalDay {
   opensAt: string | null;
 }
 
+/** What one payment method took in, after change and refunds. */
+export interface MethodTotal {
+  name: string;
+  type: string;
+  amount: number;
+}
+
+/** What makes up the expected cash. */
+export interface DrawerFigures {
+  openingFloat: number | null;
+  cashSales: number | null;
+  cashRefunds: number | null;
+  cashAdditions: number | null;
+  cashDisbursements: number | null;
+  expectedCash: number | null;
+}
+
 interface SalesFigures {
+  /** Adds up to the net sales. */
+  payments: MethodTotal[];
   grossSales: number | null;
   vatableSales: number | null;
   vat: number | null;
@@ -30,18 +49,12 @@ interface SalesFigures {
 }
 
 /** X-reading: one closed shift. */
-export interface ShiftReading extends SalesFigures {
+export interface ShiftReading extends SalesFigures, DrawerFigures {
   businessDate: string;
   cashier: string | null;
   openedAt: string;
   closedAt: string;
   saleCount: number;
-  openingFloat: number | null;
-  cashSales: number | null;
-  cashRefunds: number | null;
-  cashAdditions: number | null;
-  cashDisbursements: number | null;
-  expectedCash: number | null;
   /** Null when the shift was closed without a count. */
   countedCash: number | null;
   cashVariance: number | null;
@@ -63,20 +76,19 @@ export interface DayShift {
 }
 
 /** Everything a manager checks before the Z-reading. */
-export interface DayView {
+export interface DayView extends DrawerFigures {
   terminalId: string;
   terminalName: string;
   day: TerminalDay;
   canRunZ: boolean;
   shifts: DayShift[];
   totals: SalesFigures & { saleCount: number; lateSaleCount: number; lateSaleAmount: number };
-  openingFloat: number | null;
   expectedCash: number;
   lastCountedCash: number | null;
 }
 
 /** Z-reading: one business day of a terminal. */
-export interface ZReading extends SalesFigures {
+export interface ZReading extends SalesFigures, DrawerFigures {
   readingId: string;
   readingNumber: number;
   businessDate: string;
@@ -86,8 +98,6 @@ export interface ZReading extends SalesFigures {
   createdAt?: string;
   lateSaleCount: number;
   lateSaleAmount: number | null;
-  openingFloat: number | null;
-  expectedCash: number | null;
   countedCash: number | null;
   cashVariance: number | null;
   /** False when the last cashier's count was used. */

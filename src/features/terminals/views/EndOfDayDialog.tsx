@@ -10,7 +10,7 @@ import { zReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import type { DayShift, DayView, ZReading } from '../models/readingTypes';
 import { useTerminalDay } from '../viewModels/useReadings';
-import { Difference, Row, ShiftList, ZDetails } from './ReadingDetails';
+import { Difference, DrawerRows, PaymentRows, Row, ShiftList, ZDetails } from './ReadingDetails';
 
 interface EndOfDayDialogProps {
   terminalId: string;
@@ -195,13 +195,17 @@ const Review: React.FC<ReviewProps> = ({ view, header, onRunZ, onDone, onReopen,
           <Row label="Discounts and VAT removed" value={formatMoney((totals.vatRemoved ?? 0) + (totals.scPwdDiscount ?? 0) + (totals.otherDiscounts ?? 0))} />
           <Row label="Refunds" value={formatMoney(totals.refundAmount)} />
           <Row label="Net sales" value={formatMoney(totals.netSales)} strong />
-          <Row label="Expected cash in the drawer" value={formatMoney(view.expectedCash)} strong />
         </dl>
       </section>
 
+      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <PaymentRows payments={totals.payments} total={totals.netSales} />
+        <DrawerRows r={view} />
+      </div>
+
       {!openShift && (
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-semibold text-ink-primary">Cash in the drawer</legend>
+          <legend className="mb-1 text-sm font-semibold text-ink-primary">Counted cash</legend>
           {mustCount ? (
             <p className="text-sm text-ink-secondary">The last shift was closed without a count. Ask someone at the branch to count the drawer.</p>
           ) : (

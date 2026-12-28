@@ -1,5 +1,5 @@
 import { formatBusinessDate, formatManilaTime, formatMoney, overShortLabel } from './readingFormat';
-import type { ShiftReading, ZReading } from './readingTypes';
+import type { DrawerFigures, ShiftReading, ZReading } from './readingTypes';
 
 export interface SlipHeader {
   business: string;
@@ -42,7 +42,23 @@ const sales = (r: ShiftReading | ZReading): SlipLine[] => [
   row('NET SALES', formatMoney(r.netSales), true),
 ];
 
+const payments = (r: ShiftReading | ZReading): SlipLine[] => [
+  title('PAYMENTS RECEIVED'),
+  ...r.payments.map((p) => row(p.name, formatMoney(p.amount))),
+  row('TOTAL', formatMoney(r.netSales), true),
+];
+
+const drawerLines = (r: DrawerFigures): SlipLine[] => [
+  title('CASH DRAWER'),
+  row('Opening cash', formatMoney(r.openingFloat)),
+  row('Cash sales', formatMoney(r.cashSales)),
+  row('Cash in', formatMoney(r.cashAdditions)),
+  row('Cash out', formatMoney(minus(r.cashDisbursements))),
+  row('Cash refunds', formatMoney(minus(r.cashRefunds))),
+];
+
 const drawer = (r: ShiftReading | ZReading): SlipLine[] => [
+  ...drawerLines(r),
   row('Expected cash', formatMoney(r.expectedCash)),
   row('Counted cash', r.countedCash === null ? 'Not counted' : formatMoney(r.countedCash)),
   ...(r.cashVariance === null ? [] : [row(overShortLabel(r.cashVariance).toUpperCase(), formatMoney(Math.abs(r.cashVariance)), true)]),
@@ -63,12 +79,8 @@ export const xReadingSlip = (r: ShiftReading, header: SlipHeader, reprint: boole
   rule,
   ...sales(r),
   rule,
-  title('CASH DRAWER'),
-  row('Opening float', formatMoney(r.openingFloat)),
-  row('Cash sales', formatMoney(r.cashSales)),
-  row('Cash in', formatMoney(r.cashAdditions)),
-  row('Cash out', formatMoney(minus(r.cashDisbursements))),
-  row('Cash refunds', formatMoney(minus(r.cashRefunds))),
+  ...payments(r),
+  rule,
   ...drawer(r),
   ...(r.varianceNote ? [text(`Note: ${r.varianceNote}`)] : []),
   ...(r.closedByName && r.closedByName !== r.cashier ? [text(`Closed by: ${r.closedByName}`)] : []),
@@ -84,6 +96,8 @@ export const zReadingSlip = (r: ZReading, header: SlipHeader, reprint: boolean):
   ...sales(r),
   ...(r.lateSaleCount > 0 ? [text(`Includes ${r.lateSaleCount} late sale(s) from an earlier day: ${formatMoney(r.lateSaleAmount)}`)] : []),
   rule,
+  ...payments(r),
+  rule,
   ...(r.grandAccumulatedTotal === null
     ? []
     : [
@@ -91,8 +105,6 @@ export const zReadingSlip = (r: ZReading, header: SlipHeader, reprint: boolean):
         row('GRAND TOTAL', formatMoney(r.grandAccumulatedTotal), true),
         rule,
       ]),
-  title('CASH DRAWER'),
-  row('Opening float', formatMoney(r.openingFloat)),
   ...drawer(r),
   ...(r.cashRecounted ? [] : [text("Cash is the last cashier's count")]),
   ...(r.shifts.length ? [rule, title('SHIFTS')] : []),
