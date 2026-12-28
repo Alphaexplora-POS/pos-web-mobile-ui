@@ -88,8 +88,8 @@ const ACTION_LABELS: Record<string, string> = {
   void: 'Voided sale',
   restock: 'Returned to stock',
   writeoff: 'Written off (refund)',
-  transfer_out: 'Sent to another branch',
-  transfer_in: 'Received from another branch',
+  transfer_out: 'Transfer out',
+  transfer_in: 'Transfer in',
 };
 
 const REFERENCE_LABELS: Record<string, string> = {

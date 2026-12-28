@@ -15,7 +15,8 @@ interface TransferDetailProps {
   onCancel: () => Promise<void>;
 }
 
-const secondary = 'rounded-md border border-line px-4 py-2 text-ink-secondary hover:bg-canvas disabled:opacity-50';
+const button = 'rounded-md border border-line px-4 py-2 hover:bg-canvas disabled:opacity-50';
+const secondary = `${button} text-ink-secondary`;
 
 const TransferDetail: React.FC<TransferDetailProps> = ({ transfer: t, store, onEdit, onSend, onReceive, onCancel }) => {
   const [confirming, setConfirming] = useState<'send' | 'cancel' | null>(null);
@@ -78,7 +79,7 @@ const TransferDetail: React.FC<TransferDetailProps> = ({ transfer: t, store, onE
           <thead>
             <tr className="border-b border-line bg-canvas">
               <th className="py-2.5 pl-4 text-left font-semibold text-ink-muted">Item</th>
-              <th className="px-3 py-2.5 text-right font-semibold text-ink-muted">Sent</th>
+              <th className="px-3 py-2.5 text-right font-semibold text-ink-muted">{t.sentAt ? 'Sent' : 'To send'}</th>
               <th className="py-2.5 pr-4 text-right font-semibold text-ink-muted">{receiving ? 'Arrived' : 'Received'}</th>
             </tr>
           </thead>
@@ -125,7 +126,7 @@ const TransferDetail: React.FC<TransferDetailProps> = ({ transfer: t, store, onE
         ) : (
           <>
             <button type="button" className={secondary} onClick={() => printHtml(transferSheet(store, t))}>Print</button>
-            {t.canCancel && <button type="button" className={`${secondary} text-error`} onClick={() => setConfirming('cancel')}>Cancel transfer</button>}
+            {t.canCancel && <button type="button" className={`${button} text-error`} onClick={() => setConfirming('cancel')}>Cancel transfer</button>}
             {t.status === 'draft' && t.canSend && <button type="button" className={secondary} onClick={onEdit}>Edit</button>}
             {t.canSend && <LoadingButton type="button" loading={false} loadingLabel="" onClick={() => setConfirming('send')}>Send</LoadingButton>}
             {t.canReceive && <LoadingButton type="button" loading={false} loadingLabel="" onClick={() => setCounting(true)}>Receive</LoadingButton>}
@@ -138,7 +139,7 @@ const TransferDetail: React.FC<TransferDetailProps> = ({ transfer: t, store, onE
           title={confirming === 'send' ? 'Send items' : 'Cancel transfer'}
           message={
             confirming === 'send'
-              ? `${pieces(t.items)} piece(s) leave the stock of ${t.fromBranchName} now. ${t.toBranchName} gets them when it confirms receiving.`
+              ? `${pieces(t.items) === 1 ? '1 piece leaves' : `${pieces(t.items)} pieces leave`} the stock of ${t.fromBranchName} now. ${t.toBranchName} gets ${pieces(t.items) === 1 ? 'it' : 'them'} when it confirms receiving.`
               : t.status === 'sent'
                 ? `The items go back into the stock of ${t.fromBranchName}. This cannot be undone.`
                 : 'This draft will be cancelled. No stock has moved.'
