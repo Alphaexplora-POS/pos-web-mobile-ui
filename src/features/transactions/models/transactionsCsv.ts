@@ -1,3 +1,4 @@
+import { textCell } from '../../../shared/utils/csv';
 import type { Transaction, TransactionFilters } from './transactionTypes';
 
 const BUSINESS_TIME_ZONE = 'Asia/Manila';
@@ -10,13 +11,6 @@ const todayInBusinessTimeZone = (): string =>
   new Date().toLocaleDateString('sv-SE', { timeZone: BUSINESS_TIME_ZONE });
 
 const money = (value: number): string => (Number.isFinite(value) ? value.toFixed(2) : '0.00');
-
-// Quotes a value for CSV and blocks spreadsheet formula injection in text cells.
-const textCell = (value: string | undefined | null): string => {
-  let text = value ?? '';
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
 
 const statusLabel = (status: string): string =>
   status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Completed';

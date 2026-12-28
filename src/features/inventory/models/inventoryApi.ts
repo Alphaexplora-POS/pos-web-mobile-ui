@@ -65,6 +65,11 @@ interface RawAuditLog {
   batches?: { batchNumber: string; expiryDate: string }[] | null;
   branch_name?: string | null;
   product_name?: string | null;
+  variantLabel?: string | null;
+  size?: string | null;
+  color?: string | null;
+  referenceType?: string | null;
+  referenceId?: string | null;
 }
 
 export const formatExpiry = (date: string): string =>
@@ -81,11 +86,21 @@ const ACTION_LABELS: Record<string, string> = {
   void: 'Voided sale',
   restock: 'Returned to stock',
   writeoff: 'Written off (refund)',
+  transfer_out: 'Sent to another branch',
+  transfer_in: 'Received from another branch',
+};
+
+const REFERENCE_LABELS: Record<string, string> = {
+  transaction: 'Sale',
+  refund: 'Refund',
+  purchase_order: 'Purchase order',
+  stock_transfer: 'Transfer',
 };
 
 const toAuditLog = (raw: RawAuditLog): InventoryAuditLog => ({
   id: raw.id,
   productName: raw.product_name ?? raw.product_sku,
+  variantLabel: [raw.size, raw.color].filter(Boolean).join(' · ') || (raw.variantLabel ?? ''),
   variantSku: raw.product_sku,
   branchName: raw.branch_name ?? '',
   action: ACTION_LABELS[raw.action] ?? raw.action,
@@ -98,6 +113,9 @@ const toAuditLog = (raw: RawAuditLog): InventoryAuditLog => ({
   performedBy: raw.performed_by,
   performedByName: raw.performed_by_name ?? '',
   timestamp: raw.created_at,
+  reference: raw.referenceType
+    ? `${REFERENCE_LABELS[raw.referenceType] ?? raw.referenceType} ${raw.referenceId ?? ''}`.trim()
+    : '',
 });
 
 export const adjustInventory = async (input: InventoryAdjustInput): Promise<InventoryItem> => {
@@ -158,20 +176,46 @@ export const fetchInventoryAuditLogsPage = async (
   page: number,
   filters?: InventoryFilters,
   limit: number = SERVER_PAGE_SIZE,
+  sortDirection: 'asc' | 'desc' = 'desc',
 ): Promise<ServerPage<InventoryAuditLog>> => {
   const params = new URLSearchParams({
     page: String(page),
     limit: String(limit),
-    sortDirection: 'desc',
+    sortDirection,
   });
   if (filters?.type && filters.type !== 'all') params.set('type', filters.type);
   if (filters?.branchId) params.set('branchId', filters.branchId);
   if (filters?.productId) params.set('productVariantId', filters.productId);
+  if (filters?.dateFrom) params.set('dateFrom', filters.dateFrom);
+  if (filters?.dateTo) params.set('dateTo', filters.dateTo);
   const data = await apiRequest<{ auditLogs: RawAuditLog[] }>(
     `/inventory/audit-logs?${params.toString()}`,
   );
   const auditLogs = (data.auditLogs ?? []).map(toAuditLog);
   return toServerPage<InventoryAuditLog>({ ...data, auditLogs }, 'auditLogs');
+};
+
+const EXPORT_PAGE_SIZE = 500; // the API's maximum for the stock log
+
+/**
+ * Every log row the filters match, newest first. Read from the oldest up, so a sale made while this runs lands
+ * after the last page instead of moving the pages; it is then left out.
+ */
+export const fetchAllAuditLogs = async (filters: InventoryFilters, maxRows: number): Promise<InventoryAuditLog[]> => {
+  const all: InventoryAuditLog[] = [];
+  let total = 0;
+  for (let page = 1; ; page += 1) {
+    const result = await fetchInventoryAuditLogsPage(page, filters, EXPORT_PAGE_SIZE, 'asc');
+    if (page === 1) total = result.total;
+    if (total > maxRows) {
+      throw new Error(
+        `Too many stock changes for one file (${total.toLocaleString()}, limit ${maxRows.toLocaleString()}). Choose fewer days or one branch.`,
+      );
+    }
+    all.push(...result.items);
+    if (result.items.length === 0 || all.length >= total) break;
+  }
+  return all.slice(0, total).reverse();
 };
 
 export const fetchBranchInventory = async (branchId: string): Promise<InventoryItem[]> => {

@@ -19,6 +19,8 @@ export type AuditLogType = 'manual' | 'sales' | 'all';
 export interface InventoryAuditLog {
   id: string;
   productName: string;
+  /** Size and color, or '' for a product without them. */
+  variantLabel: string;
   variantSku: string;
   branchName: string;
   action: string;
@@ -33,6 +35,8 @@ export interface InventoryAuditLog {
   performedBy: string;
   performedByName: string;
   timestamp: string;
+  /** What caused it, e.g. "Sale 3f0c…"; '' for a change by hand. */
+  reference: string;
 }
 
 export type InventoryAdjustAction = 'stock_in' | 'stock_out' | 'adjustment';
@@ -53,6 +57,9 @@ export interface InventoryFilters {
   type?: AuditLogType;
   branchId?: string;
   productId?: string;
+  /** YYYY-MM-DD, Manila days, both included. */
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 export type StockLevel = 'ok' | 'low' | 'out';
