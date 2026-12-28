@@ -32,6 +32,7 @@ const ITEMS: SidebarItem[] = [
   { to: '/transfers', label: 'Transfers', short: 'Transfers', icon: 'transfers', roles: STAFF },
   { to: '/transactions', label: 'Transaction History', short: 'Sales', icon: 'transactions', roles: STAFF },
   { to: '/terminals', label: 'Terminals', short: 'Terminals', icon: 'config', roles: STAFF },
+  { to: '/shifts', label: 'Shift Logs', short: 'Shifts', icon: 'shifts', roles: STAFF },
   { to: '/configuration', label: 'Settings', short: 'Settings', icon: 'config', roles: STAFF },
   { to: '/super-admin/pending', label: 'Pending Approvals', short: 'Approvals', icon: 'branches', roles: ['superadmin'] },
   { to: '/super-admin/businesses', label: 'Businesses', short: 'Businesses', icon: 'businesses', roles: ['superadmin'] },

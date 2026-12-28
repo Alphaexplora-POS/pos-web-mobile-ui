@@ -1,0 +1,42 @@
+import Select from '../../../shared/components/Select';
+import type { ShiftFilters } from '../models/shiftTypes';
+import type { useShiftLogs } from '../viewModels/useShiftLogs';
+
+const dateInput = 'rounded-md border border-line bg-white px-3 py-1.5 text-sm text-ink-secondary focus:outline-none focus:border-brand';
+
+const STATUS_OPTIONS: { value: ShiftFilters['status']; label: string }[] = [
+  { value: '', label: 'Open and closed' },
+  { value: 'open', label: 'Open now' },
+  { value: 'closed', label: 'Closed' },
+];
+
+const named = (all: string, items: { id: string; name: string }[]) => [{ value: '', label: all }, ...items.map((i) => ({ value: i.id, label: i.name }))];
+
+const ShiftFilterBar: React.FC<{ vm: ReturnType<typeof useShiftLogs> }> = ({ vm }) => {
+  const { filters: f, setFilter } = vm;
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white p-4 text-sm text-ink-secondary">
+      <label className="flex items-center gap-2">
+        From
+        <input type="date" className={dateInput} value={f.dateFrom} max={f.dateTo || undefined} onChange={(e) => setFilter({ dateFrom: e.target.value })} />
+      </label>
+      <label className="flex items-center gap-2">
+        To
+        <input type="date" className={dateInput} value={f.dateTo} min={f.dateFrom || undefined} onChange={(e) => setFilter({ dateTo: e.target.value })} />
+      </label>
+      {vm.showBranch && vm.branches.length > 1 && (
+        <Select value={f.branchId} onChange={(branchId) => setFilter({ branchId })} options={named('All branches', vm.branches)} title="Filter by branch" className="w-48" />
+      )}
+      <Select value={f.terminalId} onChange={(terminalId) => setFilter({ terminalId })} options={named('All terminals', vm.terminals)} title="Filter by terminal" className="w-44" />
+      <Select value={f.employeeId} onChange={(employeeId) => setFilter({ employeeId })} options={named('All cashiers', vm.employees)} title="Filter by cashier" className="w-48" />
+      <Select value={f.status} onChange={(status) => setFilter({ status })} options={STATUS_OPTIONS} title="Filter by status" className="w-44" />
+      {vm.isFiltered && (
+        <button type="button" className="font-medium text-brand underline underline-offset-2 hover:text-brand-dark" onClick={vm.clearFilters}>
+          Clear filters
+        </button>
+      )}
+    </div>
+  );
+};
+
+export default ShiftFilterBar;

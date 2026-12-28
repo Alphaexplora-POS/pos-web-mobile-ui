@@ -15,6 +15,7 @@ export const pageLoaders = {
   '/transfers': () => import('../../features/inventory/views/Transfers'),
   '/transactions': () => import('../../features/transactions/views/Transactions'),
   '/terminals': () => import('../../features/terminals/views/Terminals'),
+  '/shifts': () => import('../../features/shifts/views/ShiftLogs'),
   '/configuration': () => import('../../features/configuration/views/Configuration'),
   '/super-admin/pending': () => import('../../features/superadmin/views/PendingApprovals'),
   '/super-admin/businesses': () => import('../../features/superadmin/views/Businesses'),
@@ -40,6 +41,7 @@ const PAGE_DATA: Partial<Record<PagePath, ResourceName[]>> = {
   '/products': ['categories', 'products', 'promotions', 'branches'],
   '/inventory': ['branches', 'reasons', 'employees'],
   '/transactions': ['branches', 'reasons', 'payments'],
+  '/shifts': ['branches', 'employees'],
   '/configuration': ['payments', 'reasons'],
 };
 
