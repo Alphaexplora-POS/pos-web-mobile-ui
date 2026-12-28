@@ -1,3 +1,4 @@
+import { center, row, rule, sign, text, title, type SlipLine } from '../../../shared/models/slip';
 import { formatBusinessDate, formatManilaTime, formatMoney, overShortLabel } from './readingFormat';
 import type { DrawerFigures, ShiftReading, ZReading } from './readingTypes';
 
@@ -8,21 +9,12 @@ export interface SlipHeader {
   min: string | null;
 }
 
-/** A printed line: a rule, a centred title, plain text, a label with its value, or a signature line. */
-export type SlipLine =
-  | { kind: 'rule' }
-  | { kind: 'title' | 'text' | 'sign'; text: string }
-  | { kind: 'row'; label: string; value: string; bold?: boolean };
-
-const rule: SlipLine = { kind: 'rule' };
-const title = (text: string): SlipLine => ({ kind: 'title', text });
-const text = (value: string): SlipLine => ({ kind: 'text', text: value });
-const row = (label: string, value: string, bold = false): SlipLine => ({ kind: 'row', label, value, bold });
 const minus = (v: number | null) => (v ? -v : v);
 
 const head = (h: SlipHeader, name: string, reprint: boolean): SlipLine[] => [
   ...(reprint ? [title('*** REPRINT ***')] : []),
-  ...[h.business, h.branch, h.terminal, h.min ? `MIN: ${h.min}` : ''].filter(Boolean).map(title),
+  ...(h.business ? [title(h.business)] : []),
+  ...[h.branch, h.terminal, h.min ? `MIN: ${h.min}` : ''].filter(Boolean).map(center),
   rule,
   title(name),
   rule,
@@ -65,8 +57,8 @@ const drawer = (r: ShiftReading | ZReading): SlipLine[] => [
 ];
 
 const foot = (signers: string[]): SlipLine[] => [
-  ...signers.map((s): SlipLine => ({ kind: 'sign', text: s })),
-  text(`Printed ${formatManilaTime(new Date().toISOString())}`),
+  ...signers.map(sign),
+  center(`Printed ${formatManilaTime(new Date().toISOString())}`),
 ];
 
 /** Same content as the tablet's slip (ReadingSlip.kt in pos-kotlin-ui): change them together. */

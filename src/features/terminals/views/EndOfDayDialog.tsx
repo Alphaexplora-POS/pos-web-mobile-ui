@@ -2,10 +2,10 @@ import { useState } from 'react';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import LoadingState from '../../../shared/components/LoadingState';
 import ErrorState from '../../../shared/components/ErrorState';
+import { SlipButton } from '../../../shared/components/SlipPreview';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 import { errorMessage } from '../../../shared/hooks/useResource';
 import { formatBusinessDate, formatMoney } from '../models/readingFormat';
-import { printSlip } from '../models/printSlip';
 import { zReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import type { DayShift, DayView, ZReading } from '../models/readingTypes';
@@ -41,14 +41,13 @@ const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, onR
           <button type="button" className={plainButton} onClick={onClose}>
             Done
           </button>
-          <LoadingButton
-            type="button"
-            loading={false}
-            loadingLabel=""
-            onClick={() => printSlip(zReadingSlip(result, header, false), `Z-reading ${result.readingNumber} ${header.terminal}`)}
+          <SlipButton
+            className="rounded-md bg-brand px-4 py-2 text-white transition-colors hover:bg-brand-dark"
+            title={`Z-reading ${result.readingNumber} ${header.terminal}`}
+            lines={() => zReadingSlip(result, header, false)}
           >
-            Print Z-reading
-          </LoadingButton>
+            Preview and print
+          </SlipButton>
         </div>
       </div>
     );

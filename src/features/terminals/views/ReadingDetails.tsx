@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { SlipButton } from '../../../shared/components/SlipPreview';
 import StatusBadge from './StatusBadge';
 import { formatManilaTime, formatMoney, overShortLabel } from '../models/readingFormat';
-import { printSlip } from '../models/printSlip';
 import { xReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import type { DayShift, DrawerFigures, MethodTotal, ShiftReading, ZReading } from '../models/readingTypes';
@@ -126,9 +126,9 @@ const ShiftItem: React.FC<{ shift: DayShift; header: SlipHeader }> = ({ shift, h
           <button type="button" className={linkButton} aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? 'Hide X-reading' : 'Show X-reading'}
           </button>
-          <button type="button" className={linkButton} onClick={() => printSlip(xReadingSlip(x, header, true), `X-reading ${header.terminal} ${x.businessDate}`)}>
-            Print
-          </button>
+          <SlipButton className={linkButton} title={`X-reading ${header.terminal} ${x.businessDate}`} lines={() => xReadingSlip(x, header, true)}>
+            Preview and print
+          </SlipButton>
         </div>
       )}
       {x && open && <ShiftFigures r={x} />}

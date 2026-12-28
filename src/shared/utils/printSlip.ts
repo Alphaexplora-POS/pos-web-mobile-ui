@@ -1,11 +1,12 @@
-import type { SlipLine } from './readingSlip';
+import type { SlipLine } from '../models/slip';
 
 const CSS = `
   @page { margin: 6mm }
   body { margin: 0 auto; max-width: 72mm; font: 12px/1.45 ui-monospace, Consolas, monospace; color: #000 }
   p { margin: 0; overflow-wrap: anywhere }
   hr { border: 0; border-top: 1px dashed #000; margin: 4px 0 }
-  .title { text-align: center; font-weight: 700 }
+  .title, .center { text-align: center }
+  .title { font-weight: 700 }
   .row { display: flex; justify-content: space-between; gap: 8px }
   .row span:last-child { text-align: right }
   .bold { font-weight: 700 }

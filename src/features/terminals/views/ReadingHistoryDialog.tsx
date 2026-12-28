@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import ErrorState from '../../../shared/components/ErrorState';
 import LoadingState from '../../../shared/components/LoadingState';
+import { SlipButton } from '../../../shared/components/SlipPreview';
 import { errorMessage } from '../../../shared/hooks/useResource';
 import { formatBusinessDate, formatManilaTime, formatMoney } from '../models/readingFormat';
-import { printSlip } from '../models/printSlip';
 import { zReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import { HISTORY_LIMIT } from '../models/readingTypes';
@@ -27,13 +27,13 @@ const ReadingHistoryDialog: React.FC<{ terminalId: string; header: SlipHeader }>
           <button type="button" className={linkButton} onClick={() => setOpenId(null)}>
             Back to all readings
           </button>
-          <button
-            type="button"
+          <SlipButton
             className={linkButton}
-            onClick={() => printSlip(zReadingSlip(opened, header, true), `Z-reading ${opened.readingNumber} ${header.terminal}`)}
+            title={`Z-reading ${opened.readingNumber} ${header.terminal}`}
+            lines={() => zReadingSlip(opened, header, true)}
           >
-            Print Z-reading
-          </button>
+            Preview and print
+          </SlipButton>
         </div>
         <p className="text-sm text-ink-secondary">
           <span className="font-semibold text-ink-primary">
