@@ -112,9 +112,10 @@ export const useProductsViewModel = ({
   const { refetch: refetchCategories } = categoriesQuery;
   const { refetch: refetchProducts } = productsQuery;
   const { refetch: refetchPromotions } = promotionsQuery;
-  // Saves already clear the API cache; this refetches the lists the page shows.
+  // Saves already clear the API cache and start loading the lists again; this joins that instead of asking twice.
   const load = useCallback(async () => {
-    await Promise.all([refetchCategories(), refetchProducts(), refetchPromotions()]);
+    const join = { cancelRefetch: false };
+    await Promise.all([refetchCategories(join), refetchProducts(join), refetchPromotions(join)]);
   }, [refetchCategories, refetchProducts, refetchPromotions]);
 
   const retryDetails = () => {

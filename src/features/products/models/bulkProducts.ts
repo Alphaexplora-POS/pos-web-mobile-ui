@@ -126,8 +126,8 @@ const readCell = (text: string, column: Column, how: { decimalComma: boolean; da
         : { value: text };
     case 'number': {
       const value = readNumber(text, how.decimalComma);
+      if (column.field === 'openingStock' && (value === null || !Number.isInteger(value))) return { problem: 'Write a whole number, like 12' };
       if (value === null) return { problem: `"${text}" is not a number. Write it like 1250.50` };
-      if (column.field === 'openingStock' && !Number.isInteger(value)) return { problem: 'Write a whole number' };
       return { value };
     }
     case 'date': {

@@ -35,6 +35,16 @@ type ProductItemForm =
   | { kind: 'variant'; productId: string; editing?: ProductVariant }
   | { kind: 'attribute'; productId: string; editing?: ProductAttribute };
 
+/** "2 products, 1 category" */
+const appliesTo = (items: Promotion['applicableItems']): string => {
+  const products = items.filter((i) => i.scope === 'product').length;
+  const categories = items.length - products;
+  return [
+    products > 0 && `${products} ${products === 1 ? 'product' : 'products'}`,
+    categories > 0 && `${categories} ${categories === 1 ? 'category' : 'categories'}`,
+  ].filter(Boolean).join(', ');
+};
+
 const Products: React.FC = () => {
   const { session } = useAuth();
   const { isOwner, isPharmacy } = useRole();
@@ -543,7 +553,7 @@ const Products: React.FC = () => {
                   {promo.promoType === 'bundle'
                     ? 'Products in the set'
                     : promo.applicableItems.length > 0
-                    ? `${promo.applicableItems.filter((i) => i.scope === 'product').length} product(s), ${promo.applicableItems.filter((i) => i.scope === 'category').length} category(s)`
+                    ? appliesTo(promo.applicableItems)
                     : 'Applies to everything'}
                 </td>
                 <td className="py-3">
