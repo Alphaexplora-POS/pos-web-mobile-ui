@@ -89,7 +89,7 @@ const SkuList: React.FC<SkuListProps> = ({ list, categories, branches, isOwner, 
                   className={`cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-canvas ${flashIds.has(keyOf(row)) ? 'animate-flash' : ''}`}
                   onClick={() => onOpen(row, keyOf(row))}
                 >
-                  <td className="py-3 pl-4 pr-3">
+                  <td className="min-w-[11rem] py-3 pl-4 pr-3">
                     <button
                       type="button"
                       aria-haspopup="dialog"

@@ -101,11 +101,11 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
           <thead>
             <tr className="border-b border-line bg-canvas">
               <th className="py-2.5 pl-4 text-left font-semibold text-ink-muted">SKU</th>
-              <th className="py-2.5 text-right font-semibold text-ink-muted">Ordered</th>
-              <th className="py-2.5 text-right font-semibold text-ink-muted">Received</th>
-              <th className="py-2.5 text-right font-semibold text-ink-muted">Unit cost</th>
-              <th className={`py-2.5 text-right font-semibold text-ink-muted ${isOpen ? '' : 'pr-4'}`}>Line total</th>
-              {isOpen && <th className="py-2.5 pr-4 text-right font-semibold text-ink-muted">Arrived now</th>}
+              <th className="py-2.5 pl-3 text-right font-semibold text-ink-muted">Ordered</th>
+              <th className="py-2.5 pl-3 text-right font-semibold text-ink-muted">Received</th>
+              <th className="py-2.5 pl-3 text-right font-semibold text-ink-muted">Unit cost</th>
+              <th className={`py-2.5 pl-3 text-right font-semibold text-ink-muted ${isOpen ? '' : 'pr-4'}`}>Line total</th>
+              {isOpen && <th className="py-2.5 pl-3 pr-4 text-right font-semibold text-ink-muted">Arrived now</th>}
             </tr>
           </thead>
           <tbody>
@@ -117,12 +117,12 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
                     {i.productSku}
                     {i.packSize > 1 && <span className="block text-xs font-normal text-ink-muted">by {i.packName ?? 'pack'} of {i.packSize}</span>}
                   </td>
-                  <td className="py-2.5 text-right">{i.expectedQty}</td>
-                  <td className="py-2.5 text-right">{i.receivedQty}</td>
-                  <td className="py-2.5 text-right">{formatCurrency(i.unitCost)}</td>
-                  <td className={`py-2.5 text-right ${isOpen ? '' : 'pr-4'}`}>{formatCurrency(i.expectedQty * i.unitCost)}</td>
+                  <td className="py-2.5 pl-3 text-right">{i.expectedQty}</td>
+                  <td className="py-2.5 pl-3 text-right">{i.receivedQty}</td>
+                  <td className="py-2.5 pl-3 text-right">{formatCurrency(i.unitCost)}</td>
+                  <td className={`py-2.5 pl-3 text-right ${isOpen ? '' : 'pr-4'}`}>{formatCurrency(i.expectedQty * i.unitCost)}</td>
                   {isOpen && (
-                    <td className="py-2 pr-4 text-right">
+                    <td className="py-2 pl-3 pr-4 text-right">
                       {remaining > 0 ? (
                         <>
                         <input
