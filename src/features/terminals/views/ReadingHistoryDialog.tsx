@@ -8,7 +8,8 @@ import { zReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import { HISTORY_LIMIT } from '../models/readingTypes';
 import { useReadingHistory } from '../viewModels/useReadings';
-import { Difference, linkButton, ZDetails } from './ReadingDetails';
+import { ZDetails } from './ReadingDetails';
+import { Difference, linkButton } from './readingParts';
 
 const dateInput = 'rounded-md border border-line bg-white px-3 py-1.5 text-sm text-ink-secondary focus:outline-none focus:border-brand';
 

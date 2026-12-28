@@ -18,7 +18,7 @@ const minus = (v: number | null) => (v ? -v : v);
 const known = <T>(value: T | null | undefined, line: (value: T) => SlipLine): SlipLine[] =>
   value === null || value === undefined ? [] : [line(value)];
 
-const head = (h: SlipHeader, name: string, reprint: boolean): SlipLine[] => [
+export const head = (h: SlipHeader, name: string, reprint: boolean): SlipLine[] => [
   ...(reprint ? [title('*** REPRINT ***')] : []),
   ...(h.business ? [title(h.business)] : []),
   ...[
@@ -95,7 +95,7 @@ const drawer = (r: DrawerFigures & Pick<ZReading, 'countedCash' | 'cashVariance'
   ...(r.cashVariance === null ? [] : [row(overShortLabel(r.cashVariance).toUpperCase(), formatMoney(Math.abs(r.cashVariance)), true)]),
 ];
 
-const foot = (signers: string[]): SlipLine[] => [
+export const foot = (signers: string[]): SlipLine[] => [
   ...signers.map(sign),
   center(`Printed ${formatManilaTime(new Date().toISOString())}`),
 ];

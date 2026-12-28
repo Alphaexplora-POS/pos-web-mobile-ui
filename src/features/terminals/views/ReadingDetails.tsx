@@ -1,30 +1,12 @@
 import { useState } from 'react';
 import { SlipButton } from '../../../shared/components/SlipPreview';
+import { Difference, linkButton, Row } from './readingParts';
+import ReceiptsOfDay from './ReceiptsOfDay';
 import StatusBadge from './StatusBadge';
 import { formatCutoff, formatManilaTime, formatMoney, lateText, overShortLabel, sinceOpeningTitle } from '../models/readingFormat';
 import { xReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import type { DayShift, DrawerFigures, InvoiceUsage, MethodTotal, ReadingHours, RunningTotal, ShiftReading, ZReading } from '../models/readingTypes';
-
-export const linkButton = 'text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-dark';
-
-export const Row: React.FC<{ label: string; value: string; strong?: boolean }> = ({ label, value, strong = false }) => (
-  <div className={`flex justify-between gap-4 py-1 text-sm ${strong ? 'font-semibold text-ink-primary' : 'text-ink-secondary'}`}>
-    <dt>{label}</dt>
-    <dd className="text-right tabular-nums">{value}</dd>
-  </div>
-);
-
-/** Over / short, coloured so a problem stands out in a list. */
-export const Difference: React.FC<{ variance: number | null }> = ({ variance }) => {
-  const label = overShortLabel(variance);
-  if (variance === null || label === 'Balanced') return <span className="text-ink-muted">{label}</span>;
-  return (
-    <span className={`tabular-nums ${label === 'Short' ? 'text-error' : 'text-warning'}`}>
-      {label} {formatMoney(Math.abs(variance))}
-    </span>
-  );
-};
 
 export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSales' | 'vat' | 'vatExemptSales' | 'vatRemoved' | 'scPwdDiscount' | 'otherDiscounts' | 'voidAmount' | 'refundAmount' | 'vatOnReturns' | 'netSales'> }> = ({ r }) => (
   <dl>
@@ -243,5 +225,6 @@ export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader }> = ({ 
       <h3 className="mb-2 text-sm font-semibold text-ink-primary">Shifts</h3>
       <ShiftList shifts={r.shifts} header={header} />
     </div>
+    <ReceiptsOfDay reading={r} header={header} />
   </div>
 );

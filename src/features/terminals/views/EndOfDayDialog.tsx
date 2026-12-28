@@ -10,7 +10,8 @@ import { totalsSlip, zReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import type { DayShift, DayView, ZReading } from '../models/readingTypes';
 import { useTerminalDay } from '../viewModels/useReadings';
-import { Difference, DrawerRows, HoursRows, InvoiceRows, linkButton, PaymentRows, Row, ShiftList, SinceOpeningRows, ZDetails } from './ReadingDetails';
+import { DrawerRows, HoursRows, InvoiceRows, PaymentRows, ShiftList, SinceOpeningRows, ZDetails } from './ReadingDetails';
+import { Difference, linkButton, Row } from './readingParts';
 
 interface EndOfDayDialogProps {
   terminalId: string;
