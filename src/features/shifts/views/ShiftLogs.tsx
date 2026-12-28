@@ -24,9 +24,9 @@ const ShiftRow: React.FC<{ shift: ShiftLog; showBranch: boolean; onOpen: () => v
   const closedBy = s.closedByName && s.closedByName !== s.cashier ? `${s.forceClosed ? 'Force-closed' : 'Closed'} by ${s.closedByName}` : null;
   return (
     <tr className="border-b border-line align-top last:border-0 hover:bg-canvas transition-colors">
-      <td className="whitespace-nowrap py-2.5 pl-4 pr-3">
+      <td className="py-2.5 pl-4 pr-3">
         <div className="font-medium text-ink-primary">{s.cashier ?? 'Unknown cashier'}</div>
-        <div className="text-xs text-ink-muted">{[showBranch && s.branchName, s.terminalName].filter(Boolean).join(', ')}</div>
+        <div className="max-w-[9rem] text-xs text-ink-muted">{[showBranch && s.branchName, s.terminalName].filter(Boolean).join(', ')}</div>
       </td>
       <td className="whitespace-nowrap py-2.5 pr-3 text-ink-secondary">{formatBusinessDate(s.businessDate) || '-'}</td>
       <td className="whitespace-nowrap py-2.5 pr-3 text-ink-secondary">

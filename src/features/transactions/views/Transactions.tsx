@@ -207,16 +207,16 @@ const Transactions: React.FC = () => {
                 ) : txPage.items.length === 0 ? (
                   <TableEmptyState message="No transactions in this period" />
                 ) : (
-                <table className="w-full text-base">
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-canvas border-b border-line">
-                      <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Branch</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted">Cashier</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted">Invoice No.</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted" title="Provisional Receipt No.">PR No.</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted">Items</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted">Payment</th>
-                      <th className="py-3 text-left font-semibold text-ink-muted">Date</th>
+                      <th className="py-3 pl-4 pr-3 text-left font-semibold text-ink-muted">Branch</th>
+                      <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Cashier</th>
+                      <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Invoice No.</th>
+                      <th className="py-3 pr-3 text-left font-semibold text-ink-muted" title="Provisional Receipt No.">PR No.</th>
+                      <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Items</th>
+                      <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Payment</th>
+                      <th className="py-3 pr-3 text-left font-semibold text-ink-muted">Date</th>
                       <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Total</th>
                     </tr>
                   </thead>
@@ -229,13 +229,13 @@ const Transactions: React.FC = () => {
                         }`}
                         onClick={() => setSelectedTxId(t.id)}
                       >
-                        <td className="py-3.5 pl-4 font-medium text-ink-primary">{t.branchName}</td>
-                        <td className="py-3.5 text-ink-secondary">{t.employeeName || '—'}</td>
-                        <td className="py-3.5 text-ink-secondary">{t.orNumber || (t.manualInvoiceNumber ? `${t.manualInvoiceNumber} (manual)` : '—')}</td>
-                        <td className="py-3.5 text-ink-secondary">{t.prNumber || '—'}</td>
-                        <td className="py-3.5 text-ink-secondary">{t.items.length} items</td>
-                        <td className="py-3.5 text-ink-secondary">{paidWith(t.payments)}</td>
-                        <td className="py-3.5 text-ink-secondary">{new Date(t.timestamp).toLocaleString()}</td>
+                        <td className="py-3.5 pl-4 pr-3 font-medium text-ink-primary">{t.branchName}</td>
+                        <td className="py-3.5 pr-3 text-ink-secondary">{t.employeeName || '—'}</td>
+                        <td className="py-3.5 pr-3 text-ink-secondary">{t.orNumber || (t.manualInvoiceNumber ? `${t.manualInvoiceNumber} (manual)` : '—')}</td>
+                        <td className="py-3.5 pr-3 text-ink-secondary">{t.prNumber || '—'}</td>
+                        <td className="py-3.5 pr-3 text-ink-secondary">{t.items.length}</td>
+                        <td className="py-3.5 pr-3 text-ink-secondary">{paidWith(t.payments)}</td>
+                        <td className="py-3.5 pr-3 text-ink-secondary">{new Date(t.timestamp).toLocaleString()}</td>
                         <td className="py-3.5 pr-4 font-semibold text-ink-primary whitespace-nowrap">
                           <span className={t.status === 'voided' ? 'line-through text-ink-muted' : ''}>{formatAmount(t.total)}</span>
                           {t.status === 'voided' && (
