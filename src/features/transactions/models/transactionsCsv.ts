@@ -1,5 +1,6 @@
 import { textCell } from '../../../shared/utils/csv';
-import type { Transaction, TransactionFilters } from './transactionTypes';
+import { paidWith } from './payments';
+import type { PaymentLine, Transaction, TransactionFilters } from './transactionTypes';
 
 const BUSINESS_TIME_ZONE = 'Asia/Manila';
 
@@ -15,6 +16,9 @@ const money = (value: number): string => (Number.isFinite(value) ? value.toFixed
 const statusLabel = (status: string): string =>
   status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Completed';
 
+const paymentText = ({ method, amount, reference }: PaymentLine): string =>
+  `${method} ${money(amount)}${reference ? ` (${reference})` : ''}`;
+
 const HEADERS = [
   'Date',
   'Branch',
@@ -27,6 +31,7 @@ const HEADERS = [
   'Items',
   'Item details',
   'Payment',
+  'Payment details',
   'Subtotal',
   'Less VAT',
   'Discount',
@@ -54,7 +59,8 @@ export const transactionsToCsv = (transactions: Transaction[]): string => {
         .map((item) => `${item.quantity} x ${item.productName}${item.variantSku ? ` (${item.variantSku})` : ''}`)
         .join('; '),
     ),
-    textCell(t.paymentMethod),
+    textCell(paidWith(t.payments)),
+    textCell(t.payments.map(paymentText).join('; ')),
     money(t.subtotal),
     money(t.vatRemoved),
     money(t.discountTotal),

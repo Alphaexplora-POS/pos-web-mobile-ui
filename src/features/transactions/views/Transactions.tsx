@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import LoadingButton from '../../../shared/components/LoadingButton';
+import { paidWith } from '../models/payments';
 import { useTransactionsViewModel } from '../viewModels/useTransactionsViewModel';
 import TransactionDetail from './TransactionDetail';
 import RefundForm from './RefundForm';
@@ -250,7 +251,7 @@ const Transactions: React.FC = () => {
                         <td className="py-3.5 text-ink-secondary">{t.orNumber || (t.manualInvoiceNumber ? `${t.manualInvoiceNumber} (manual)` : '—')}</td>
                         <td className="py-3.5 text-ink-secondary">{t.prNumber || '—'}</td>
                         <td className="py-3.5 text-ink-secondary">{t.items.length} items</td>
-                        <td className="py-3.5 text-ink-secondary">{t.paymentMethod}</td>
+                        <td className="py-3.5 text-ink-secondary">{paidWith(t.payments)}</td>
                         <td className="py-3.5 text-ink-secondary">{new Date(t.timestamp).toLocaleString()}</td>
                         <td className="py-3.5 pr-4 font-semibold text-ink-primary whitespace-nowrap">
                           <span className={t.status === 'voided' ? 'line-through text-ink-muted' : ''}>{formatAmount(t.total)}</span>

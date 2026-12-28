@@ -91,11 +91,16 @@ const TransactionDetail: React.FC<TransactionDetailProps> = ({ transaction }) =>
         )}
         <div>
           <p className="text-ink-muted">Payment</p>
-          <p className="font-medium text-ink-primary">{transaction.paymentMethod}</p>
+          {transaction.payments.map((p, i) => (
+            <p key={i} className="font-medium text-ink-primary [overflow-wrap:anywhere]">
+              {p.method} {formatAmount(p.amount)}
+              {p.reference && <span className="block text-xs font-normal text-ink-muted">Ref. {p.reference}</span>}
+            </p>
+          ))}
         </div>
         <div>
           <p className="text-ink-muted">Total</p>
-          <p className="font-semibold text-ink-primary">{formatAmount(transaction.total)}</p>
+          <p className={transaction.status === 'voided' ? 'text-ink-muted line-through' : 'font-semibold text-ink-primary'}>{formatAmount(transaction.total)}</p>
         </div>
       </div>
     </div>

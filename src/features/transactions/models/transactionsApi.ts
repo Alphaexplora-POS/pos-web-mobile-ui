@@ -1,4 +1,4 @@
-import type { CreateRefundInput, CreateSaleInput, PosSession, Prescription, Refund, RefundStatus, SessionSummary, Transaction, TransactionFilters } from './transactionTypes';
+import type { CreateRefundInput, CreateSaleInput, PaymentLine, PosSession, Prescription, Refund, RefundStatus, SessionSummary, Transaction, TransactionFilters } from './transactionTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
 import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
 
@@ -32,6 +32,7 @@ interface RawPayment {
   paymentMethodId: string;
   paymentMethodName: string;
   amount: string | number;
+  referenceNumber?: string | null;
 }
 
 interface RawTransaction {
@@ -100,6 +101,12 @@ const toTransactionItem = (raw: RawTransactionItem, discounts: RawDiscount[]): T
   vatRemoved: num(raw.vatRemoved ?? 0),
 });
 
+const toPayment = (raw: RawPayment): PaymentLine => ({
+  method: raw.paymentMethodName,
+  amount: num(raw.amount),
+  reference: raw.referenceNumber ?? '',
+});
+
 const toTransaction = (raw: RawTransaction): Transaction => ({
   id: raw.id,
   branchId: raw.branchId,
@@ -120,7 +127,7 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
   discountHolder: raw.discounts?.[0]?.holderName ?? undefined,
   vatRemoved: num(raw.vatRemoved ?? 0),
   vatExemptSales: num(raw.vatExemptSales ?? 0),
-  paymentMethod: raw.payments?.[0]?.paymentMethodName ?? '',
+  payments: (raw.payments ?? []).map(toPayment),
   total: num(raw.totalAmount),
   timestamp: raw.createdAt,
   issuedAt: raw.issuedAt ?? undefined,

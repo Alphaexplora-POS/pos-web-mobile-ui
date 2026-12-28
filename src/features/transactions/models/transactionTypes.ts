@@ -14,6 +14,13 @@ export interface TransactionItem {
   vatRemoved: number;
 }
 
+export interface PaymentLine {
+  method: string;
+  amount: number;
+  /** e.g. the GCash reference; on an exchange credit, the invoice of the other sale. */
+  reference: string;
+}
+
 export interface Transaction {
   id: string;
   branchId: string;
@@ -40,7 +47,8 @@ export interface Transaction {
   /** total = subtotal - vatRemoved - discountTotal. */
   vatRemoved: number;
   vatExemptSales: number;
-  paymentMethod: string;
+  /** One line per method. An exchange also has the credit of the returned items. */
+  payments: PaymentLine[];
   total: number;
   /** When the server saved the sale; later than issuedAt for a sale made with no internet. */
   timestamp: string;
