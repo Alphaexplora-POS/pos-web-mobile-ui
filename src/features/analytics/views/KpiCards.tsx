@@ -82,7 +82,7 @@ const KpiCards: React.FC<KpiCardsProps> = ({ summary, today, mix, rangeText, com
       </Card>
 
       <Card label={`Refund rate: ${rangeText.toLowerCase()}`} value={formatPct(refundRate)}>
-        {k.refund_count} refunds / {k.total_transactions} transactions
+        {k.refund_count} {k.refund_count === 1 ? 'refund' : 'refunds'} / {k.total_transactions} transactions
       </Card>
     </section>
   );

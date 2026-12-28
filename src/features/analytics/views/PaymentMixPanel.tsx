@@ -27,7 +27,7 @@ const PaymentMixPanel: React.FC<{ methods: PaymentMethodRow[]; transactions: num
             <span className="text-[10.5px] text-ink-muted">transactions</span>
           </div>
         </div>
-        <ul className="min-w-[160px] flex-1 space-y-2.5">
+        <ul className="min-w-[230px] flex-1 space-y-2.5">
           {methods.map((m, i) => (
             <li key={m.method_id} className="flex items-center gap-2 text-[13px]">
               <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />

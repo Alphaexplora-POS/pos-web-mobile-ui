@@ -7,7 +7,7 @@ const shortDay = (day: string): string =>
 const TrendPanel: React.FC<{ trend: TrendView; rangeText: string }> = ({ trend, rangeText }) => {
   const { bars } = trend;
   const crowded = bars.length > 31;
-  const labelAt = bars.length <= 1 ? [0] : [0, Math.floor((bars.length - 1) / 2), bars.length - 1];
+  const labelAt = [...new Set([0, Math.floor((bars.length - 1) / 2), bars.length - 1])];
   const total = bars.reduce((s, b) => s + b.net, 0);
 
   return (
