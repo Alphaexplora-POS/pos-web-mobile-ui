@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Spinner from '../../../shared/components/Spinner';
 import ErrorState from '../../../shared/components/ErrorState';
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
-import { OPEN_STATUSES, type PurchaseOrderDetail as Detail, type ReceiveLine } from '../models/purchaseOrderTypes';
+import { OPEN_STATUSES, type DeliveryPapers, type PurchaseOrderDetail as Detail, type ReceiveInput, type ReceiveLine } from '../models/purchaseOrderTypes';
+import { useDeliveryPapers } from '../viewModels/useDeliveryPapers';
+import DeliveryList from './DeliveryList';
+import DeliveryPapersFields from './DeliveryPapersFields';
 import StatusBadge from './StatusBadge';
 
 interface PurchaseOrderDetailProps {
@@ -12,18 +15,33 @@ interface PurchaseOrderDetailProps {
   loading: boolean;
   error: string | null;
   branchName: string;
-  onReceive: (id: string, lines: ReceiveLine[]) => Promise<unknown>;
+  onReceive: (id: string, input: ReceiveInput) => Promise<unknown>;
+  onAddPapers: (orderId: string, receiptId: string, papers: DeliveryPapers) => Promise<void>;
+  onReload: () => void;
   onClose: () => void;
 }
 
-const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loading, error, branchName, onReceive, onClose }) => {
+const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loading, error, branchName, onReceive, onAddPapers, onReload, onClose }) => {
   // What arrives today, per item. Defaults to everything still outstanding.
   const [arriving, setArriving] = useState<Record<string, string>>({});
   const [batches, setBatches] = useState<Record<string, { batchNumber?: string; expiryDate?: string }>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [notConfirmed, setNotConfirmed] = useState(false);
+  const papers = useDeliveryPapers(order?.id ?? '');
+  // One id per delivery: a double click, or trying again after a lost answer, cannot add the stock twice.
+  const receiptId = useRef(crypto.randomUUID());
+  const sending = useRef(false);
+
+  const startNextDelivery = () => {
+    receiptId.current = crypto.randomUUID();
+    setNotConfirmed(false);
+    papers.clear();
+  };
 
   useEffect(() => {
     if (!order) return;
+    // saved after all, although its answer never arrived
+    if (order.receipts.some((r) => r.id === receiptId.current)) startNextDelivery();
     setArriving(Object.fromEntries(order.items.map((i) => [i.id, String(Math.max(0, i.expectedQty - i.receivedQty))])));
     setBatches({}); // the next delivery is another batch
   }, [order]);
@@ -33,8 +51,8 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
 
   const isOpen = OPEN_STATUSES.includes(order.status);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (skipFile = false) => {
+    if (sending.current) return;
     const lines: ReceiveLine[] = order.items.map((i) => ({
       id: i.id,
       receivedQty: Number(arriving[i.id] || 0),
@@ -49,18 +67,27 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
       if (item.trackExpiry && line.receivedQty > 0 && !line.expiryDate) return void toast.error(`Enter the expiry date of ${item.productSku}`);
     }
     if (lines.every((l) => l.receivedQty === 0)) return void toast.error('Enter how much arrived for at least one item');
+    if (papers.fileError) return void toast.error(papers.fileError);
+    sending.current = true;
     setSubmitting(true);
+    setNotConfirmed(false);
     try {
-      await onReceive(order.id, lines);
+      const collected = await papers.collect(skipFile);
+      if (!collected) return;
+      await onReceive(order.id, { receiptId: receiptId.current, items: lines, ...collected });
+      startNextDelivery();
     } catch {
-      /* the API client already showed the error toast */
+      setNotConfirmed(true);
+      onReload(); // it may have been saved after all
     } finally {
+      sending.current = false;
       setSubmitting(false);
     }
   };
 
   return (
-    <form className="space-y-4" onSubmit={submit}>
+    <>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
         <div><p className="text-ink-muted">Status</p><StatusBadge status={order.status} /></div>
         <div><p className="text-ink-muted">Branch</p><p className="font-medium text-ink-primary">{branchName || '—'}</p></div>
@@ -138,6 +165,32 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
         </table>
       </div>
 
+      {isOpen && (
+        <fieldset className="rounded-lg border border-line p-4">
+          <legend className="px-1 text-sm font-semibold text-ink-primary">Delivery papers (optional)</legend>
+          <DeliveryPapersFields papers={papers} disabled={submitting} />
+          {papers.uploadFailed && (
+            <div role="alert" className="mt-3 rounded-md border border-error/30 bg-error/5 p-3 text-sm">
+              <p className="text-error">The file was not uploaded, so the delivery is not confirmed yet.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="rounded-md bg-brand px-3 py-1.5 font-medium text-white hover:bg-brand-dark disabled:opacity-50" disabled={submitting} onClick={() => void submit()}>
+                  Try again
+                </button>
+                <button type="button" className="rounded-md border border-line bg-white px-3 py-1.5 font-medium text-ink-secondary hover:bg-canvas disabled:opacity-50" disabled={submitting} onClick={() => void submit(true)}>
+                  Confirm without the file
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-ink-muted">You can add the file to the delivery later.</p>
+            </div>
+          )}
+        </fieldset>
+      )}
+      {notConfirmed && (
+        <p role="alert" className="rounded-md border border-error/30 bg-error/5 px-3 py-2 text-sm text-error">
+          The delivery was not confirmed. Check the message or your connection, then confirm again. The stock is added only once.
+        </p>
+      )}
+
       <div className="flex items-center justify-between">
         <p className="text-sm text-ink-secondary">
           Order total: <span className="font-semibold text-ink-primary">{formatCurrency(order.totalCost)}</span>
@@ -156,6 +209,8 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
         </p>
       )}
     </form>
+    <DeliveryList order={order} onAddPapers={onAddPapers} />
+    </>
   );
 };
 

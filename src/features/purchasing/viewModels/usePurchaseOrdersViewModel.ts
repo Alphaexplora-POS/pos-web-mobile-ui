@@ -5,13 +5,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useResource } from '../../../shared/hooks/useResource';
 import {
   PURCHASE_ORDERS_KEY,
+  addDeliveryPapers,
   createPurchaseOrder,
   fetchPurchaseOrder,
   fetchPurchaseOrdersPage,
   fetchVariantOptions,
   receivePurchaseOrder,
 } from '../models/purchaseOrdersApi';
-import type { CreatePurchaseOrderInput, PurchaseOrderFilters, ReceiveLine } from '../models/purchaseOrderTypes';
+import type { CreatePurchaseOrderInput, DeliveryPapers, PurchaseOrderFilters, ReceiveInput } from '../models/purchaseOrderTypes';
 import { notifySuccess } from '../../../shared/utils/notify';
 
 export const usePurchaseOrdersViewModel = (managerBranchId?: string | null) => {
@@ -48,12 +49,18 @@ export const usePurchaseOrdersViewModel = (managerBranchId?: string | null) => {
     await orders.reset();
   };
 
-  const receive = async (id: string, lines: ReceiveLine[]) => {
-    const result = await receivePurchaseOrder(id, lines);
+  const receive = async (id: string, input: ReceiveInput) => {
+    const result = await receivePurchaseOrder(id, input);
     notifySuccess(result.status === 'received' ? 'Order fully received. Stock and cost updated' : 'Partial delivery recorded. The order stays open');
     await orders.reset();
     await detailQuery.refetch();
     return result;
+  };
+
+  const addPapers = async (id: string, receiptId: string, papers: DeliveryPapers) => {
+    await addDeliveryPapers(id, receiptId, papers);
+    notifySuccess('Papers added to the delivery');
+    await detailQuery.refetch();
   };
 
   return {
@@ -68,10 +75,12 @@ export const usePurchaseOrdersViewModel = (managerBranchId?: string | null) => {
     setSelectedId,
     detail: detailQuery.data,
     detailLoading: detailQuery.isLoading,
-    detailError: detailQuery.isError ? (detailQuery.error instanceof Error ? detailQuery.error.message : 'Failed to load order') : null,
+    detailError: detailQuery.isError && !detailQuery.data ? (detailQuery.error instanceof Error ? detailQuery.error.message : 'Failed to load order') : null,
     options: optionsQuery.data ?? [],
     optionsLoading: optionsQuery.isLoading,
     create,
     receive,
+    addPapers,
+    reloadDetail: () => void detailQuery.refetch(),
   };
 };

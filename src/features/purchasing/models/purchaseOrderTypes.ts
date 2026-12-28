@@ -39,8 +39,21 @@ export interface PurchaseOrderItem {
   trackExpiry: boolean;
 }
 
+/** One delivery of an order, with the supplier's papers. */
+export interface DeliveryReceipt {
+  id: string;
+  drNumber: string | null;
+  invoiceNumber: string | null;
+  hasFile: boolean;
+  fileName: string | null;
+  items: { itemId: string; receivedQty: number }[];
+  receivedByName: string;
+  receivedAt: string;
+}
+
 export interface PurchaseOrderDetail extends PurchaseOrderSummary {
   items: PurchaseOrderItem[];
+  receipts: DeliveryReceipt[];
 }
 
 export interface PurchaseOrderFilters {
@@ -63,6 +76,24 @@ export interface ReceiveLine {
   receivedQty: number;
   batchNumber?: string;
   expiryDate?: string;
+}
+
+/** A photo or PDF the server already has, not yet tied to a delivery. */
+export interface UploadedPaper {
+  filePath: string;
+  fileName: string;
+  fileType: string;
+}
+
+export interface DeliveryPapers extends Partial<UploadedPaper> {
+  drNumber?: string;
+  invoiceNumber?: string;
+}
+
+export interface ReceiveInput extends DeliveryPapers {
+  /** Made once per delivery. The same id again adds no stock. */
+  receiptId: string;
+  items: ReceiveLine[];
 }
 
 /** Something the user can put on an order: a variant, or a product with no variant yet. */

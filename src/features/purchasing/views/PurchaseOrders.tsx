@@ -141,6 +141,8 @@ const PurchaseOrders: React.FC = () => {
             error={vm.detailError}
             branchName={vm.detail ? branchName(vm.detail.branchId) : ''}
             onReceive={vm.receive}
+            onAddPapers={vm.addPapers}
+            onReload={vm.reloadDetail}
             onClose={() => vm.setSelectedId(null)}
           />
         </Modal>

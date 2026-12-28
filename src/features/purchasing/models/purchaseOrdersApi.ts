@@ -5,11 +5,13 @@ import { invalidateInventoryCache } from '../../inventory/models/inventoryApi';
 import { invalidateProductCaches } from '../../products/models/productsApi';
 import type {
   CreatePurchaseOrderInput,
+  DeliveryPapers,
   PurchaseOrderDetail,
   PurchaseOrderFilters,
   PurchaseOrderStatus,
   PurchaseOrderSummary,
-  ReceiveLine,
+  ReceiveInput,
+  UploadedPaper,
   VariantOption,
 } from './purchaseOrderTypes';
 
@@ -39,8 +41,10 @@ export const fetchPurchaseOrdersPage = async (
   return toServerPage<PurchaseOrderSummary>(data, 'purchaseOrders');
 };
 
-export const fetchPurchaseOrder = (id: string): Promise<PurchaseOrderDetail> =>
-  apiRequest<PurchaseOrderDetail>(`/purchase-orders/${id}`);
+export const fetchPurchaseOrder = async (id: string): Promise<PurchaseOrderDetail> => {
+  const order = await apiRequest<PurchaseOrderDetail>(`/purchase-orders/${id}`);
+  return { ...order, receipts: order.receipts ?? [] };
+};
 
 // 4.1 POST /api/purchase-orders
 export const createPurchaseOrder = async (
@@ -57,11 +61,11 @@ export const createPurchaseOrder = async (
 // 4.2 PATCH /api/purchase-orders/:id/receive
 export const receivePurchaseOrder = async (
   id: string,
-  items: ReceiveLine[],
+  input: ReceiveInput,
 ): Promise<{ purchaseOrderId: string; status: PurchaseOrderStatus }> => {
   const data = await apiRequest<{ purchaseOrderId: string; status: PurchaseOrderStatus }>(`/purchase-orders/${id}/receive`, {
     method: 'PATCH',
-    body: JSON.stringify({ items }),
+    body: JSON.stringify(input),
   });
   invalidatePurchaseOrders();
   // Receiving changes stock and the variants' average cost.
@@ -69,6 +73,23 @@ export const receivePurchaseOrder = async (
   invalidateProductCaches();
   return data;
 };
+
+/** Sends the photo or PDF first; what comes back goes along with the delivery. */
+export const uploadDeliveryPaper = (orderId: string, file: File): Promise<UploadedPaper> => {
+  const body = new FormData();
+  body.append('file', file);
+  return apiRequest<UploadedPaper>(`/purchase-orders/${orderId}/receipt-file`, { method: 'POST', body });
+};
+
+/** Adds papers to a delivery that was received without them. */
+export const addDeliveryPapers = async (orderId: string, receiptId: string, papers: DeliveryPapers): Promise<void> => {
+  await apiRequest<unknown>(`/purchase-orders/${orderId}/receipts/${receiptId}`, { method: 'PATCH', body: JSON.stringify(papers) });
+  invalidatePurchaseOrders();
+};
+
+/** A link to the file that works for a few minutes. */
+export const fetchDeliveryPaperUrl = async (orderId: string, receiptId: string): Promise<string> =>
+  (await apiRequest<{ url: string }>(`/purchase-orders/${orderId}/receipts/${receiptId}/file`)).url;
 
 /** Everything that can go on an order: all active variants, plus products with no variant yet. */
 export const fetchVariantOptions = async (): Promise<VariantOption[]> => {
