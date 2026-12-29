@@ -68,6 +68,7 @@ export const registerTenantOwner = async (input: RegisterInput): Promise<{ email
     password: input.password,
     businessName: input.businessName,
     businessType: input.businessType,
+    birAccredited: input.birAccredited,
   });
 
   return { email: input.email };

@@ -21,6 +21,11 @@ const registerWithConfirm = registerSchema
   });
 type RegisterWithConfirm = z.infer<typeof registerWithConfirm>;
 
+const BIR_CHOICES = [
+  { value: 'yes', label: 'Yes', hint: 'Receipts are BIR invoices with your TIN, MIN and Permit to Use.' },
+  { value: 'no', label: 'No', hint: 'Receipts are plain sales slips, without BIR details.' },
+] as const;
+
 const Register: React.FC = () => {
   const { session, isLoading, register: registerAccount } = useAuth();
   const navigate = useNavigate();
@@ -51,6 +56,7 @@ const Register: React.FC = () => {
       await registerAccount({
         businessName: values.businessName,
         businessType: values.businessType,
+        birAccredited: values.birAccreditation === 'yes',
         firstName: values.firstName,
         lastName: values.lastName,
         email: values.email,
@@ -112,6 +118,30 @@ const Register: React.FC = () => {
             )}
           </div>
         </div>
+        <fieldset>
+          <legend className="text-sm text-ink-secondary">Do you need BIR accreditation?</legend>
+          <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {BIR_CHOICES.map((choice) => (
+              <label
+                key={choice.value}
+                className={`flex cursor-pointer items-start gap-2 rounded border px-3 py-2 has-[:checked]:border-brand has-[:checked]:bg-brand-light ${
+                  errors.birAccreditation ? 'border-error' : 'border-line'
+                }`}
+              >
+                <input type="radio" value={choice.value} {...register('birAccreditation')} className="mt-1 accent-brand" />
+                <span>
+                  <span className="block text-sm font-medium text-ink-primary">{choice.label}</span>
+                  <span className="block text-xs text-ink-muted">{choice.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {errors.birAccreditation ? (
+            <p className="mt-1 text-sm text-error">{errors.birAccreditation.message}</p>
+          ) : (
+            <p className="mt-1 text-xs text-ink-muted">Steward support can change this later.</p>
+          )}
+        </fieldset>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm text-ink-secondary">First name</label>

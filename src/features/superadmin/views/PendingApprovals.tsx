@@ -85,7 +85,7 @@ const PendingApprovals: React.FC = () => {
                       <tr key={owner.id} className="border-b border-line last:border-0 hover:bg-canvas transition-colors">
                         <td className="py-2.5 pl-4 pr-3">
                           <div className="font-medium text-ink-primary">{owner.tenantName}</div>
-                          <div className="text-sm text-ink-muted">{businessTypeLabel(owner.businessType)}</div>
+                          <div className="text-sm text-ink-muted">{businessTypeLabel(owner.businessType)}{owner.birAccredited === false && ', no BIR accreditation'}</div>
                         </td>
                         <td className="py-2.5 pr-3">
                           <div className="text-ink-secondary">{owner.firstName} {owner.lastName}</div>

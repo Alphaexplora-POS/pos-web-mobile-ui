@@ -4,6 +4,9 @@ export const formatOrNumber = (series: string, n: number): string => `${series}$
 /** Numbers print with 8 digits. */
 export const MAX_INVOICE_NUMBER = 99_999_999;
 
+/** "TEST-A" and "test-a" are the same series, as on the server. */
+export const sameSeries = (a: string, b: string): boolean => a.trim().toUpperCase() === b.trim().toUpperCase();
+
 export interface OrPreview {
   first: string;
   next: string;

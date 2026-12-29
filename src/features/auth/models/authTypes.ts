@@ -41,6 +41,8 @@ export interface AuthSession {
 export interface RegisterInput {
   businessName: string;
   businessType: string;
+  /** Whether its receipts are BIR invoices. */
+  birAccredited: boolean;
   firstName: string;
   lastName: string;
   email: string;

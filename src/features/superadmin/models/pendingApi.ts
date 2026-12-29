@@ -10,6 +10,8 @@ export interface PendingOwner {
   lastName: string;
   tenantName: string;
   businessType?: string | null;
+  /** What the owner chose at sign-up. */
+  birAccredited?: boolean | null;
   status: OwnerStatus;
   createdAt: string;
 }
