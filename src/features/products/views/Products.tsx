@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useProductsViewModel } from '../viewModels/useProductsViewModel';
-import { useSkuList } from '../viewModels/useSkuList';
+import { useProductList } from '../viewModels/useProductList';
 import CategoryForm from './CategoryForm';
 import ProductForm from './ProductForm';
 import PromoForm from './PromoForm';
@@ -10,7 +10,7 @@ import VariantForm from './VariantForm';
 import VariantThumb from './VariantThumb';
 import AttributeForm from './AttributeForm';
 import BulkAddProducts from './BulkAddProducts';
-import SkuList from './SkuList';
+import ProductList from './ProductList';
 import ProductSummary from './ProductSummary';
 import { isCategoryCovered } from '../models/scPwd';
 import { packLabel, variantName } from '../models/productTypes';
@@ -28,6 +28,7 @@ import Pagination from '../../../shared/components/Pagination';
 import { useUrlSection } from '../../../shared/hooks/useUrlSection';
 import { useResponsivePageSize } from '../../../shared/hooks/useResponsivePageSize';
 import ViewportTable from '../../../shared/components/ViewportTable';
+import ViewModeToggle, { parseViewMode, type ViewMode } from '../../../shared/components/ViewModeToggle';
 
 type CategoryModalState = { mode: 'create' } | { mode: 'edit'; category: Category } | null;
 type Section = 'products' | 'categories' | 'promotions';
@@ -54,8 +55,8 @@ const Products: React.FC = () => {
     (v) => (v === 'categories' || v === 'promotions' ? v : 'products'),
   );
   const [openProductId, setOpenProductId] = useState<string | null>(null);
-  const openRowKey = useRef('');
-  const skuList = useSkuList(session?.branchId ?? null);
+  const [viewMode, setViewMode] = useUrlSection<ViewMode>('view', 'grid', parseViewMode);
+  const productList = useProductList(session?.branchId ?? null);
   const catalogSection = useRef<HTMLElement>(null);
   const [categoryModal, setCategoryModal] = useState<CategoryModalState>(null);
   const [productForm, setProductForm] = useState<'add' | 'edit' | null>(null);
@@ -103,13 +104,13 @@ const Products: React.FC = () => {
   const closeVariantTool = () => setVariantTool(null);
 
   const closeProduct = () => {
-    setOpenProductId(null);
     catalogSection.current
-      ?.querySelector<HTMLButtonElement>(`[data-row-key="${CSS.escape(openRowKey.current)}"]`)
+      ?.querySelector<HTMLButtonElement>(`[data-product-id="${CSS.escape(openProductId ?? '')}"]`)
       ?.focus({ preventScroll: true });
+    setOpenProductId(null);
   };
 
-  // the SKU list shows its own error, so the search stays usable
+  // the product list shows its own error, so the search stays usable
   const pageError = activeSection === 'products' ? null
     : activeSection === 'categories' ? categoriesPage.error : promotionsPage.error;
   const detailError = variantViewProduct ? vm.variantsError : attributeViewProduct ? vm.attributesError : null;
@@ -132,7 +133,7 @@ const Products: React.FC = () => {
   return (
     <PageLayout title="SKU management">
       <div className="mb-6 inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1">
-        {tabBtn('products', 'SKUs')}
+        {tabBtn('products', 'Products')}
         {tabBtn('categories', 'Categories')}
         {tabBtn('promotions', 'Promotions')}
       </div>
@@ -335,34 +336,35 @@ const Products: React.FC = () => {
       )}
 
       {activeSection === 'products' && !detailView && (
-        <section ref={catalogSection} aria-label="SKUs" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <button
-              type="button"
-              className="rounded-md border border-line bg-white px-4 py-2 font-medium text-ink-secondary transition-colors hover:bg-canvas"
-              onClick={() => setAddingInBulk(true)}
-            >
-              Add in bulk
-            </button>
-            {isOwner && (
+        <section ref={catalogSection} aria-label="Products" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                className="rounded-md bg-brand px-4 py-2 text-white transition-colors hover:bg-brand-dark"
-                onClick={() => setProductForm('add')}
+                className="rounded-md border border-line bg-white px-4 py-2 font-medium text-ink-secondary transition-colors hover:bg-canvas"
+                onClick={() => setAddingInBulk(true)}
               >
-                Add Product
+                Add in bulk
               </button>
-            )}
+              {isOwner && (
+                <button
+                  type="button"
+                  className="rounded-md bg-brand px-4 py-2 text-white transition-colors hover:bg-brand-dark"
+                  onClick={() => setProductForm('add')}
+                >
+                  Add Product
+                </button>
+              )}
+            </div>
           </div>
-          <SkuList
-            list={skuList}
+          <ProductList
+            list={productList}
+            viewMode={viewMode}
             categories={vm.categories}
-            branches={branches}
+            categoryName={categoryName}
             isOwner={isOwner}
-            onOpen={(row, key) => {
-              openRowKey.current = key;
-              setOpenProductId(row.productId);
-            }}
+            onOpen={(product) => setOpenProductId(product.id)}
           />
         </section>
       )}

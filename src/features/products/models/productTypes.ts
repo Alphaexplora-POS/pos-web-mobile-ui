@@ -52,7 +52,14 @@ export interface ProductVariant {
   isActive: boolean;
 }
 
-/** One SKU with its product, as the SKU list shows it. */
+export interface ProductFilters {
+  /** Name, SKU or barcode. */
+  search?: string;
+  categoryId?: string;
+  status: 'active' | 'inactive' | 'all';
+}
+
+/** One SKU with its product. */
 export interface SkuRow {
   /** Null for a product that has no SKU yet. */
   id: string | null;

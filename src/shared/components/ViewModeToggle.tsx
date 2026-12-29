@@ -13,7 +13,7 @@ const btn = (active: boolean) =>
     active ? 'bg-brand text-white' : 'text-ink-secondary hover:bg-surface-hover hover:text-ink-primary'
   }`;
 
-/** Grid / Table switch of Global Inventory. */
+/** Grid / Table switch shared by SKU management and Global Inventory. */
 export default function ViewModeToggle({ value, onChange }: ViewModeToggleProps) {
   return (
     <div role="group" aria-label="View as" className="inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">

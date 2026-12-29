@@ -83,11 +83,11 @@ export const ProductCardSkeletons = () => (
 export const ProductsSkeleton = () => (
   <PageLayout title="SKU management">
     <div className="mb-6 inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">
-      {['SKUs', 'Categories', 'Promotions'].map((t) => (
+      {['Products', 'Categories', 'Promotions'].map((t) => (
         <Skeleton key={t} className="h-8 w-24 rounded-md" />
       ))}
     </div>
-    <SkeletonTable headers={['Product', 'Size / color', 'SKU', 'Price', 'Stock', 'Status']} rows={6} />
+    <ProductCardSkeletons />
   </PageLayout>
 );
 

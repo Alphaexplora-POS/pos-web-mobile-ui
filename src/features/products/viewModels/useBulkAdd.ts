@@ -67,7 +67,7 @@ export const useBulkAdd = (onlyBranchId?: string) => {
       if (result.saved) notifySuccess(`Added ${result.products} product${result.products === 1 ? '' : 's'} with ${result.variants} SKU${result.variants === 1 ? '' : 's'}`);
       return result.saved;
     } catch (err) {
-      setFailed(err instanceof TypeError ? 'The answer of the server got lost. Look in the SKU list before you try again.' : (err as Error).message);
+      setFailed(err instanceof TypeError ? 'The answer of the server got lost. Look in the product list before you try again.' : (err as Error).message);
       return false;
     } finally {
       setBusy(null);

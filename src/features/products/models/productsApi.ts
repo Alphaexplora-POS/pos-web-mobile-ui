@@ -7,6 +7,7 @@ import type {
   ProductAttribute,
   ProductVariant,
   Promotion,
+  ProductFilters,
   SkuFilters,
   SkuRow,
 } from './productTypes';
@@ -18,9 +19,11 @@ import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared
 const CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 5 * 60_000 };
 const DETAIL_CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 60_000 };
 
+export const PRODUCTS_KEY = 'products';
 export const SKUS_KEY = 'skus';
 
 export const invalidateProductCaches = (): void => {
+  void queryClient.invalidateQueries({ queryKey: [PRODUCTS_KEY] });
   void queryClient.invalidateQueries({ queryKey: [SKUS_KEY] });
   invalidateCache('GET /catalog/products');
   invalidateCache('GET /catalog/categories');
@@ -213,9 +216,13 @@ export const fetchProductsPage = async (
   page: number,
   branchId?: string | null,
   limit: number = SERVER_PAGE_SIZE,
+  filters?: ProductFilters,
 ): Promise<ServerPage<Product>> => {
   const params = new URLSearchParams({ page: String(page), limit: String(limit), sortDirection: 'asc' });
   if (branchId) params.set('branch_id', branchId);
+  if (filters?.search) params.set('search', filters.search);
+  if (filters?.categoryId) params.set('categoryId', filters.categoryId);
+  if (filters && filters.status !== 'all') params.set('is_active', String(filters.status === 'active'));
   const data = await apiRequest<{ products: RawProduct[] }>(`/catalog/products?${params.toString()}`);
   const products = (data.products ?? []).map(toProduct);
   return toServerPage<Product>({ ...data, products }, 'products');
