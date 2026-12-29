@@ -22,6 +22,13 @@ export interface MethodTotal {
   amount: number;
 }
 
+/** The bills and coins behind a counted total. */
+export interface CashCount {
+  bills: { value: number; qty: number }[];
+  /** All the coins together. */
+  coins: number;
+}
+
 /** What makes up the expected cash. */
 export interface DrawerFigures {
   openingFloat: number | null;
@@ -88,6 +95,8 @@ export interface ShiftReading extends SalesFigures, DrawerFigures, InvoiceUsage 
   closedAt: string;
   /** Null when the shift was closed without a count. */
   countedCash: number | null;
+  /** Null when only the total was typed, and on older readings. */
+  cashCount?: CashCount | null;
   cashVariance: number | null;
   /** Put in the vault after the count, so it does not change the count or the difference. */
   vaultDeposit: number | null;
@@ -140,6 +149,8 @@ export interface ZReading extends SalesFigures, DrawerFigures, InvoiceUsage, Run
   lateSaleCount: number;
   lateSaleAmount: number | null;
   countedCash: number | null;
+  /** Null when only the total was typed, and on older readings. */
+  cashCount?: CashCount | null;
   cashVariance: number | null;
   /** Of all its shifts; already taken out of the expected cash. */
   vaultDeposits: number | null;

@@ -6,7 +6,7 @@ import StatusBadge from './StatusBadge';
 import { formatCutoff, formatManilaTime, formatMoney, lateText, overShortLabel, sinceOpeningTitle } from '../models/readingFormat';
 import { xReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
-import type { DayShift, DrawerFigures, InvoiceUsage, MethodTotal, ReadingHours, RunningTotal, ShiftReading, ZReading } from '../models/readingTypes';
+import type { CashCount, DayShift, DrawerFigures, InvoiceUsage, MethodTotal, ReadingHours, RunningTotal, ShiftReading, ZReading } from '../models/readingTypes';
 
 export const SalesRows: React.FC<{ r: Pick<ZReading, 'grossSales' | 'vatableSales' | 'vat' | 'vatExemptSales' | 'vatRemoved' | 'scPwdDiscount' | 'otherDiscounts' | 'voidAmount' | 'refundAmount' | 'vatOnReturns' | 'netSales'> }> = ({ r }) => (
   <dl>
@@ -110,6 +110,20 @@ export const DrawerRows: React.FC<{ r: DrawerFigures & { vaultDeposits?: number 
   </section>
 );
 
+/** How many of each bill were counted. Nothing when only the total was typed. */
+const CashCountRows: React.FC<{ count: CashCount | null | undefined }> = ({ count }) =>
+  count ? (
+    <section>
+      <Heading>Cash count</Heading>
+      <dl>
+        {count.bills.map((b) => (
+          <Row key={b.value} label={`₱${b.value.toLocaleString('en-US')} × ${b.qty}`} value={formatMoney(b.value * b.qty)} />
+        ))}
+        <Row label="Coins" value={formatMoney(count.coins)} />
+      </dl>
+    </section>
+  ) : null;
+
 const ShiftFigures: React.FC<{ r: ShiftReading }> = ({ r }) => (
   <div className="mt-3 grid gap-x-8 gap-y-3 border-t border-line pt-3 sm:grid-cols-2">
     <div className="space-y-3">
@@ -123,6 +137,7 @@ const ShiftFigures: React.FC<{ r: ShiftReading }> = ({ r }) => (
         {!!r.vaultDeposit && <Row label="Put in the vault" value={formatMoney(r.vaultDeposit)} />}
         {!!r.vaultDeposit && r.countedCash !== null && <Row label="Left in the drawer" value={formatMoney(r.countedCash - r.vaultDeposit)} />}
       </DrawerRows>
+      <CashCountRows count={r.cashCount} />
     </div>
   </div>
 );
@@ -210,6 +225,7 @@ export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader }> = ({ 
             strong
           />
         </DrawerRows>
+        <CashCountRows count={r.cashCount} />
         <SinceOpeningRows r={r} total={r.grandAccumulatedTotal} label="New total" />
       </div>
     </div>

@@ -80,9 +80,9 @@ export const useTerminalsViewModel = () => {
   };
 
   /** The saved reading, or null when the server refused (the page is refreshed either way: the day may have moved on). */
-  const runZ = async (terminalId: string, countedCash?: number): Promise<ZReading | null> => {
+  const runZ = async (terminalId: string, count?: Parameters<typeof runZReading>[1]): Promise<ZReading | null> => {
     try {
-      return await runZReading(terminalId, countedCash);
+      return await runZReading(terminalId, count);
     } catch {
       return null;
     } finally {

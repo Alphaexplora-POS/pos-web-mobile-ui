@@ -228,7 +228,7 @@ const TerminalList: React.FC = () => {
             terminalId={dialog.row.terminal.id}
             header={slipHeader(dialog.row)}
             printedBy={vm.userName}
-            onRunZ={(countedCash) => vm.runZ(dialog.row.terminal.id, countedCash)}
+            onRunZ={(count) => vm.runZ(dialog.row.terminal.id, count)}
             onReopen={() => vm.reopenDay(dialog.row.terminal.id)}
             onForceClose={({ sessionId, cashier }) => {
               // from the dialog, which may know of a newer shift than the list does

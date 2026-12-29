@@ -101,6 +101,18 @@ const drawer = (r: DrawerFigures & Pick<ZReading, 'countedCash' | 'cashVariance'
   ...(r.cashVariance === null ? [] : [row(overShortLabel(r.cashVariance).toUpperCase(), formatMoney(Math.abs(r.cashVariance)), true)]),
 ];
 
+/** Starts with a rule. Nothing when only the total was typed. */
+const cashCount = ({ cashCount: count, countedCash }: Pick<ZReading, 'cashCount' | 'countedCash'>): SlipLine[] =>
+  count
+    ? [
+        rule,
+        title('CASH COUNT'),
+        ...count.bills.map((b) => row(`${b.value} x ${b.qty}`, formatMoney(b.value * b.qty))),
+        row('Coins', formatMoney(count.coins)),
+        row('TOTAL', formatMoney(countedCash), true),
+      ]
+    : [];
+
 export const foot = (signers: string[]): SlipLine[] => [
   ...signers.map(sign),
   center(`Printed ${formatManilaTime(new Date().toISOString())}`),
@@ -132,6 +144,7 @@ export const xReadingSlip = (r: ShiftReading, header: SlipHeader, reprint: boole
     : []),
   ...(r.varianceNote ? [text(`Note: ${r.varianceNote}`)] : []),
   ...(r.closedByName && r.closedByName !== r.cashier ? [text(`Closed by: ${r.closedByName}`)] : []),
+  ...cashCount(r),
   ...foot(['Cashier', 'Received by']),
 ];
 
@@ -170,6 +183,7 @@ export const zReadingSlip = (r: ZReading, header: SlipHeader, reprint: boolean):
   ...sinceOpening(r, r.grandAccumulatedTotal, 'NEW TOTAL'),
   ...drawer(r, r.vaultDeposits),
   ...(r.cashRecounted ? [] : [text("Cash is the last cashier's count")]),
+  ...cashCount(r),
   ...(r.shifts.length ? [rule, title('SHIFTS')] : []),
   ...r.shifts.flatMap(({ cashier, xReading: x }) => [
     text(cashier ?? ''),

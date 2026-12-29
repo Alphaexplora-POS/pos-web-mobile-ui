@@ -3,13 +3,14 @@ import LoadingButton from '../../../shared/components/LoadingButton';
 import LoadingState from '../../../shared/components/LoadingState';
 import ErrorState from '../../../shared/components/ErrorState';
 import { SlipButton } from '../../../shared/components/SlipPreview';
-import { sanitizeDecimal } from '../../../shared/utils/numeric';
 import { errorMessage } from '../../../shared/hooks/useResource';
+import { countedOf, emptyCashCount } from '../models/cashCount';
 import { formatBusinessDate, formatMoney } from '../models/readingFormat';
 import { totalsSlip, zReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
-import type { DayShift, DayView, ZReading } from '../models/readingTypes';
+import type { CashCount, DayShift, DayView, ZReading } from '../models/readingTypes';
 import { useTerminalDay } from '../viewModels/useReadings';
+import CashCountFields from './CashCountFields';
 import { DrawerRows, HoursRows, InvoiceRows, PaymentRows, ShiftList, SinceOpeningRows, ZDetails } from './ReadingDetails';
 import { Difference, linkButton, Row } from './readingParts';
 
@@ -18,7 +19,7 @@ interface EndOfDayDialogProps {
   header: SlipHeader;
   /** Printed on the totals so far. */
   printedBy: string;
-  onRunZ: (countedCash?: number) => Promise<ZReading | null>;
+  onRunZ: (count?: { countedCash: number; cashCount?: CashCount }) => Promise<ZReading | null>;
   onReopen: () => Promise<boolean>;
   onForceClose: (shift: DayShift) => void;
   onClose: () => void;
@@ -67,7 +68,7 @@ type ReviewProps = Omit<EndOfDayDialogProps, 'terminalId'> & { view: DayView; on
 const Review: React.FC<ReviewProps> = ({ view, header, printedBy, onRunZ, onDone, onReopen, onForceClose, onClose }) => {
   const [step, setStep] = useState<Step>('review');
   const [recount, setRecount] = useState(false);
-  const [typed, setTyped] = useState('');
+  const [count, setCount] = useState(emptyCashCount);
   const [busy, setBusy] = useState(false);
 
   const { day, totals } = view;
@@ -75,8 +76,8 @@ const Review: React.FC<ReviewProps> = ({ view, header, printedBy, onRunZ, onDone
   // A shift that was force-closed or never counted leaves nothing to fall back on.
   const mustCount = view.lastCountedCash === null;
   const counting = mustCount || recount;
-  const typedCash = typed === '' || Number.isNaN(Number(typed)) ? null : Math.round(Number(typed) * 100) / 100;
-  const cash = counting ? typedCash : view.lastCountedCash;
+  const counted = counting ? countedOf(count) : null;
+  const cash = counting ? (counted?.countedCash ?? null) : view.lastCountedCash;
   const date = formatBusinessDate(day.businessDate);
 
   const act = async (work: () => Promise<void>) => {
@@ -89,7 +90,7 @@ const Review: React.FC<ReviewProps> = ({ view, header, printedBy, onRunZ, onDone
   };
   const run = () =>
     act(async () => {
-      const reading = await onRunZ(counting ? (cash ?? undefined) : undefined);
+      const reading = await onRunZ(counted ?? undefined);
       if (reading) onDone(reading);
       else setStep('review');
     });
@@ -232,15 +233,7 @@ const Review: React.FC<ReviewProps> = ({ view, header, printedBy, onRunZ, onDone
             </>
           )}
           {counting && (
-            <input
-              value={typed}
-              onChange={(e) => setTyped(sanitizeDecimal(e.target.value))}
-              inputMode="decimal"
-              autoFocus={!mustCount}
-              placeholder="0.00"
-              aria-label="Counted cash"
-              className="w-48 rounded border border-line px-3 py-2 tabular-nums"
-            />
+            <CashCountFields form={count} onChange={setCount} />
           )}
           <p className="text-xs text-ink-muted">
             Check that the tablet has sent all its sales first. A sale that arrives later goes on the next Z-reading.
