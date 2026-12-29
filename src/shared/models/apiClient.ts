@@ -2,6 +2,7 @@ import { toast } from 'sonner';
 import { notifySessionExpired } from '../../features/auth/sessionExpiry';
 import { API_BASE_URL as API_BASE } from './apiConfig';
 import { errorText, unwrapData } from './apiResponse';
+import { CONNECTION_LOST_EVENT, NO_CONNECTION_MESSAGE } from './connection';
 import { queryClient } from './queryClient';
 
 // One cache for the whole app: GETs made with `cache: true` are stored in the React Query
@@ -66,9 +67,9 @@ const parseAsJson = async (res: Response): Promise<unknown> => {
 /** fetch() throws a TypeError when it cannot reach the server. A save that failed so is told right away. */
 const noConnection = (err: unknown, isSave: boolean): never => {
   if (!(err instanceof TypeError)) throw err;
-  const message = 'No connection to the server. Please try again.';
-  if (isSave) toast.error(message, { id: 'no-connection' });
-  throw new TypeError(message);
+  window.dispatchEvent(new Event(CONNECTION_LOST_EVENT));
+  if (isSave) toast.error(NO_CONNECTION_MESSAGE, { id: 'no-connection' });
+  throw new TypeError(NO_CONNECTION_MESSAGE);
 };
 
 const doFetch = async <T>(path: string, init: RequestInit, generation: number): Promise<T> => {

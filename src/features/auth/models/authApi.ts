@@ -2,6 +2,7 @@ import type { AuthSession, LoginInput, Profile, RegisterInput } from './authType
 import { buildSession } from './session';
 import { API_BASE_URL as API_BASE } from '../../../shared/models/apiConfig';
 import { errorText, unwrapData } from '../../../shared/models/apiResponse';
+import { NO_CONNECTION_MESSAGE } from '../../../shared/models/connection';
 
 export class AuthError extends Error {
   status: number;
@@ -21,6 +22,8 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
       'Content-Type': 'application/json',
       ...init?.headers,
     },
+  }).catch((err: unknown) => {
+    throw err instanceof TypeError ? new TypeError(NO_CONNECTION_MESSAGE) : err;
   });
   const text = await res.text();
   let data: unknown;
@@ -92,9 +95,10 @@ export const loginWithEmail = async (input: LoginInput): Promise<AuthSession> =>
   });
 };
 
-export const fetchMe = async (): Promise<AuthSession | null | undefined> => {
+/** The signed-in user, null when nobody is signed in, or undefined when the server did not answer. */
+export const fetchMe = async (timeoutMs = 20_000): Promise<AuthSession | null | undefined> => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const payload = await request<MePayload>('/identity/auth/me', { signal: controller.signal });
     return buildSession({

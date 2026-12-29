@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import BrandLogo from '../../../shared/components/BrandLogo';
+import { useAuth } from '../hooks/useAuth';
 
 /** Public website (steward-pos-website, a separate app). Unset = no back link, e.g. offline installs. */
 const WEBSITE_URL = (import.meta.env.VITE_WEBSITE_URL ?? '').trim();
@@ -14,6 +15,7 @@ interface AuthLayoutProps {
 
 /** Sign in / register frame: a Navy panel where the logo rises once, then the form. Calm while typing. */
 const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, footer, children }) => {
+  const { serverDown } = useAuth();
   return (
     <div className="flex min-h-screen justify-center bg-canvas px-4 py-10 sm:px-6 sm:py-12">
       <div className="my-auto w-full max-w-6xl">
@@ -51,6 +53,11 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, footer, childr
           <div className="flex flex-1 flex-col justify-center p-6 sm:p-10">
             <h2 className="mb-2 font-display text-[30px] font-bold leading-tight text-ink-primary">{title}</h2>
             <p className="mb-8 text-sm text-ink-muted">{subtitle}</p>
+            {serverDown && (
+              <p role="status" className="mb-6 rounded border border-warning bg-warning/10 px-3 py-2 text-sm text-ink-primary">
+                The server is not responding. You can continue when it is back.
+              </p>
+            )}
             {children}
             <div className="mt-8 border-t border-line pt-6 text-sm text-ink-muted">{footer}</div>
           </div>

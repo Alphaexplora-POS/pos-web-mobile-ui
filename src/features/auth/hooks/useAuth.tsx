@@ -6,6 +6,10 @@ import { markSignedIn, clearSignedIn, notifySessionExpired } from '../sessionExp
 import { prefetchAppData, resetAppPrefetch } from '../../../shared/models/prefetch';
 import { clearApiCache } from '../../../shared/models/apiClient';
 import { queryClient } from '../../../shared/models/queryClient';
+import { CONNECTION_LOST_EVENT, RECONNECT_MS } from '../../../shared/models/connection';
+
+/** The first check gives up sooner: the page then says that the server is not responding, and keeps trying. */
+const FIRST_CHECK_MS = 8_000;
 
 const clearSessionData = (): void => {
   clearApiCache();
@@ -16,7 +20,8 @@ const clearSessionData = (): void => {
 interface AuthContextValue {
   session: AuthSession | null;
   isLoading: boolean;
-  sessionError: string | null;
+  /** The server did not answer when the app opened. The app keeps trying by itself. */
+  serverDown: boolean;
   retrySession: () => Promise<void>;
   login: (input: LoginInput) => Promise<AuthSession>;
   register: (input: RegisterInput) => Promise<{ email: string }>;
@@ -28,7 +33,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [serverDown, setServerDown] = useState(false);
   const sessionRef = useRef<AuthSession | null>(null);
   const restoreRequestRef = useRef(0);
   const pendingLogoutRef = useRef<Promise<void> | null>(null);
@@ -37,17 +42,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     sessionRef.current = session;
   }, [session]);
 
-  const restoreSession = useCallback(async (): Promise<void> => {
+  /** `quiet` keeps the page as it is, so a half-filled sign-in form stays. */
+  const restoreSession = useCallback(async (quiet = false): Promise<void> => {
     const requestId = ++restoreRequestRef.current;
-    setIsLoading(true);
-    setSessionError(null);
+    if (!quiet) {
+      setIsLoading(true);
+      setServerDown(false);
+    }
     try {
-      const stored = await fetchMe();
+      const stored = await fetchMe(quiet ? undefined : FIRST_CHECK_MS);
       if (requestId !== restoreRequestRef.current) return;
-      if (stored === undefined) {
-        setSessionError('Could not check your session. Check your connection and try again.');
-        return;
-      }
+      setServerDown(stored === undefined);
+      if (stored === undefined) return;
       sessionRef.current = stored;
       setSession(stored);
       if (stored) {
@@ -55,10 +61,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       } else {
         clearSignedIn();
         clearSessionData();
-      }
-    } catch {
-      if (requestId === restoreRequestRef.current) {
-        setSessionError('Could not check your session. Check your connection and try again.');
       }
     } finally {
       if (requestId === restoreRequestRef.current) setIsLoading(false);
@@ -69,6 +71,46 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     void restoreSession();
     return () => { restoreRequestRef.current += 1; };
   }, [restoreSession]);
+
+  useEffect(() => {
+    if (!serverDown) return;
+    let timer: number;
+    let stopped = false;
+    const waitAndCheck = () => {
+      timer = window.setTimeout(async () => {
+        await restoreSession(true);
+        if (!stopped) waitAndCheck();
+      }, RECONNECT_MS);
+    };
+    waitAndCheck();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [serverDown, restoreSession]);
+
+  // The server stopped answering while signed in: when it is back, load again what failed on the open page.
+  useEffect(() => {
+    if (!session) return;
+    let timer: number | undefined;
+    let stopped = false;
+    const waitForServer = () => {
+      timer ??= window.setTimeout(async () => {
+        const me = await fetchMe();
+        if (stopped) return;
+        timer = undefined;
+        if (me === undefined) waitForServer();
+        else if (me === null) notifySessionExpired();
+        else void queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' });
+      }, RECONNECT_MS);
+    };
+    window.addEventListener(CONNECTION_LOST_EVENT, waitForServer);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      window.removeEventListener(CONNECTION_LOST_EVENT, waitForServer);
+    };
+  }, [session]);
 
   useEffect(() => {
     if (!session) return;
@@ -91,7 +133,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     clearSessionData();
     sessionRef.current = next;
     setSession(next);
-    setSessionError(null);
+    setServerDown(false);
     setIsLoading(false);
     markSignedIn();
     return next;
@@ -106,7 +148,7 @@ const handleRegister = async (input: RegisterInput): Promise<{ email: string }> 
     clearSessionData();
     sessionRef.current = null;
     setSession(null);
-    setSessionError(null);
+    setServerDown(false);
     setIsLoading(false);
     const pending = pendingLogoutRef.current ?? logoutRequest().catch(() => {
       /* best-effort revoke, never block sign-out on the backend */
@@ -118,7 +160,7 @@ const handleRegister = async (input: RegisterInput): Promise<{ email: string }> 
 
   return (
     <AuthContext.Provider
-      value={{ session, isLoading, sessionError, retrySession: restoreSession, login: handleLogin, register: handleRegister, logout: handleLogout }}
+      value={{ session, isLoading, serverDown, retrySession: restoreSession, login: handleLogin, register: handleRegister, logout: handleLogout }}
     >
       {children}
     </AuthContext.Provider>
