@@ -74,10 +74,11 @@ export const buildGrid = (attributes: GridAttribute[], prefix: string, variants:
 export const storeBarcode = (): string =>
   `2${Array.from(crypto.getRandomValues(new Uint32Array(11)), (n) => n % 10).join('')}`;
 
-export const toVariantInput = (cell: OptionCell, costPrice?: number, priceOverride?: number): CreateVariantInput => ({
+export const toVariantInput = (cell: OptionCell, costPrice?: number, priceOverride?: number, imageUrl?: string): CreateVariantInput => ({
   options: cell.options,
   sku: cell.sku,
   barcode: storeBarcode(),
   costPrice,
   priceOverride,
+  imageUrl,
 });

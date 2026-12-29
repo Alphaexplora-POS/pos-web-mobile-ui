@@ -1,6 +1,7 @@
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
-import { MAX_AT_ONCE, type VariantGrid } from '../viewModels/useVariantGrid';
+import { columnPhoto, MAX_AT_ONCE, rowPhoto, type VariantGrid } from '../viewModels/useVariantGrid';
+import PhotoButton from './PhotoButton';
 import ValuePicker from './ValuePicker';
 
 interface VariantGridFieldsProps {
@@ -14,6 +15,9 @@ const field = 'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm';
 /** Attributes, their values, and the grid of variants they make. */
 export default function VariantGridFields({ vm, basePrice, disabled }: VariantGridFieldsProps) {
   const { grid } = vm;
+  const photo = (key: string, of: string, inherited?: string) => (
+    <PhotoButton of={of} url={vm.photos[key]} inherited={inherited} onChange={(url) => vm.setPhoto(key, url)} onBusy={vm.onUpload} />
+  );
   return (
     <>
       <div className="flex flex-wrap gap-2">
@@ -67,13 +71,15 @@ export default function VariantGridFields({ vm, basePrice, disabled }: VariantGr
           </div>
           <div className="shrink-0 overflow-x-auto rounded-lg border border-line">
             <table className="w-full text-sm">
-              <caption className="px-3 py-2 text-left text-xs text-ink-muted">Untick the ones you do not sell.</caption>
+              <caption className="px-3 py-2 text-left text-xs text-ink-muted">Untick the ones you do not sell. Photos are optional{grid.columns.length > 0 && '. A photo next to a name is used for its whole row or column'}.</caption>
               {grid.columns.length > 0 && (
                 <thead>
                   <tr className="border-y border-line bg-canvas">
                     <td />
                     {grid.columns.map((column) => (
-                      <th key={column} scope="col" className="px-3 py-2 text-left font-semibold text-ink-muted">{column}</th>
+                      <th key={column} scope="col" className="px-3 py-2 text-left font-semibold text-ink-muted">
+                        <span className="flex items-center gap-2">{photo(columnPhoto(column), `all ${column}`)}{column}</span>
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -81,19 +87,24 @@ export default function VariantGridFields({ vm, basePrice, disabled }: VariantGr
               <tbody>
                 {grid.rows.map((row) => (
                   <tr key={row.cells[0].key} className="border-b border-line last:border-0">
-                    <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium text-ink-primary">{row.name}</th>
-                    {row.cells.map((cell) => (
+                    <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium text-ink-primary">
+                      {grid.columns.length > 0 ? <span className="flex items-center gap-2">{photo(rowPhoto(row.name), `all ${row.name}`)}{row.name}</span> : row.name}
+                    </th>
+                    {row.cells.map((cell, i) => (
                       <td key={cell.key} className="px-3 py-2">
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={cell.exists || !vm.skipped.has(cell.key)}
-                            disabled={cell.exists || disabled}
-                            onChange={() => vm.toggleCell(cell.key)}
-                            aria-label={cell.name}
-                          />
-                          <span className="whitespace-nowrap text-xs text-ink-muted">{cell.exists ? 'Already added' : cell.sku}</span>
-                        </label>
+                        <div className="flex items-center gap-2">
+                          {vm.isPicked(cell) && photo(cell.key, cell.name, vm.inheritedPhoto(row.name, grid.columns[i]))}
+                          <label className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={cell.exists || vm.isPicked(cell)}
+                              disabled={cell.exists || disabled}
+                              onChange={() => vm.toggleCell(cell.key)}
+                              aria-label={cell.name}
+                            />
+                            <span className="whitespace-nowrap text-xs text-ink-muted">{cell.exists ? 'Already added' : cell.sku}</span>
+                          </label>
+                        </div>
                       </td>
                     ))}
                   </tr>
