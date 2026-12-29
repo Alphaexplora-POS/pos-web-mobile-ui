@@ -119,12 +119,12 @@ export default function ProductSummary({
         <section className="space-y-3 border-t border-line pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-semibold text-ink-primary">
-              Attributes{!attributesLoading && !attributesError && <span className="ml-2 font-normal text-ink-muted">({attributes.length})</span>}
+              Details{!attributesLoading && !attributesError && <span className="ml-2 font-normal text-ink-muted">({attributes.length})</span>}
             </h4>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={secondaryAction} onClick={onViewAttributes}>View attributes</button>
+              <button type="button" className={secondaryAction} onClick={onViewAttributes}>View details</button>
               {onAddAttribute && (
-                <button type="button" className={primaryAction} onClick={onAddAttribute}>Add Attribute</button>
+                <button type="button" className={primaryAction} onClick={onAddAttribute}>Add Detail</button>
               )}
             </div>
           </div>
@@ -133,7 +133,7 @@ export default function ProductSummary({
           ) : attributesError ? (
             <ErrorState message={attributesError} onRetry={onRetry} />
           ) : attributes.length === 0 ? (
-            <p className="text-sm text-ink-muted">No attributes yet</p>
+            <p className="text-sm text-ink-muted">No details yet, such as material or origin</p>
           ) : (
             <ul className="divide-y divide-line rounded-lg border border-line">
               {attributes.slice(0, 4).map((attribute) => (

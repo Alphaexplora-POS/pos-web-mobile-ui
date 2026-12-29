@@ -9,6 +9,8 @@ import PriceTagsForm from './PriceTagsForm';
 import VariantForm from './VariantForm';
 import VariantThumb from './VariantThumb';
 import AttributeForm from './AttributeForm';
+import AttributeLists from './AttributeLists';
+import ProductOptionsForm from './ProductOptionsForm';
 import BulkAddProducts from './BulkAddProducts';
 import ProductList from './ProductList';
 import ProductSummary from './ProductSummary';
@@ -31,7 +33,7 @@ import ViewportTable from '../../../shared/components/ViewportTable';
 import ViewModeToggle, { parseViewMode, type ViewMode } from '../../../shared/components/ViewModeToggle';
 
 type CategoryModalState = { mode: 'create' } | { mode: 'edit'; category: Category } | null;
-type Section = 'products' | 'categories' | 'promotions';
+type Section = 'products' | 'categories' | 'attributes' | 'promotions';
 type ProductItemForm =
   | { kind: 'variant'; productId: string; editing?: ProductVariant }
   | { kind: 'attribute'; productId: string; editing?: ProductAttribute };
@@ -52,7 +54,7 @@ const Products: React.FC = () => {
   const [activeSection, setActiveSection] = useUrlSection<Section>(
     'section',
     'products',
-    (v) => (v === 'categories' || v === 'promotions' ? v : 'products'),
+    (v) => (v === 'categories' || v === 'attributes' || v === 'promotions' ? v : 'products'),
   );
   const [openProductId, setOpenProductId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useUrlSection<ViewMode>('view', 'grid', parseViewMode);
@@ -69,7 +71,7 @@ const Products: React.FC = () => {
     (v) => (v === 'active' || v === 'inactive' ? v : null),
   );
   const [detailView, setDetailView] = useState<'variants' | 'attributes' | null>(null);
-  const [variantTool, setVariantTool] = useState<'grid' | 'tags' | null>(null);
+  const [variantTool, setVariantTool] = useState<'grid' | 'tags' | 'options' | null>(null);
   const [itemForm, setItemForm] = useState<ProductItemForm | null>(null);
   const [confirmState, setConfirmState] = useState<{
     title: string;
@@ -111,7 +113,7 @@ const Products: React.FC = () => {
   };
 
   // the product list shows its own error, so the search stays usable
-  const pageError = activeSection === 'products' ? null
+  const pageError = activeSection === 'products' || activeSection === 'attributes' ? null
     : activeSection === 'categories' ? categoriesPage.error : promotionsPage.error;
   const detailError = variantViewProduct ? vm.variantsError : attributeViewProduct ? vm.attributesError : null;
   const loadError = vm.error ?? pageError ?? (activeSection === 'products' ? detailError : null);
@@ -135,6 +137,7 @@ const Products: React.FC = () => {
       <div className="mb-6 inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1">
         {tabBtn('products', 'Products')}
         {tabBtn('categories', 'Categories')}
+        {tabBtn('attributes', 'Attributes')}
         {tabBtn('promotions', 'Promotions')}
       </div>
 
@@ -152,6 +155,12 @@ const Products: React.FC = () => {
               <p className="text-xs text-ink-muted">
                 {vm.categories.find((c) => c.id === variantViewProduct.categoryId)?.name ?? 'No category'}
               </p>
+              <p className="mt-1 text-sm text-ink-secondary">
+                {variantViewProduct.options.length ? `Comes in: ${variantViewProduct.options.map((o) => o.name).join(', ')}` : 'No attributes, so it is one item'}
+                {isOwner && (
+                  <button type="button" className="ml-2 font-medium text-brand hover:underline" onClick={() => setVariantTool('options')}>Change</button>
+                )}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -161,13 +170,13 @@ const Products: React.FC = () => {
               >
                 Print price tags
               </button>
-              {isOwner && !isPharmacy && (
+              {isOwner && (
                 <button
                   className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-50"
                   disabled={vm.variantsLoading}
                   onClick={() => setVariantTool('grid')}
                 >
-                  Add sizes and colors
+                  Add variants
                 </button>
               )}
             </div>
@@ -278,24 +287,24 @@ const Products: React.FC = () => {
               >
                 ← Back to Product Summary
               </button>
-              <h2 className="text-lg font-semibold text-ink-primary">{attributeViewProduct.name} Attributes</h2>
+              <h2 className="text-lg font-semibold text-ink-primary">{attributeViewProduct.name} Details</h2>
             </div>
           </div>
-          <p className="text-xs text-ink-muted mb-3">Extra product details like material or origin</p>
+          <p className="text-xs text-ink-muted mb-3">About the whole product, like material or origin. What it comes in, such as sizes and colors, is under Variants.</p>
           <ViewportTable onFitHeightChange={setDetailTableHeight} onRowHeightChange={setDetailRowHeight}>
             <div className="flex-1 overflow-x-auto overflow-y-hidden">
             {vm.attributesLoading ? (
               <SkeletonTable
-                headers={isOwner ? ['Attribute', 'Value', 'Actions'] : ['Attribute', 'Value']}
+                headers={isOwner ? ['Detail', 'Value', 'Actions'] : ['Detail', 'Value']}
                 rows={4}
               />
             ) : attributePagination.totalCount === 0 ? (
-              <TableEmptyState message="No attributes yet" />
+              <TableEmptyState message="No details yet" />
             ) : (
               <table className="w-full text-base">
                 <thead>
                   <tr className="bg-canvas border-b border-line">
-                    <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Attribute</th>
+                    <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Detail</th>
                     <th className="py-3 text-left font-semibold text-ink-muted">Value</th>
                     {isOwner && <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Actions</th>}
                   </tr>
@@ -368,6 +377,8 @@ const Products: React.FC = () => {
           />
         </section>
       )}
+
+      {activeSection === 'attributes' && <AttributeLists canEdit={isOwner} />}
 
       {activeSection === 'categories' && (
         <div className="bg-white rounded-lg border border-line p-6">
@@ -709,8 +720,8 @@ const Products: React.FC = () => {
       {activeSection === 'products' && itemForm?.kind === 'variant' && (isOwner || itemForm.editing) && (
         <Modal title={itemForm.editing ? 'Edit Variant' : 'Add Variant'} onClose={closeItemForm}>
           <VariantForm
-            products={vm.products}
             productId={itemForm.productId}
+            productOptions={vm.product?.options ?? []}
             isOwner={isOwner}
             editingVariant={itemForm.editing}
             onSubmit={async (productId, input) => {
@@ -727,12 +738,25 @@ const Products: React.FC = () => {
       )}
 
       {variantViewProduct && variantTool === 'grid' && (
-        <Modal title={`Sizes and colors, ${variantViewProduct.name}`} size="lg" onClose={closeVariantTool}>
+        <Modal title={`Add variants, ${variantViewProduct.name}`} size="lg" onClose={closeVariantTool}>
           <OptionGridForm
             product={variantViewProduct}
             variants={vm.variants}
             onSubmit={async (inputs) => {
               await vm.createVariants(variantViewProduct.id, inputs);
+              closeVariantTool();
+            }}
+          />
+        </Modal>
+      )}
+
+      {variantViewProduct && variantTool === 'options' && (
+        <Modal title={`What ${variantViewProduct.name} comes in`} onClose={closeVariantTool}>
+          <ProductOptionsForm
+            product={variantViewProduct}
+            variants={vm.variants}
+            onSubmit={async (options) => {
+              await vm.setProductOptions(variantViewProduct.id, options);
               closeVariantTool();
             }}
           />
@@ -747,7 +771,7 @@ const Products: React.FC = () => {
       )}
 
       {activeSection === 'products' && isOwner && itemForm?.kind === 'attribute' && (
-        <Modal title={itemForm.editing ? 'Edit Custom Attribute' : 'Add Custom Attribute'} onClose={closeItemForm}>
+        <Modal title={itemForm.editing ? 'Edit Detail' : 'Add Detail'} onClose={closeItemForm}>
           <AttributeForm
             products={vm.products}
             productId={itemForm.productId}

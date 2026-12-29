@@ -1,3 +1,4 @@
+import type { Attribute, OptionValue } from './attributeTypes';
 import { csvFile, parseCsv, plainCell } from '../../../shared/utils/csv';
 
 export const BULK_MAX_ROWS = 500;
@@ -12,8 +13,8 @@ export interface BulkRow {
   /** Needed for a new product; the rows after the first may leave it empty. */
   price?: number;
   barcode?: string;
-  size?: string;
-  color?: string;
+  /** The values of its attributes, one column of the file each. */
+  options?: OptionValue[];
   cost?: number;
   openingStock?: number;
   batchNumber?: string;
@@ -26,7 +27,7 @@ export interface BulkRow {
   trackExpiry?: boolean;
 }
 
-type Field = Exclude<keyof BulkRow, 'row'>;
+type Field = Exclude<keyof BulkRow, 'row' | 'options'>;
 
 export interface BulkError {
   row: number;
@@ -52,6 +53,8 @@ export interface BulkFile {
 
 interface Column {
   field: Field;
+  /** Set for a column of one of the business's attributes. */
+  attributeId?: string;
   heading: string;
   kind: 'text' | 'code' | 'number' | 'date' | 'yesno';
   required?: boolean;
@@ -66,8 +69,6 @@ const COLUMNS: Column[] = [
   { field: 'category', heading: 'Category', kind: 'text', required: true },
   { field: 'sku', heading: 'SKU', kind: 'code', required: true },
   { field: 'barcode', heading: 'Barcode', kind: 'code' },
-  { field: 'size', heading: 'Size', kind: 'text', also: ['strength', 'strengthorsize'] },
-  { field: 'color', heading: 'Color', kind: 'text', also: ['colour'] },
   { field: 'price', heading: 'Price', kind: 'number', only: 'owner', also: ['sellingprice'] },
   { field: 'cost', heading: 'Cost', kind: 'number', only: 'owner', also: ['costprice'] },
   { field: 'openingStock', heading: 'Opening stock', kind: 'number', also: ['stock', 'quantity', 'qty'] },
@@ -80,14 +81,31 @@ const COLUMNS: Column[] = [
   { field: 'description', heading: 'Description', kind: 'text' },
 ];
 
-const keyOf = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]/g, '');
+const keyOf = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]/g, '').replace('colour', 'color');
 const columnByKey = new Map(COLUMNS.flatMap((c) => [c.heading, ...(c.also ?? [])].map((h) => [keyOf(h), c] as const)));
 
-export const headingOf = (field: string): string => COLUMNS.find((c) => c.field === field)?.heading ?? '';
+/** An attribute is found by its name, also without the part between brackets: "Waist" for "Waist (inches)". */
+const findAttribute = (heading: string, attributes: Attribute[]) => {
+  const key = keyOf(heading);
+  return key ? attributes.find((a) => keyOf(a.name) === key) ?? attributes.find((a) => keyOf(a.name.replace(/\(.*\)/, '')) === key) : undefined;
+};
+const findColumn = (heading: string, attributes: Attribute[]): Column | undefined => {
+  const own = columnByKey.get(keyOf(heading));
+  const attribute = own ? undefined : findAttribute(heading, attributes);
+  return own ?? (attribute && { field: 'name', heading: attribute.name, kind: 'text', attributeId: attribute.id });
+};
+const sameColumn = (a?: Column, b?: Column) => Boolean(a && b && (a.attributeId || b.attributeId ? a.attributeId === b.attributeId : a.field === b.field));
+
+/** What an error is about: a column, an attribute, or all values together. */
+export const headingOf = (field: string, attributes: Attribute[]): string =>
+  field === 'options' ? 'Values' : COLUMNS.find((c) => c.field === field)?.heading ?? attributes.find((a) => a.id === field)?.name ?? '';
 
 /** Only the headings, so no example product is saved by mistake. */
-export const bulkTemplate = (is: { owner: boolean; pharmacy: boolean }): string =>
-  csvFile([COLUMNS.filter((c) => !c.only || is[c.only]).map((c) => c.heading)]);
+export const bulkTemplate = (is: { owner: boolean; pharmacy: boolean }, attributes: Attribute[]): string => {
+  const headings = COLUMNS.filter((c) => !c.only || is[c.only]).map((c) => c.heading);
+  headings.splice(headings.indexOf('Barcode') + 1, 0, ...attributes.map((a) => a.name));
+  return csvFile([headings]);
+};
 
 /** 1250.5 from "1,250.50" or "₱1250.50", and from "1.250,50" where the comma is the decimal sign; null when unclear. */
 export const readNumber = (text: string, decimalComma: boolean): number | null => {
@@ -144,15 +162,15 @@ const readCell = (text: string, column: Column, how: { decimalComma: boolean; da
 };
 
 /** Reads the file and says what cannot be read. Rules about the shop, such as a used SKU, are checked by the server. */
-export const readBulkFile = (text: string): BulkFile => {
+export const readBulkFile = (text: string, attributes: Attribute[]): BulkFile => {
   const { separator, rows } = parseCsv(text);
   const [headings = [], ...lines] = rows.map((row) => row.map(plainCell));
-  const columns = headings.map((h) => columnByKey.get(keyOf(h)));
+  const columns = headings.map((h) => findColumn(h, attributes));
   const unknown = headings.filter((h, i) => h && !columns[i]);
-  const missing = COLUMNS.filter((c) => c.required && !columns.includes(c)).map((c) => c.heading);
+  const missing = COLUMNS.filter((c) => c.required && !columns.some((x) => sameColumn(x, c))).map((c) => c.heading);
   const problem = (message: string): BulkFile => ({ rows: [], errors: [{ row: 1, field: '', message }], unknown });
   if (missing.length) return problem(`The first line needs these headings: ${missing.join(', ')}. Use the template.`);
-  const twice = columns.find((c, i) => c && columns.indexOf(c) !== i);
+  const twice = columns.find((c, i) => columns.findIndex((x) => sameColumn(x, c)) !== i && c);
   if (twice) return problem(`The heading "${twice.heading}" is there twice.`);
 
   const filled = lines.map((cells, i) => ({ cells, row: i + 2 })).filter(({ cells }) => cells.some(Boolean));
@@ -167,6 +185,7 @@ export const readBulkFile = (text: string): BulkFile => {
   const errors: BulkError[] = [];
   const read = filled.map(({ cells, row }) => {
     const values: Partial<Record<Field, Value>> = {};
+    const options: OptionValue[] = [];
     columns.forEach((column, i) => {
       if (!column) return;
       const cell = cells[i] ?? '';
@@ -174,11 +193,15 @@ export const readBulkFile = (text: string): BulkFile => {
         if (column.required) errors.push({ row, field: column.field, message: 'Fill this in' });
         return;
       }
+      if (column.attributeId) {
+        options.push({ attributeId: column.attributeId, value: cell });
+        return;
+      }
       const result = readCell(cell, column, how);
       if ('problem' in result) errors.push({ row, field: column.field, message: result.problem });
       else values[column.field] = result.value;
     });
-    return { row, ...values } as BulkRow; // an incomplete line has an error above and is never sent
+    return { row, ...values, options } as BulkRow; // an incomplete line has an error above and is never sent
   });
   return { rows: read, errors, unknown };
 };

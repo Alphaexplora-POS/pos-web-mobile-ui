@@ -4,6 +4,7 @@ import Select from '../../../shared/components/Select';
 import type { Branch } from '../../../shared/models/branchTypes';
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
 import { BULK_MAX_ROWS, headingOf, type BulkRow } from '../models/bulkProducts';
+import { valueText } from '../models/attributeTypes';
 import { useBulkAdd } from '../viewModels/useBulkAdd';
 
 interface BulkAddProductsProps {
@@ -30,11 +31,32 @@ const BulkAddProducts: React.FC<BulkAddProductsProps> = ({ branches, isOwner, is
   return (
     <div className="space-y-5">
       <ol className="list-decimal space-y-2 pl-5 text-sm text-ink-secondary">
+        {vm.active.length > 0 && (
+          <li>
+            Choose the attributes your products come in. Each one gets a column.
+            <span className="mt-2 flex flex-wrap gap-2">
+              {vm.active.map((a) => {
+                const on = vm.inTemplate.includes(a);
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => vm.toggleColumn(a)}
+                    className={`rounded-full border px-3 py-1 text-sm transition-colors ${on ? 'border-brand bg-brand-light font-medium text-brand' : 'border-line hover:bg-canvas'}`}
+                  >
+                    {a.name}
+                  </button>
+                );
+              })}
+            </span>
+          </li>
+        )}
         <li>
           <button type="button" className="font-medium text-brand hover:underline" onClick={() => vm.downloadTemplate({ owner: isOwner, pharmacy: isPharmacy })}>Download the template</button> and open it in Excel or Google Sheets.
         </li>
         <li>
-          Write one line per SKU. Lines with the same product name become one product with several sizes or colors. Categories must exist already.
+          Write one line per SKU. Lines with the same product name become one product with several variants. Leave an attribute empty when a product does not have it. Categories must exist already.
           Up to {BULK_MAX_ROWS} lines.
           {!isOwner && ' Only the owner sets prices, so you can add SKUs to products that are already in the shop, not new products.'}
         </li>
@@ -43,7 +65,7 @@ const BulkAddProducts: React.FC<BulkAddProductsProps> = ({ branches, isOwner, is
       </ol>
 
       <div className="flex flex-wrap items-end gap-3">
-        <button type="button" className={secondary} disabled={vm.busy !== null} onClick={() => picker.current?.click()}>
+        <button type="button" className={secondary} disabled={vm.busy !== null || vm.loadingAttributes} onClick={() => picker.current?.click()}>
           {vm.file ? 'Choose another file' : 'Choose CSV file'}
         </button>
         <input
@@ -67,7 +89,7 @@ const BulkAddProducts: React.FC<BulkAddProductsProps> = ({ branches, isOwner, is
       </div>
 
       {vm.file && vm.file.unknown.length > 0 && (
-        <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">Not used: {vm.file.unknown.join(', ')}. Check the headings with the template.</p>
+        <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">Not used: {vm.file.unknown.join(', ')}. Check the headings with the template. A size or color needs the name of one of your attributes, for example Letter size.</p>
       )}
       {vm.failed && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-error/30 bg-error/5 px-3 py-2 text-sm text-error">
@@ -103,7 +125,7 @@ const BulkAddProducts: React.FC<BulkAddProductsProps> = ({ branches, isOwner, is
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-canvas">
               <tr className="border-b border-line text-left text-ink-muted">
-                {['Line', 'Product', 'Category', 'SKU', 'Size / color'].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-semibold">{h}</th>)}
+                {['Line', 'Product', 'Category', 'SKU', 'Variant'].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-semibold">{h}</th>)}
                 <th className="px-3 py-2 text-right font-semibold">Price</th>
                 {some('cost') && <th className="px-3 py-2 text-right font-semibold">Cost</th>}
                 {some('openingStock') && <th className="px-3 py-2 text-right font-semibold">Stock</th>}
@@ -118,14 +140,14 @@ const BulkAddProducts: React.FC<BulkAddProductsProps> = ({ branches, isOwner, is
                   <td className="px-3 py-2 font-medium text-ink-primary">{r.name}</td>
                   <td className="px-3 py-2">{r.category}</td>
                   <td className="px-3 py-2">{r.sku}{r.barcode && <span className="block text-xs text-ink-muted">{r.barcode}</span>}</td>
-                  <td className="px-3 py-2">{[r.size, r.color].filter(Boolean).join(' · ')}</td>
+                  <td className="px-3 py-2">{r.options?.map((o) => valueText(o.value, vm.attributes.find((a) => a.id === o.attributeId)?.unit)).join(' - ')}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{r.price === undefined ? '' : formatCurrency(r.price)}</td>
                   {some('cost') && <td className="px-3 py-2 text-right tabular-nums">{r.cost === undefined ? '' : formatCurrency(r.cost)}</td>}
                   {some('openingStock') && <td className="px-3 py-2 text-right tabular-nums">{r.openingStock}</td>}
                   {some('expiryDate') && <td className="whitespace-nowrap px-3 py-2">{r.expiryDate && day(r.expiryDate)}</td>}
                   {problems.size > 0 && (
                     <td className="px-3 py-2 text-error">
-                      {problems.get(r.row)?.map((p, i) => <p key={i}>{headingOf(p.field) && <b className="font-semibold">{headingOf(p.field)}: </b>}{p.message}</p>)}
+                      {problems.get(r.row)?.map((p, i) => <p key={i}>{headingOf(p.field, vm.attributes) && <b className="font-semibold">{headingOf(p.field, vm.attributes)}: </b>}{p.message}</p>)}
                     </td>
                   )}
                 </tr>

@@ -3,11 +3,15 @@ import { toast } from 'sonner';
 import Select from '../../../shared/components/Select';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Spinner from '../../../shared/components/Spinner';
-import type { Category, CreateProductInput, Product } from '../models/productTypes';
-import { productSchema, firstZodMessage } from '../../../shared/validation/schemas';
+import type { Category, CreateProductInput, CreateVariantInput, Product } from '../models/productTypes';
+import { productSchema, variantSchema, firstZodMessage } from '../../../shared/validation/schemas';
 import { uploadProductImage } from '../models/productsApi';
 import { isCategoryCovered } from '../models/scPwd';
+import { MAX_ATTRIBUTES } from '../models/attributeTypes';
+import { storeBarcode } from '../models/optionGrid';
+import { useVariantGrid } from '../viewModels/useVariantGrid';
 import ScPwdField from './ScPwdField';
+import VariantGridFields from './VariantGridFields';
 import { useRole } from '../../../shared/hooks/useRole';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 
@@ -32,6 +36,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
   const [genericName, setGenericName] = useState('');
   const [requiresPrescription, setRequiresPrescription] = useState(false);
   const [trackExpiry, setTrackExpiry] = useState(isPharmacy);
+  const grid = useVariantGrid(name);
+  const [single, setSingle] = useState({ sku: '', barcode: '', cost: '' }); // the one SKU of a product without attributes
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -90,6 +96,25 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
     if (fileRef.current) fileRef.current.value = '';
   };
 
+  // the SKUs to save with a new product; none is fine, they can be added later
+  const readVariants = (): { inputs: CreateVariantInput[]; problem?: string } => {
+    if (editingProduct) return { inputs: [] };
+    if (grid.inUse.length) {
+      if (!grid.count) return { inputs: [], problem: `Choose the values of ${grid.inUse.map((a) => a.name).join(' and ')}` };
+      return grid.tooMany ? { inputs: [], problem: 'Add up to 100 variants at a time' } : grid.read();
+    }
+    const sku = single.sku.trim();
+    if (!sku) return single.barcode.trim() || single.cost ? { inputs: [], problem: 'Enter the SKU too' } : { inputs: [] };
+    const input: CreateVariantInput = {
+      sku,
+      options: [],
+      barcode: single.barcode.trim() || storeBarcode(),
+      costPrice: single.cost === '' ? undefined : Number(single.cost),
+    };
+    const checked = variantSchema.safeParse(input);
+    return { inputs: [input], problem: checked.success ? undefined : firstZodMessage(checked.error) };
+  };
+
   const handleSubmit = async () => {
     const check = productSchema.safeParse({
       categoryId,
@@ -99,6 +124,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
     });
     if (!check.success) {
       toast.error(firstZodMessage(check.error));
+      return false;
+    }
+    const { inputs, problem } = readVariants();
+    if (problem) {
+      toast.error(problem);
       return false;
     }
     const data: CreateProductInput = {
@@ -112,6 +142,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
       genericName: genericName.trim() || null,
       requiresPrescription,
       trackExpiry,
+      ...(inputs.length ? { variants: inputs } : {}),
     };
     setSubmitting(true);
     try {
@@ -299,9 +330,58 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
           </div>
         </div>
       </div>
+      {!editingProduct && (
+        <section className="space-y-4 border-t border-line pt-4">
+          <div>
+            <h3 className="text-sm font-semibold text-ink-primary">What does it come in?</h3>
+            <p className="text-xs text-ink-muted">Choose up to {MAX_ATTRIBUTES}, for example size and color. Choose nothing if it is one item only.</p>
+          </div>
+          {grid.lists.error && <p className="text-sm text-error">Your attributes could not be loaded. You can add the variants later.</p>}
+          {!grid.lists.loading && !grid.lists.error && <VariantGridFields vm={grid} basePrice={Number(basePrice) || 0} disabled={submitting} />}
+          {!grid.inUse.length && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <label className="block text-sm text-ink-secondary">
+                SKU (optional)
+                <input
+                  value={single.sku}
+                  maxLength={60}
+                  placeholder="Empty: add it later"
+                  onChange={(e) => setSingle({ ...single, sku: e.target.value })}
+                  className="mt-1 w-full rounded border border-line px-3 py-2 text-ink-primary"
+                />
+              </label>
+              <label className="block text-sm text-ink-secondary">
+                Barcode (optional)
+                <input
+                  value={single.barcode}
+                  maxLength={60}
+                  placeholder="Empty: a store barcode"
+                  onChange={(e) => setSingle({ ...single, barcode: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.preventDefault(); // a scanner ends with Enter
+                  }}
+                  className="mt-1 w-full rounded border border-line px-3 py-2 text-ink-primary"
+                />
+              </label>
+              <label className="block text-sm text-ink-secondary">
+                Cost (optional)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={single.cost}
+                  onChange={(e) => setSingle({ ...single, cost: sanitizeDecimal(e.target.value) })}
+                  className="mt-1 w-full rounded border border-line px-3 py-2 text-ink-primary"
+                />
+              </label>
+            </div>
+          )}
+        </section>
+      )}
       <div className="pt-2">
         <LoadingButton loading={submitting} loadingLabel={editingProduct ? 'Saving…' : 'Creating…'}>
-          {editingProduct ? 'Save Changes' : 'Create Product'}
+          {editingProduct ? 'Save Changes' : grid.count > 1 ? `Create Product with ${grid.count} variants` : 'Create Product'}
         </LoadingButton>
       </div>
     </form>

@@ -47,8 +47,7 @@ export const productSchema = z
 export const variantSchema = z.object({
   sku: z.string().trim().min(1, 'Please enter a SKU').max(60, 'SKU is too long'),
   barcode: z.string().trim().max(60, 'Barcode is too long').optional(),
-  size: z.string().max(50, 'Size is too long').nullable().optional(),
-  color: z.string().max(50, 'Color is too long').nullable().optional(),
+  options: z.array(z.object({ attributeId: z.string(), value: z.string().trim().min(1, 'Enter the value').max(30, 'A value can have 30 characters at most') })).optional(),
   priceOverride: z.number('Please enter a valid price').nonnegative('Price cannot be negative').optional(),
   costPrice: z.number('Please enter a valid price').nonnegative('Price cannot be negative').optional(),
   packs: z

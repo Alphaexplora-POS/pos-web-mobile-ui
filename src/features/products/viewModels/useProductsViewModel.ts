@@ -40,6 +40,7 @@ import {
   setPromotionActive,
   invalidateProductCaches,
 } from '../models/productsApi';
+import { ATTRIBUTES_KEY, setProductOptions } from '../models/attributesApi';
 import { notifySuccess } from '../../../shared/utils/notify';
 
 interface ProductsViewOptions {
@@ -54,6 +55,11 @@ interface ProductsViewOptions {
 const productKey = (productId: string | null) => ['product', productId] as const;
 const variantsKey = (productId: string | null) => ['product-variants', productId] as const;
 const attributesKey = (productId: string | null) => ['product-attributes', productId] as const;
+
+/** A variant can bring a new value to the lists, or a new attribute to its product. */
+const refreshVariants = (productId: string) => {
+  for (const queryKey of [variantsKey(productId), productKey(productId), [ATTRIBUTES_KEY]]) void queryClient.invalidateQueries({ queryKey });
+};
 
 export const useProductsViewModel = ({
   managerBranchId,
@@ -156,7 +162,9 @@ export const useProductsViewModel = ({
 
   const handleCreateProduct = async (input: CreateProductInput) => {
     const product = await createProduct(input);
-    notifySuccess('Product created');
+    const count = input.variants?.length ?? 0;
+    notifySuccess(count > 1 ? `Product created with ${count} variants` : 'Product created');
+    if (count) void queryClient.invalidateQueries({ queryKey: [ATTRIBUTES_KEY] });
     invalidateProductCaches();
     void load();
     return product;
@@ -184,19 +192,24 @@ export const useProductsViewModel = ({
     }
     await createVariant(productId, { ...input, branchId });
     notifySuccess('Variant added');
-    void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
+    refreshVariants(productId);
   };
 
   const handleCreateVariants = async (productId: string, inputs: CreateVariantInput[]) => {
     await createVariants(productId, inputs);
     notifySuccess(inputs.length === 1 ? 'Variant added' : `${inputs.length} variants added`);
-    void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
+    refreshVariants(productId);
   };
 
   const handleUpdateVariant = async (productId: string, variantId: string, input: Partial<CreateVariantInput>) => {
     await updateVariant(productId, variantId, input);
     notifySuccess('Variant updated');
-    void queryClient.invalidateQueries({ queryKey: variantsKey(productId) });
+    refreshVariants(productId);
+  };
+
+  const handleSetOptions = async (productId: string, options: { attributeId: string; replaces?: string }[]) => {
+    await setProductOptions(productId, options);
+    notifySuccess('Attributes saved');
   };
 
   const handleSetVariantActive = async (productId: string, variantId: string, isActive: boolean) => {
@@ -207,13 +220,13 @@ export const useProductsViewModel = ({
 
   const handleCreateAttribute = async (productId: string, attributeKey: string, attributeValue: string) => {
     await createAttribute(productId, attributeKey, attributeValue);
-    notifySuccess('Attribute added');
+    notifySuccess('Detail added');
     void queryClient.invalidateQueries({ queryKey: attributesKey(productId) });
   };
 
   const handleUpdateAttribute = async (productId: string, id: string, attributeKey: string, attributeValue: string) => {
     await updateAttribute(productId, id, attributeKey, attributeValue);
-    notifySuccess('Attribute updated');
+    notifySuccess('Detail updated');
     void queryClient.invalidateQueries({ queryKey: attributesKey(productId) });
   };
 
@@ -271,6 +284,7 @@ export const useProductsViewModel = ({
     createVariants: handleCreateVariants,
     updateVariant: handleUpdateVariant,
     setVariantActive: handleSetVariantActive,
+    setProductOptions: handleSetOptions,
     createAttribute: handleCreateAttribute,
     updateAttribute: handleUpdateAttribute,
     createPromotion: handleCreatePromotion,

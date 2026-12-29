@@ -2,7 +2,7 @@ import { codeCell, csvFile, textCell } from '../../../shared/utils/csv';
 import type { AuditLogType, InventoryAuditLog } from './inventoryTypes';
 
 const HEADERS = [
-  'Date', 'Time', 'Branch', 'Product', 'Size / color', 'SKU', 'Action', 'Change', 'Before', 'After', 'Reason', 'Done by', 'Reference',
+  'Date', 'Time', 'Branch', 'Product', 'Variant', 'SKU', 'Action', 'Change', 'Before', 'After', 'Reason', 'Done by', 'Reference',
 ];
 
 /** "2026-12-29 14:05:33" in Manila: sorts and reads as a date in spreadsheets. */

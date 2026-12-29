@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import type { CreateVariantInput, Product, ProductVariant } from '../models/productTypes';
+import type { OptionValue, ProductOption } from '../models/attributeTypes';
+import type { CreateVariantInput, ProductVariant } from '../models/productTypes';
 import { variantSchema, firstZodMessage } from '../../../shared/validation/schemas';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Spinner from '../../../shared/components/Spinner';
 import { uploadVariantImage } from '../models/productsApi';
 import { useRole } from '../../../shared/hooks/useRole';
+import VariantOptionsField from './VariantOptionsField';
 import PacksField, { fromDrafts, toDrafts, type PackDraft } from './PacksField';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 
 interface VariantFormProps {
-  products: Product[];
   productId: string;
+  /** The attributes of the product. */
+  productOptions: ProductOption[];
   isOwner: boolean;
   editingVariant?: ProductVariant | null;
   onSubmit: (productId: string, input: CreateVariantInput) => Promise<void>;
@@ -19,10 +22,9 @@ interface VariantFormProps {
   onCancelEdit?: () => void;
 }
 
-const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVariant, onSubmit, onUpdate, onCancelEdit }) => {
+const VariantForm: React.FC<VariantFormProps> = ({ productId, productOptions, isOwner, editingVariant, onSubmit, onUpdate, onCancelEdit }) => {
   const { isPharmacy } = useRole();
-  const [size, setSize] = useState('');
-  const [color, setColor] = useState('');
+  const [options, setOptions] = useState<OptionValue[]>([]);
   const [sku, setSku] = useState('');
   const [barcode, setBarcode] = useState('');
   const [costPrice, setCostPrice] = useState('');
@@ -35,8 +37,7 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
 
   useEffect(() => {
     if (editingVariant) {
-      setSize(editingVariant.size ?? '');
-      setColor(editingVariant.color ?? '');
+      setOptions(editingVariant.options.map(({ attributeId, value }) => ({ attributeId, value })));
       setSku(editingVariant.sku);
       setBarcode(editingVariant.barcode ?? '');
       setCostPrice(editingVariant.costPrice != null ? String(editingVariant.costPrice) : '');
@@ -44,8 +45,7 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       setPacks(toDrafts(editingVariant.packs));
       setImageUrl(editingVariant.imageUrl ?? null);
     } else {
-      setSize('');
-      setColor('');
+      setOptions([]);
       setSku('');
       setBarcode('');
       setCostPrice('');
@@ -83,11 +83,12 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       return;
     }
     const packList = isOwner ? fromDrafts(packs) : undefined;
+    // an attribute without a value is one this variant does not have
+    const values = options.map((o) => ({ ...o, value: o.value.trim() })).filter((o) => o.value);
     const check = variantSchema.safeParse({
       sku,
       barcode,
-      size: size || null,
-      color: color || null,
+      options: values,
       priceOverride: isOwner && priceOverride !== '' ? Number(priceOverride) : undefined,
       costPrice: isOwner && costPrice !== '' ? Number(costPrice) : undefined,
       packs: packList,
@@ -97,8 +98,7 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
       return;
     }
     const input = {
-      size: size || (editingVariant ? null : undefined),
-      color: color || (editingVariant ? null : undefined),
+      options: values,
       sku: sku.trim(),
       barcode: barcode.trim() || (editingVariant ? null : undefined),
       costPrice: isOwner && costPrice !== '' ? Number(costPrice) : undefined,
@@ -178,26 +178,7 @@ const VariantForm: React.FC<VariantFormProps> = ({ productId, isOwner, editingVa
           onChange={handleFile}
         />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm text-ink-secondary">{isPharmacy ? 'Strength or size' : 'Size'}</label>
-          <input
-            placeholder={isPharmacy ? 'e.g. 500 mg' : 'e.g. Small'}
-            value={size}
-            onChange={(e) => setSize(e.target.value)}
-            className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
-          />
-        </div>
-        {(!isPharmacy || color) && <div>
-          <label className="block text-sm text-ink-secondary">Color</label>
-          <input
-            placeholder="e.g. Red"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-            className="mt-1 w-full rounded-md border border-line px-3 py-2 text-sm"
-          />
-        </div>}
-      </div>
+      <VariantOptionsField productOptions={productOptions} value={options} onChange={setOptions} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm text-ink-secondary">SKU</label>

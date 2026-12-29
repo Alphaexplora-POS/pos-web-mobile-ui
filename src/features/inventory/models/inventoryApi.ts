@@ -32,8 +32,8 @@ interface RawStockRow {
   reorder_point: number | null;
   updated_at: string;
   branch_name?: string | null;
-  size?: string | null;
-  color?: string | null;
+  /** Its attribute values; null when it has none. */
+  label?: string | null;
   product_id?: string | null;
   product_name?: string | null;
 }
@@ -43,7 +43,7 @@ const toInventoryItem = (raw: RawStockRow): InventoryItem => ({
   productId: raw.product_id ?? '',
   productVariantId: raw.product_variant_id,
   productName: raw.product_name ?? raw.product_sku,
-  variantLabel: [raw.size, raw.color].filter(Boolean).join(' · '),
+  variantLabel: raw.label ?? '',
   variantSku: raw.product_sku,
   branchId: raw.branch_id,
   branchName: raw.branch_name ?? '',
@@ -68,8 +68,8 @@ interface RawAuditLog {
   batches?: { batchNumber: string; expiryDate: string }[] | null;
   branch_name?: string | null;
   product_name?: string | null;
-  size?: string | null;
-  color?: string | null;
+  variantLabel?: string | null;
+  hasOptions?: boolean;
   referenceType?: string | null;
   referenceId?: string | null;
 }
@@ -102,7 +102,7 @@ const REFERENCE_LABELS: Record<string, string> = {
 const toAuditLog = (raw: RawAuditLog): InventoryAuditLog => ({
   id: raw.id,
   productName: raw.product_name ?? raw.product_sku,
-  variantLabel: [raw.size, raw.color].filter(Boolean).join(' · '),
+  variantLabel: raw.hasOptions ? raw.variantLabel ?? '' : '',
   variantSku: raw.product_sku,
   branchName: raw.branch_name ?? '',
   action: ACTION_LABELS[raw.action] ?? raw.action,
@@ -290,8 +290,6 @@ interface RawVariantStock {
       product_id: string;
       sku: string;
       label: string | null;
-      size: string | null;
-      color: string | null;
       image_url: string | null;
       is_active: boolean;
       total_quantity: number;
@@ -322,7 +320,7 @@ export const fetchProductVariantStock = async (
         id: v.id,
         productId: v.product_id,
         sku: v.sku,
-        label: [v.size, v.color].filter(Boolean).join(' · ') || v.label || 'Default',
+        label: v.label || 'Default',
         imageUrl: v.image_url ?? null,
         isActive: v.is_active,
         totalQuantity: Number(v.total_quantity ?? 0),

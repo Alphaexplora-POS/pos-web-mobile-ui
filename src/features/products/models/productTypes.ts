@@ -1,3 +1,5 @@
+import type { OptionValue, ProductOption } from './attributeTypes';
+
 export interface Category {
   id: string;
   name: string;
@@ -23,6 +25,8 @@ export interface Product {
   requiresPrescription: boolean;
   /** Stock coming in needs an expiry date. */
   trackExpiry: boolean;
+  /** The attributes its variants differ in; only of a product that is open. */
+  options: ProductOption[];
   /** Number of variants, when the list endpoint includes them. */
   variantCount?: number;
 }
@@ -41,8 +45,9 @@ export const packLabel = (pack: Pick<VariantPack, 'name' | 'size'>): string => `
 export interface ProductVariant {
   id: string;
   productId: string;
-  size?: string;
-  color?: string;
+  /** Its values, like "32 in - Blue"; the SKU or product when it has none. */
+  label: string;
+  options: (OptionValue & { attribute: string; unit: string | null })[];
   sku: string;
   barcode?: string;
   costPrice?: number;
@@ -69,9 +74,8 @@ export interface SkuRow {
   categoryName: string | null;
   sku: string | null;
   barcode: string | null;
+  /** Its values, like "32 in - Blue"; null when it has none. */
   label: string | null;
-  size: string | null;
-  color: string | null;
   /** What the customer pays: its own price, or the product's. */
   price: number;
   priceOverride: number | null;
@@ -91,6 +95,7 @@ export interface SkuFilters {
   branchId?: string;
 }
 
+/** A detail of the whole product, such as Material: Cotton. */
 export interface ProductAttribute {
   id: string;
   productId: string;
@@ -130,14 +135,16 @@ export interface CreateProductInput {
   genericName?: string | null;
   requiresPrescription?: boolean;
   trackExpiry?: boolean;
+  /** Only for a new product: its variants, saved together with it. */
+  variants?: CreateVariantInput[];
 }
 
 export interface CreateVariantInput {
   branchId?: string;
-  /** null clears a saved size, color or barcode. */
-  size?: string | null;
-  color?: string | null;
+  /** Replaces the values it has. */
+  options?: OptionValue[];
   sku: string;
+  /** null clears a saved barcode. */
   barcode?: string | null;
   costPrice?: number;
   priceOverride?: number;
@@ -160,5 +167,4 @@ export interface CreatePromoInput {
 }
 
 /** e.g. "S - Black". */
-export const variantName = (v: { size?: string | null; color?: string | null }): string =>
-  [v.size, v.color].filter(Boolean).join(' - ') || 'Default';
+export const variantName = (v: Pick<ProductVariant, 'label' | 'options'>): string => (v.options.length ? v.label : 'Default');

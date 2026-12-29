@@ -3,12 +3,21 @@ import { decodeCsv } from '../../../shared/utils/csv';
 import { downloadTextFile } from '../../../shared/utils/downloadFile';
 import { notifySuccess } from '../../../shared/utils/notify';
 import { bulkTemplate, readBulkFile, type BulkFile, type BulkResult } from '../models/bulkProducts';
+import type { Attribute } from '../models/attributeTypes';
+import { ATTRIBUTES_KEY } from '../models/attributesApi';
+import { queryClient } from '../../../shared/models/queryClient';
+import { useAttributes } from './useAttributes';
 import { bulkAddProducts } from '../models/productsApi';
 
 const MAX_FILE_MB = 5;
 
 /** Choose a file, check it without saving, then save all of it. */
 export const useBulkAdd = (onlyBranchId?: string) => {
+  const { attributes, loading: loadingAttributes } = useAttributes();
+  const active = attributes.filter((a) => a.isActive);
+  // the columns of the template; first the ones that products already use
+  const [columnIds, setColumnIds] = useState<string[] | null>(null);
+  const inTemplate = active.filter((a) => (columnIds ? columnIds.includes(a.id) : a.productCount > 0));
   const [file, setFile] = useState<(BulkFile & { name: string }) | null>(null);
   const [chosenBranchId, setBranchId] = useState('');
   const branchId = onlyBranchId ?? chosenBranchId;
@@ -46,7 +55,7 @@ export const useBulkAdd = (onlyBranchId?: string) => {
     setBusy('reading');
     let read: BulkFile;
     try {
-      read = readBulkFile(decodeCsv(await chosen.arrayBuffer()));
+      read = readBulkFile(decodeCsv(await chosen.arrayBuffer()), attributes);
     } catch {
       return setFailed('The file could not be read. Save it again as CSV.');
     } finally {
@@ -64,6 +73,7 @@ export const useBulkAdd = (onlyBranchId?: string) => {
     try {
       const result = await bulkAddProducts(file.rows, branchId || undefined, false);
       setChecked(result); // someone may have used a SKU since the check
+      if (result.saved) void queryClient.invalidateQueries({ queryKey: [ATTRIBUTES_KEY] }); // it may have new values
       if (result.saved) notifySuccess(`Added ${result.products} product${result.products === 1 ? '' : 's'} with ${result.variants} SKU${result.variants === 1 ? '' : 's'}`);
       return result.saved;
     } catch (err) {
@@ -76,7 +86,11 @@ export const useBulkAdd = (onlyBranchId?: string) => {
 
   const errors = file?.errors.length ? file.errors : checked?.errors ?? [];
   return {
-    file, branchId, busy, failed, errors, checked,
+    file, branchId, busy, failed, errors, checked, attributes, active, inTemplate, loadingAttributes,
+    toggleColumn: (attribute: Attribute) => {
+      const ids = inTemplate.map((a) => a.id);
+      setColumnIds(ids.includes(attribute.id) ? ids.filter((id) => id !== attribute.id) : [...ids, attribute.id]);
+    },
     needsBranch: Boolean(file && needsBranch(file.rows)),
     ready: Boolean(checked && errors.length === 0 && !checked.saved),
     chooseFile,
@@ -86,6 +100,6 @@ export const useBulkAdd = (onlyBranchId?: string) => {
     },
     checkAgain: () => file && void check(file.rows, branchId),
     save,
-    downloadTemplate: (is: { owner: boolean; pharmacy: boolean }) => downloadTextFile(bulkTemplate(is), 'steward-products-template.csv'),
+    downloadTemplate: (is: { owner: boolean; pharmacy: boolean }) => downloadTextFile(bulkTemplate(is, inTemplate), 'steward-products-template.csv'),
   };
 };

@@ -11,6 +11,7 @@ import type {
   SkuFilters,
   SkuRow,
 } from './productTypes';
+import type { ProductOption } from './attributeTypes';
 import type { BulkResult, BulkRow } from './bulkProducts';
 import { apiRequest, invalidateCache, getCache } from '../../../shared/models/apiClient';
 import { queryClient } from '../../../shared/models/queryClient';
@@ -63,6 +64,7 @@ interface RawProduct {
   trackExpiry?: boolean;
   createdAt: string;
   updatedAt: string;
+  options?: ProductOption[];
   variants?: RawVariant[];
   attributes?: RawAttribute[];
 }
@@ -72,9 +74,8 @@ interface RawVariant {
   productId: string;
   sku: string;
   barcode?: string | null;
-  label: string | null;
-  size: string | null;
-  color: string | null;
+  label: string;
+  options?: ProductVariant['options'];
   priceOverride: number | string | null;
   costPrice: number | string | null;
   imageUrl?: string | null;
@@ -111,6 +112,7 @@ const toProduct = (raw: RawProduct): Product => ({
   genericName: raw.genericName ?? undefined,
   requiresPrescription: raw.requiresPrescription ?? false,
   trackExpiry: raw.trackExpiry ?? false,
+  options: raw.options ?? [],
   variantCount: raw.variants ? raw.variants.length : undefined,
 });
 
@@ -119,8 +121,8 @@ const toVariant = (raw: RawVariant): ProductVariant => ({
   productId: raw.productId,
   sku: raw.sku,
   barcode: raw.barcode ?? undefined,
-  size: raw.size ?? undefined,
-  color: raw.color ?? undefined,
+  label: raw.label,
+  options: raw.options ?? [],
   costPrice: raw.costPrice != null ? Number(raw.costPrice) : undefined,
   priceOverride: raw.priceOverride != null ? Number(raw.priceOverride) : undefined,
   imageUrl: raw.imageUrl ?? null,
@@ -254,6 +256,7 @@ export const createProduct = async (input: CreateProductInput): Promise<Product>
       genericName: input.genericName,
       requiresPrescription: input.requiresPrescription,
       trackExpiry: input.trackExpiry,
+      variants: input.variants,
     }),
   });
   invalidateProductCaches();
@@ -311,15 +314,14 @@ export const fetchSkusPage = async (
   return toServerPage<SkuRow>(await apiRequest<{ variants: SkuRow[] }>(`/catalog/variants?${params.toString()}`), 'variants');
 };
 
-export const createVariant = async (productId: string, input: CreateVariantInput & { branchId: string }): Promise<ProductVariant> => {
-  const data = await apiRequest<RawVariant>(`/catalog/products/${productId}/variants`, {
+export const createVariant = async (productId: string, input: CreateVariantInput & { branchId: string }): Promise<void> => {
+  await apiRequest(`/catalog/products/${productId}/variants`, {
     method: 'POST',
     body: JSON.stringify({
       branchId: input.branchId,
       sku: input.sku,
       barcode: input.barcode,
-      size: input.size,
-      color: input.color,
+      options: input.options,
       priceOverride: input.priceOverride,
       costPrice: input.costPrice,
       imageUrl: input.imageUrl,
@@ -328,7 +330,6 @@ export const createVariant = async (productId: string, input: CreateVariantInput
   });
   invalidateProductCaches();
   invalidateVariantCache(productId);
-  return toVariant(data);
 };
 
 /** Saves all of them, or none. */
@@ -338,14 +339,13 @@ export const createVariants = async (productId: string, variants: CreateVariantI
   invalidateVariantCache(productId);
 };
 
-export const updateVariant = async (productId: string, variantId: string, input: Partial<CreateVariantInput>): Promise<ProductVariant> => {
-  const data = await apiRequest<RawVariant>(`/catalog/products/${productId}/variants/${variantId}`, {
+export const updateVariant = async (productId: string, variantId: string, input: Partial<CreateVariantInput>): Promise<void> => {
+  await apiRequest(`/catalog/products/${productId}/variants/${variantId}`, {
     method: 'PATCH',
     body: JSON.stringify(input),
   });
   invalidateProductCaches();
   invalidateVariantCache(productId);
-  return toVariant(data);
 };
 
 export const setVariantActive = async (productId: string, variantId: string, isActive: boolean): Promise<void> => {

@@ -30,7 +30,7 @@ const AttributeForm: React.FC<AttributeFormProps> = ({ productId, editingAttribu
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!key.trim() || !value.trim()) {
-      toast.error('Enter both a key and a value');
+      toast.error('Enter both a name and a value');
       return;
     }
     setSubmitting(true);
@@ -48,7 +48,7 @@ const AttributeForm: React.FC<AttributeFormProps> = ({ productId, editingAttribu
   return (
     <form className="space-y-4" onSubmit={submit}>
       <div>
-        <label className="block text-sm text-ink-secondary">Key</label>
+        <label className="block text-sm text-ink-secondary">Name</label>
         <input
           placeholder="e.g. Material"
           value={key}
@@ -69,7 +69,7 @@ const AttributeForm: React.FC<AttributeFormProps> = ({ productId, editingAttribu
       </div>
       <div className="flex justify-end gap-2">
         <LoadingButton loading={submitting} loadingLabel={editingAttribute ? 'Saving…' : 'Adding…'}>
-          {editingAttribute ? 'Save Changes' : 'Add Attribute'}
+          {editingAttribute ? 'Save Changes' : 'Add Detail'}
         </LoadingButton>
         {editingAttribute && onCancelEdit && (
           <button

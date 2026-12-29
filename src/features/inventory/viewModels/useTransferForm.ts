@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useDebounced } from '../../../shared/hooks/useDebounced';
 import { SKUS_KEY, fetchSkusPage } from '../../products/models/productsApi';
-import { variantName } from '../../products/models/productTypes';
 import type { Transfer, TransferInput } from '../models/transferTypes';
 
 const PAGE_SIZE = 50;
@@ -52,7 +51,7 @@ export const useTransferForm = (initial?: Transfer, lockedFromBranchId?: string 
   const rows = (list.data?.pages ?? []).flatMap((p) => p.items).flatMap<TransferItemRow>((r) =>
     r.id === null
       ? []
-      : [{ id: r.id, name: `${r.productName}${r.size || r.color ? `, ${variantName(r)}` : ''}`, sku: r.sku ?? '', imageUrl: r.imageUrl, stock: r.stock }],
+      : [{ id: r.id, name: `${r.productName}${r.label ? `, ${r.label}` : ''}`, sku: r.sku ?? '', imageUrl: r.imageUrl, stock: r.stock }],
   );
   const listed = new Map(rows.map((r) => [r.id, r]));
   const chosen = lines.map((l) => ({ ...l, ...listed.get(l.id) }));
