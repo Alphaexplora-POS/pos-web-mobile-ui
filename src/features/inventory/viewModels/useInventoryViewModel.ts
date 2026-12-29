@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useResource, errorMessage } from '../../../shared/hooks/useResource';
-import type { InventoryBulkAdjustInput } from '../models/inventoryTypes';
-import { bulkAdjustInventory } from '../models/inventoryApi';
+import type { InventoryBulkAdjustInput, ReorderPointsInput } from '../models/inventoryTypes';
+import { bulkAdjustInventory, saveReorderPoints } from '../models/inventoryApi';
 import { fetchBranches } from '../../../shared/models/branchesApi';
 import type { Branch } from '../../../shared/models/branchTypes';
 import type { ReasonCode } from '../../configuration/models/configTypes';
@@ -37,6 +37,11 @@ export const useInventoryViewModel = (isOwner: boolean, managerBranchId?: string
     notifySuccess(input.items.length === 1 ? 'Stock adjusted' : `Stock adjusted for ${input.items.length} variants`);
   }, []);
 
+  const setReorderPoints = useCallback(async (input: ReorderPointsInput) => {
+    await saveReorderPoints(input);
+    notifySuccess(input.items.length === 1 ? 'Reorder point saved' : `${input.items.length} reorder points saved`);
+  }, []);
+
   return {
     branches,
     selectedBranchId,
@@ -45,5 +50,6 @@ export const useInventoryViewModel = (isOwner: boolean, managerBranchId?: string
     error,
     refresh: loadReference,
     bulkAdjust,
+    setReorderPoints,
   };
 };

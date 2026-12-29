@@ -119,6 +119,8 @@ export interface LowStockRow {
   product_name: string;
   variant_label: string | null;
   quantity: number;
+  /** Part of `quantity` that cannot be sold any more. */
+  expired_quantity?: number;
   reorder_point: number;
   on_order_qty: number;
   suggested_qty: number;

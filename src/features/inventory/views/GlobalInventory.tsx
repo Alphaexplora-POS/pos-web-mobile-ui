@@ -19,6 +19,7 @@ import InventoryProductCard from './InventoryProductCard';
 import InventoryProductTable from './InventoryProductTable';
 import InventoryProductDetail from './InventoryProductDetail';
 import BulkAdjustForm from './BulkAdjustForm';
+import ReorderPointsForm from './ReorderPointsForm';
 import ExpiryList from './ExpiryList';
 import StockLog from './StockLog';
 import Transfers from './Transfers';
@@ -54,6 +55,7 @@ const GlobalInventory: React.FC = () => {
 
   const [selectedProducts, setSelectedProducts] = useState<Map<string, string>>(new Map());
   const [adjustTarget, setAdjustTarget] = useState<AdjustTarget>(null);
+  const [reorderTarget, setReorderTarget] = useState<{ productIds: string[]; variantIds?: string[] } | null>(null);
   // kept while going from one product to another
   const [comparedBranches, setComparedBranches] = useState<string[]>([]);
   const [detailReloadKey, setDetailReloadKey] = useState(0);
@@ -150,6 +152,7 @@ const GlobalInventory: React.FC = () => {
             reloadKey={detailReloadKey}
             onBack={() => setOpenProductId(null)}
             onAdjust={(variantIds, branchId) => setAdjustTarget({ productIds: [openProductId], variantIds, branchId })}
+            onReorderPoints={(variantIds) => setReorderTarget({ productIds: [openProductId], variantIds })}
           />
         )}
 
@@ -186,6 +189,15 @@ const GlobalInventory: React.FC = () => {
                     </button>
                   </>
                 )}
+                <button
+                  type="button"
+                  className="rounded-md border border-brand px-4 py-2 font-medium text-brand transition-colors hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={selectedProducts.size === 0}
+                  title={selectedProducts.size === 0 ? 'Tick one or more products first' : undefined}
+                  onClick={() => setReorderTarget({ productIds: [...selectedProducts.keys()] })}
+                >
+                  Reorder Points{selectedProducts.size ? ` (${selectedProducts.size})` : ''}
+                </button>
                 <button
                   type="button"
                   className="rounded-md bg-brand px-4 py-2 text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
@@ -257,6 +269,30 @@ const GlobalInventory: React.FC = () => {
           />
         )}
       </div>
+
+      {reorderTarget && (
+        <Modal
+          title={reorderTarget.productIds.length > 1 ? `Reorder Points · ${reorderTarget.productIds.length} products` : 'Reorder Points'}
+          size="lg"
+          onClose={() => setReorderTarget(null)}
+        >
+          <ReorderPointsForm
+            productIds={reorderTarget.productIds}
+            variantIds={reorderTarget.variantIds}
+            branches={formBranches}
+            defaultBranchId={vm.selectedBranchId}
+            onSubmit={async (input) => {
+              await vm.setReorderPoints(input);
+              setDetailReloadKey((k) => k + 1);
+              await stockPage.reset();
+            }}
+            onDone={() => {
+              if (reorderTarget.productIds.length > 1) setSelectedProducts(new Map());
+              setReorderTarget(null);
+            }}
+          />
+        </Modal>
+      )}
 
       {adjustTarget && (
         <Modal

@@ -11,6 +11,7 @@ import type {
   InventoryProduct,
   ProductVariantStock,
   RemoveBatchInput,
+  ReorderPointsInput,
 } from './inventoryTypes';
 import { apiRequest, invalidateCache } from '../../../shared/models/apiClient';
 import { queryClient } from '../../../shared/models/queryClient';
@@ -291,7 +292,7 @@ interface RawVariantStock {
       image_url: string | null;
       is_active: boolean;
       total_quantity: number;
-      stocks: { branch_id: string; branch_name: string; quantity: number }[];
+      stocks: { branch_id: string; branch_name: string; quantity: number; reorder_point?: number }[];
     }[];
   })[];
 }
@@ -322,7 +323,7 @@ export const fetchProductVariantStock = async (
         imageUrl: v.image_url ?? null,
         isActive: v.is_active,
         totalQuantity: Number(v.total_quantity ?? 0),
-        stocks: v.stocks.map((s) => ({ branchId: s.branch_id, branchName: s.branch_name, quantity: Number(s.quantity) })),
+        stocks: v.stocks.map((s) => ({ branchId: s.branch_id, branchName: s.branch_name, quantity: Number(s.quantity), reorderPoint: s.reorder_point ?? 0 })),
       })),
     })),
   };
@@ -386,6 +387,12 @@ export const removeFromBatch = async ({ batch, quantity, reasonId }: RemoveBatch
     }),
   });
   invalidateInventoryCache();
+};
+
+export const saveReorderPoints = async (input: ReorderPointsInput): Promise<void> => {
+  await apiRequest<unknown>('/inventory/reorder-points', { method: 'PUT', body: JSON.stringify(input) });
+  invalidateInventoryCache();
+  void queryClient.invalidateQueries({ queryKey: ['analytics', 'dashboard'] }); // it lists what is low
 };
 
 /** All-or-nothing bulk adjustment for one branch. */

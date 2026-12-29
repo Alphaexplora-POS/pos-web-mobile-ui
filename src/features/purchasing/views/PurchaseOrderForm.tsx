@@ -7,20 +7,14 @@ import { formatCurrency } from '../../../shared/utils/formatCurrency';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 import type { Branch } from '../../../shared/models/branchTypes';
 import type { CreatePurchaseOrderInput, VariantOption } from '../models/purchaseOrderTypes';
-
-interface Line {
-  key: number;
-  optionKey: string;
-  qty: string;
-  unitCost: string;
-  /** Name of the pack it is ordered in; '' = by the piece. */
-  pack: string;
-}
+import { useOrderLines, type OrderLine } from '../viewModels/useOrderLines';
 
 interface PurchaseOrderFormProps {
   branches: Branch[];
   /** Fixed branch for branch managers; owners / area managers pick one. */
   lockedBranchId?: string | null;
+  /** Start with the low stock items of this branch. */
+  reorderBranchId?: string | null;
   options: VariantOption[];
   optionsLoading: boolean;
   onSubmit: (input: CreatePurchaseOrderInput) => Promise<void>;
@@ -28,24 +22,19 @@ interface PurchaseOrderFormProps {
 }
 
 const inputClass = 'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm';
-let nextKey = 1;
-const emptyLine = (): Line => ({ key: nextKey++, optionKey: '', qty: '', unitCost: '', pack: '' });
 
-const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedBranchId, options, optionsLoading, onSubmit, onDone }) => {
-  const [branchId, setBranchId] = useState(lockedBranchId ?? '');
+const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedBranchId, reorderBranchId, options, optionsLoading, onSubmit, onDone }) => {
+  const [branchId, setBranchId] = useState(lockedBranchId ?? reorderBranchId ?? '');
   const [supplierName, setSupplierName] = useState('');
   const [expectedDate, setExpectedDate] = useState('');
   const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const { lines, patchLine, addLine, removeLine, branchChanged, addLowStock, adding, message } = useOrderLines(options, branchId, Boolean(reorderBranchId));
   const [submitting, setSubmitting] = useState(false);
 
   const total = useMemo(
     () => lines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.unitCost) || 0), 0),
     [lines],
   );
-
-  const patchLine = (key: number, patch: Partial<Line>) =>
-    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +55,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
     if (items.some((i) => !Number.isInteger(i.expectedQty) || i.expectedQty < 1)) {
       return void toast.error('Quantities must be whole numbers of at least 1');
     }
+    if (lines.some((l) => l.unitCost === '')) return void toast.error('Enter the cost of every row, 0 if it was free');
     if (items.some((i) => !Number.isFinite(i.unitCost) || i.unitCost < 0)) return void toast.error('Enter a valid cost for every row');
     if (new Set(lines.map((l) => l.optionKey)).size !== lines.length) {
       return void toast.error('Each product can only appear once per order');
@@ -87,7 +77,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
     }
   };
 
-  const packsOf = (l: Line) => options.find((o) => o.key === l.optionKey)?.packs ?? [];
+  const packsOf = (l: OrderLine) => options.find((o) => o.key === l.optionKey)?.packs ?? [];
   const takenKeys = new Set(lines.map((l) => l.optionKey).filter(Boolean));
 
   return (
@@ -97,7 +87,10 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
           <label className="block text-sm text-ink-secondary">Branch</label>
           <Select
             value={branchId}
-            onChange={setBranchId}
+            onChange={(id) => {
+              if (id !== branchId) branchChanged();
+              setBranchId(id);
+            }}
             options={branches.map((b) => ({ value: b.id, label: b.name }))}
             placeholder="Select branch"
             disabled={Boolean(lockedBranchId)}
@@ -119,10 +112,19 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
       </div>
 
       <div>
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-ink-primary">Items</h3>
-          {optionsLoading && <Spinner />}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-primary">Items {optionsLoading && <Spinner />}</h3>
+          <button
+            type="button"
+            className="rounded-md border border-brand px-3 py-1.5 text-sm font-medium text-brand transition-colors hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={!branchId || optionsLoading || adding}
+            title={branchId ? 'Fills in what is at or below its reorder point' : 'Choose a branch first'}
+            onClick={() => void addLowStock()}
+          >
+            {adding ? 'Checking the stock…' : 'Add low stock items'}
+          </button>
         </div>
+        {message && <p role="status" className="mt-2 rounded-md bg-canvas px-3 py-2 text-sm text-ink-secondary">{message}</p>}
         {!optionsLoading && options.length === 0 && (
           <p className="mt-1 text-xs text-ink-muted">No products yet. Add products in SKU management first.</p>
         )}
@@ -132,12 +134,13 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
               <div className="col-span-12 md:col-span-6">
                 <Select
                   value={l.optionKey}
-                  onChange={(v) => patchLine(l.key, { optionKey: v, pack: '' })}
+                  onChange={(v) => patchLine(l.key, { optionKey: v, pack: '', hint: undefined })}
                   options={options.map((o) => ({ value: o.key, label: o.label, disabled: takenKeys.has(o.key) && o.key !== l.optionKey }))}
                   placeholder="Select product"
                   disabled={optionsLoading}
                   className="w-full"
                 />
+                {l.hint && <p className="mt-1 text-xs text-ink-muted">{l.hint}</p>}
                 {packsOf(l).length > 0 && (
                   <div role="group" aria-label="Ordered by" className="mt-1.5 flex flex-wrap gap-1.5">
                     {[{ name: '', size: 1 }, ...packsOf(l)].map((p) => (
@@ -175,7 +178,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
               <button
                 type="button"
                 className="col-span-2 md:col-span-1 rounded-md border border-line py-2 text-sm text-ink-muted hover:bg-canvas disabled:opacity-40"
-                onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                onClick={() => removeLine(l.key)}
                 disabled={lines.length === 1}
                 aria-label="Remove item"
                 title="Remove item"
@@ -188,7 +191,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ branches, lockedB
         <button
           type="button"
           className="mt-3 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink-secondary hover:bg-canvas"
-          onClick={() => setLines((ls) => [...ls, emptyLine()])}
+          onClick={addLine}
         >
           + Add item
         </button>

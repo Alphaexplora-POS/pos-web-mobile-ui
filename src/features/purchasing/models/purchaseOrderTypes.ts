@@ -97,6 +97,26 @@ export interface ReceiveInput extends DeliveryPapers {
   items: ReceiveLine[];
 }
 
+/** An item at or below its reorder point. Quantities are in pieces. */
+export interface OrderSuggestion {
+  productVariantId: string;
+  quantity: number;
+  /** Part of `quantity` that cannot be sold any more. */
+  expiredQuantity: number;
+  reorderPoint: number;
+  onOrderQty: number;
+  /** 0 when enough is already on order. */
+  suggestedQty: number;
+  lastOrder: { unitCost: number; packSize: number; packName: string | null } | null;
+}
+
+export interface OrderSuggestions {
+  items: OrderSuggestion[];
+  /** All low items, also those that did not fit in `items`. */
+  total: number;
+  withoutReorderPoint: number;
+}
+
 /** Something the user can put on an order: a variant, or a product with no variant yet. */
 export interface VariantOption {
   /** Unique choice id. */

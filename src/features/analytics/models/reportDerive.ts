@@ -132,8 +132,8 @@ export const buildAlerts = (lowStock: LowStockRow[], lowStockCount: number, refu
     alerts.push({
       key: 'low-stock',
       tone: 'warning',
-      title: `${lowStockCount} SKU${lowStockCount === 1 ? '' : 's'} below reorder point`,
-      detail: branches > 1 ? `Across ${branches} branches` : lowStock[0]?.branch_name ?? '',
+      title: `${lowStockCount} SKU${lowStockCount === 1 ? '' : 's'} to reorder`,
+      detail: branches > 1 ? (lowStockCount > lowStock.length ? 'Across several branches' : `Across ${branches} branches`) : lowStock[0]?.branch_name ?? '',
       to: '/inventory?section=orders',
     });
   }

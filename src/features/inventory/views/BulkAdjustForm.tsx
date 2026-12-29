@@ -8,7 +8,7 @@ import { SkeletonList } from '../../../shared/components/Skeletons';
 import { sanitizeInteger } from '../../../shared/utils/numeric';
 import VariantThumb from '../../products/views/VariantThumb';
 import { fetchProductVariantStock } from '../models/inventoryApi';
-import type { InventoryAdjustAction, InventoryBulkAdjustInput } from '../models/inventoryTypes';
+import type { InventoryAdjustAction, InventoryBulkAdjustInput, VariantBranchStock } from '../models/inventoryTypes';
 import { stockClass } from './stockLevel';
 
 interface BulkAdjustFormProps {
@@ -86,6 +86,8 @@ export default function BulkAdjustForm({
     const v = allVariants.find((x) => x.id === variantId);
     return v?.stocks.find((s) => s.branchId === branchId)?.quantity ?? 0;
   };
+
+  const reorderPoint = (v: { stocks: VariantBranchStock[] }) => v.stocks.find((s) => s.branchId === branchId)?.reorderPoint;
 
   const tracked = useMemo(
     () => new Set(groups.filter((g) => g.product.trackExpiry).flatMap((g) => g.variants.map((v) => v.id))),
@@ -275,7 +277,7 @@ export default function BulkAdjustForm({
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-right">
                           <span className="block text-xs text-ink-muted">Now</span>
-                          <span className={`tabular-nums ${cur === null ? 'text-ink-muted' : stockClass(cur)}`}>{cur ?? '—'}</span>
+                          <span className={`tabular-nums ${cur === null ? 'text-ink-muted' : stockClass(cur, reorderPoint(v))}`}>{cur ?? '—'}</span>
                         </td>
                         <td className="px-2 py-2">
                           <input

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Modal from '../../../shared/components/Modal';
 import Select from '../../../shared/components/Select';
 import Pagination from '../../../shared/components/Pagination';
@@ -24,7 +25,18 @@ const PurchaseOrders: React.FC = () => {
   const { isTenantWide } = useRole();
   const { session } = useAuth();
   const vm = usePurchaseOrdersViewModel(session?.branchId);
-  const [creating, setCreating] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // ?reorder=<branch>: a new order with what is low there, from the dashboard
+  const reorderBranchId = searchParams.get('reorder');
+  const [creating, setCreating] = useState(Boolean(reorderBranchId));
+  const closeForm = () => {
+    setCreating(false);
+    if (reorderBranchId) setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('reorder');
+      return next;
+    }, { replace: true });
+  };
   const { orders } = vm;
   const branchName = (id: string) => vm.branches.find((b) => b.id === id)?.name ?? '';
   const lockedBranchId = isTenantWide ? null : session?.branchId ?? null;
@@ -121,14 +133,15 @@ const PurchaseOrders: React.FC = () => {
       </div>
 
       {creating && (
-        <Modal title="New Purchase Order" size="xl" onClose={() => setCreating(false)}>
+        <Modal title="New Purchase Order" size="xl" onClose={closeForm}>
           <PurchaseOrderForm
             branches={vm.branches}
             lockedBranchId={lockedBranchId}
+            reorderBranchId={reorderBranchId}
             options={vm.options}
             optionsLoading={vm.optionsLoading}
             onSubmit={vm.create}
-            onDone={() => setCreating(false)}
+            onDone={closeForm}
           />
         </Modal>
       )}

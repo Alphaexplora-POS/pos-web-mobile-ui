@@ -58,10 +58,11 @@ export default function BranchStockList({ variantLabel, stocks, filter, onFilter
             <li key={s.branchId} className="flex items-center gap-3 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1 text-ink-primary [overflow-wrap:anywhere]">
                 {s.branchName}
-                <span className="mt-0.5 block sm:hidden"><StockPill quantity={s.quantity} /></span>
+                {s.reorderPoint > 0 && <span className="block text-xs text-ink-muted">Reorder at {s.reorderPoint}</span>}
+                <span className="mt-0.5 block sm:hidden"><StockPill quantity={s.quantity} reorderPoint={s.reorderPoint} /></span>
               </span>
-              <span className={`w-14 text-right tabular-nums ${stockClass(s.quantity)}`}>{s.quantity}</span>
-              <span className="hidden w-24 sm:block"><StockPill quantity={s.quantity} /></span>
+              <span className={`w-14 text-right tabular-nums ${stockClass(s.quantity, s.reorderPoint)}`}>{s.quantity}</span>
+              <span className="hidden w-24 sm:block"><StockPill quantity={s.quantity} reorderPoint={s.reorderPoint} /></span>
               <button
                 type="button"
                 aria-label={`Adjust ${variantLabel} in ${s.branchName}`}

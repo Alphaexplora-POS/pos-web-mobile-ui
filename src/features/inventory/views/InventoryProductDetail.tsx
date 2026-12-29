@@ -6,7 +6,8 @@ import { SkeletonTable } from '../../../shared/components/Skeletons';
 import VariantThumb from '../../products/views/VariantThumb';
 import { fetchProductVariantStock } from '../models/inventoryApi';
 import Select from '../../../shared/components/Select';
-import { MAX_COMPARED } from '../models/branchStock';
+import { MAX_COMPARED, rangeText, totalReorderPoint } from '../models/branchStock';
+import type { VariantBranchStock } from '../models/inventoryTypes';
 import { BranchSummary, stockClass } from './stockLevel';
 import BranchStockList, { type BranchFilter } from './BranchStockList';
 
@@ -21,12 +22,20 @@ interface InventoryProductDetailProps {
   onBack: () => void;
   /** Open the adjust form for these variants (all variants when omitted), on this branch if one is given. */
   onAdjust: (variantIds?: string[], branchId?: string) => void;
+  /** Open the reorder points of these variants (all variants when omitted). */
+  onReorderPoints: (variantIds?: string[]) => void;
 }
 
 const secondaryBtn = 'rounded-md border border-line px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50';
 
+/** "20", "5 to 20" when the branches differ, or a dash when none is set. */
+const reorderText = (stocks: VariantBranchStock[]): string => {
+  const points = stocks.map((s) => s.reorderPoint);
+  return points.some((p) => p > 0) ? rangeText(points) : '—';
+};
+
 /** Stock for every variant of one product, with per-variant and multi-variant adjust. */
-export default function InventoryProductDetail({ productId, branchId, compared, onCompare, reloadKey, onBack, onAdjust }: InventoryProductDetailProps) {
+export default function InventoryProductDetail({ productId, branchId, compared, onCompare, reloadKey, onBack, onAdjust, onReorderPoints }: InventoryProductDetailProps) {
   // Shows the saved copy instantly on revisit; refreshed after 30 s or right after a stock change.
   const query = useResource(
     `/inventory/products/variants?ids=${productId}&branch=${branchId ?? ''}`,
@@ -49,7 +58,7 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
   const listed = branches.length > 1;
   const columns = listed ? branches.filter((b) => compared.includes(b.id)) : [];
   const showSummary = listed && columns.length === 0;
-  const columnCount = 6 + columns.length + (showSummary ? 1 : 0);
+  const columnCount = 7 + columns.length + (showSummary ? 1 : 0);
   const variants = product?.variants ?? [];
   const allSelected = variants.length > 0 && variants.every((v) => selected.has(v.id));
   const total = variants.reduce((sum, v) => sum + v.totalQuantity, 0);
@@ -93,6 +102,14 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={secondaryBtn}
+                disabled={variants.length === 0}
+                onClick={() => onReorderPoints(selected.size ? [...selected] : undefined)}
+              >
+                Reorder points{selected.size ? ` (${selected.size})` : ''}
+              </button>
               <button
                 type="button"
                 className={secondaryBtn}
@@ -145,7 +162,7 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
 
           <div className="overflow-x-auto [container-type:inline-size]">
             {!data ? (
-              <SkeletonTable headers={['', 'Variant', 'SKU', 'On Hand', 'Status', 'Actions']} rows={4} />
+              <SkeletonTable headers={['', 'Variant', 'SKU', 'On Hand', 'Reorder at', 'Status', 'Actions']} rows={4} />
             ) : variants.length === 0 ? (
               <TableEmptyState message="No variants yet. Add variants in SKU management to track stock." />
             ) : (
@@ -167,6 +184,7 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
                       <th key={b.id} className="px-2 py-3 text-right font-semibold text-ink-muted">{b.name}</th>
                     ))}
                     <th className="px-2 py-3 text-right font-semibold text-ink-muted">{listed ? 'Total' : 'On Hand'}</th>
+                    <th className="whitespace-nowrap px-2 py-3 text-right font-semibold text-ink-muted">Reorder at</th>
                     {showSummary && <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Branches</th>}
                     <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Status</th>
                     <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Actions</th>
@@ -212,10 +230,12 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
                       </td>
                       <td className="whitespace-nowrap py-3 pr-2">{v.sku}</td>
                       {columns.map((b) => {
-                        const quantity = v.stocks.find((s) => s.branchId === b.id)?.quantity ?? 0;
-                        return <td key={b.id} className={`px-2 py-3 text-right tabular-nums ${stockClass(quantity)}`}>{quantity}</td>;
+                        const held = v.stocks.find((s) => s.branchId === b.id);
+                        const quantity = held?.quantity ?? 0;
+                        return <td key={b.id} className={`px-2 py-3 text-right tabular-nums ${stockClass(quantity, held?.reorderPoint)}`}>{quantity}</td>;
                       })}
-                      <td className={`px-2 py-3 text-right tabular-nums ${stockClass(v.totalQuantity)}`}>{v.totalQuantity}</td>
+                      <td className={`px-2 py-3 text-right tabular-nums ${stockClass(v.totalQuantity, totalReorderPoint(v.stocks))}`}>{v.totalQuantity}</td>
+                      <td className="px-2 py-3 text-right tabular-nums text-ink-secondary">{reorderText(v.stocks)}</td>
                       {showSummary && <td className="py-3 pl-4"><BranchSummary stocks={v.stocks} /></td>}
                       <td className="py-3 pl-4">
                         <span className={`rounded px-3 py-1 text-sm ${v.isActive ? 'bg-success-light text-success' : 'bg-surface-hover text-ink-muted'}`}>

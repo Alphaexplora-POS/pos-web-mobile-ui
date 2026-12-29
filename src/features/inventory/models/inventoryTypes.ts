@@ -82,6 +82,8 @@ export interface VariantBranchStock {
   branchId: string;
   branchName: string;
   quantity: number;
+  /** Time to order when the stock is down to this. 0 = not set. */
+  reorderPoint: number;
 }
 
 export interface InventoryVariant {
@@ -104,6 +106,12 @@ export interface InventoryProductDetail extends Omit<InventoryProduct, 'variantC
 export interface ProductVariantStock {
   branches: { id: string; name: string }[];
   products: InventoryProductDetail[];
+}
+
+/** The same reorder points for each of these branches. */
+export interface ReorderPointsInput {
+  branchIds: string[];
+  items: { productVariantId: string; reorderPoint: number }[];
 }
 
 export interface InventoryBulkAdjustInput {

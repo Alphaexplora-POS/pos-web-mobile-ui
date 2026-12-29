@@ -8,8 +8,8 @@ const LEVEL_PILL: Record<StockLevel, { label: string; className: string }> = {
 };
 const pillClass = 'inline-block whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium';
 
-export function StockPill({ quantity }: { quantity: number }) {
-  const { label, className } = LEVEL_PILL[stockLevel(quantity)];
+export function StockPill({ quantity, reorderPoint }: { quantity: number; reorderPoint?: number }) {
+  const { label, className } = LEVEL_PILL[stockLevel(quantity, reorderPoint)];
   return <span className={`${pillClass} ${className}`}>{label}</span>;
 }
 
@@ -27,8 +27,8 @@ export function BranchSummary({ stocks }: { stocks: VariantBranchStock[] }) {
   );
 }
 
-export const stockClass = (qty: number) => {
-  const level = stockLevel(qty);
+export const stockClass = (qty: number, reorderPoint?: number) => {
+  const level = stockLevel(qty, reorderPoint);
   if (level === 'out') return 'text-error font-semibold';
   if (level === 'low') return 'text-warning font-semibold';
   return 'text-success font-medium';

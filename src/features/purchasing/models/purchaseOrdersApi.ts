@@ -6,6 +6,7 @@ import { invalidateProductCaches } from '../../products/models/productsApi';
 import type {
   CreatePurchaseOrderInput,
   DeliveryPapers,
+  OrderSuggestions,
   PurchaseOrderDetail,
   PurchaseOrderFilters,
   PurchaseOrderStatus,
@@ -90,6 +91,10 @@ export const addDeliveryPapers = async (orderId: string, receiptId: string, pape
 /** A link to the file that works for a few minutes. */
 export const fetchDeliveryPaperUrl = async (orderId: string, receiptId: string): Promise<string> =>
   (await apiRequest<{ url: string }>(`/purchase-orders/${orderId}/receipts/${receiptId}/file`)).url;
+
+/** What a branch should order now. Always asked again: stock changes with every sale. */
+export const fetchSuggestions = (branchId: string): Promise<OrderSuggestions> =>
+  apiRequest<OrderSuggestions>(`/purchase-orders/suggestions?${new URLSearchParams({ branchId }).toString()}`);
 
 /** Everything that can go on an order: all active variants, plus products with no variant yet. */
 export const fetchVariantOptions = async (): Promise<VariantOption[]> => {
