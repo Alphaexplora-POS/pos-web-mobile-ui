@@ -7,10 +7,9 @@ import type { InvoiceSettings, ShiftReason, Terminal, TerminalStatus } from './t
 export const fetchTerminals = (branchId?: string): Promise<Terminal[]> =>
   apiRequest<Terminal[]>(`/identity/terminals${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`);
 
-export const fetchTerminalStatus = async (branchId: string): Promise<TerminalStatus[]> => {
-  const data = await apiRequest<{ terminals: TerminalStatus[] }>(
-    `/identity/terminals/status?branchId=${encodeURIComponent(branchId)}`,
-  );
+/** What every terminal the user may see is doing right now. */
+export const fetchTerminalStatus = async (): Promise<TerminalStatus[]> => {
+  const data = await apiRequest<{ terminals: TerminalStatus[] }>('/identity/terminals/status');
   return data.terminals ?? [];
 };
 

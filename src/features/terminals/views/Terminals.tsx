@@ -4,14 +4,14 @@ import ErrorState from '../../../shared/components/ErrorState';
 import Modal from '../../../shared/components/Modal';
 import Select from '../../../shared/components/Select';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
-import { SkeletonCards } from '../../../shared/components/Skeletons';
+import { SkeletonTable } from '../../../shared/components/Skeletons';
 import { useTerminalsViewModel } from '../viewModels/useTerminalsViewModel';
 import type { TerminalRow } from '../viewModels/useTerminalsViewModel';
 import ChangesList from './ChangesList';
 import ForceCloseDialog from './ForceCloseDialog';
 import StatusBadge from './StatusBadge';
 import { isLow, LeftBadge } from './SeriesStatus';
-import TerminalCard from './TerminalCard';
+import TerminalTable, { terminalHeaders } from './TerminalTable';
 import TerminalActions from './TerminalActions';
 import type { TerminalAction } from './TerminalActions';
 import type { BranchSeries, InvoiceDetails } from '../models/terminalTypes';
@@ -42,6 +42,20 @@ const numbersWarning = (series: BranchSeries | null, rows: TerminalRow[]): strin
   return null;
 };
 
+/** The same for all branches together, by name. */
+const branchesWarning = (rows: TerminalRow[]): string | null => {
+  const found = new Map<string, string>();
+  for (const { terminal: t, status: s, branchName } of rows) {
+    if (!s || t.orSeries || !t.isActive) continue;
+    const left = s.branchSeries?.remaining;
+    if (left === undefined) found.set(branchName, 'not set, cannot sell');
+    else if (left === 0) found.set(branchName, 'all used');
+    else if (isLow(left)) found.set(branchName, `${left.toLocaleString()} left`);
+  }
+  if (found.size === 0) return null;
+  return `Ask Steward support for invoice numbers: ${[...found].map(([name, why]) => `${name} (${why})`).join(', ')}.`;
+};
+
 const InvoiceDetailsView: React.FC<{ details: InvoiceDetails; birAccredited: boolean }> = ({ details: d, birAccredited }) => (
   <dl className="space-y-3 text-sm">
     {[
@@ -65,29 +79,30 @@ const Terminals: React.FC = () => {
   const close = () => setDialog(null);
   /** The list refreshes while a dialog is open, so show what the terminal is now. */
   const latest = (row: TerminalRow) => vm.rows.find((r) => r.terminal.id === row.terminal.id) ?? row;
-  const noBranch = vm.branchId === '';
-  const warning = vm.invoice && numbersWarning(vm.invoice.series, vm.rows);
+  const allBranches = vm.branchId === '';
+  const warning = allBranches ? branchesWarning(vm.rows) : vm.invoice && numbersWarning(vm.invoice.series, vm.rows);
   const details = vm.invoice?.details;
   const birAccredited = vm.invoice?.birAccredited !== false;
   const detailsMissing = !details?.registeredName || !details.registeredAddress || (birAccredited && !details.tin);
   const slipHeader = (row: TerminalRow) => ({
-    business: vm.businessName, branch: vm.branchName, terminal: row.terminal.name, min: row.terminal.min,
-    ptuNumber: row.terminal.ptuNumber, ptuIssuedOn: row.terminal.ptuIssuedOn, birAccredited,
+    business: vm.businessName, branch: row.branchName, terminal: row.terminal.name, min: row.terminal.min,
+    ptuNumber: row.terminal.ptuNumber, ptuIssuedOn: row.terminal.ptuIssuedOn, birAccredited: row.status?.birAccredited !== false,
   });
 
   return (
     <PageLayout title="Terminals">
       <div className="mx-auto max-w-7xl px-4 md:px-6 space-y-4">
-        {vm.isTenantWide && (
-          <div className="flex items-center gap-3">
+        {vm.hasBranches && (
+          <div className="flex flex-wrap items-center gap-3">
             <label className="text-sm text-ink-secondary">Branch</label>
             <Select
               value={vm.branchId}
               onChange={vm.setBranchId}
-              options={vm.branches.map((b) => ({ value: b.id, label: b.name }))}
-              placeholder="Choose a branch"
+              options={[{ value: '', label: 'All branches' }, ...vm.branches.map((b) => ({ value: b.id, label: b.name }))]}
+              title="Filter by branch"
               className="w-64"
             />
+            {allBranches && <span className="text-sm text-ink-muted">Choose a branch to see and change its settings.</span>}
           </div>
         )}
 
@@ -156,21 +171,16 @@ const Terminals: React.FC = () => {
         {vm.error ? (
           <ErrorState message={vm.error instanceof Error ? vm.error.message : 'Could not load terminals'} onRetry={vm.reload} />
         ) : vm.isLoading ? (
-          <SkeletonCards />
+          <SkeletonTable headers={terminalHeaders(vm.hasBranches)} rows={6} />
         ) : vm.rows.length === 0 ? (
-          <TableEmptyState message={noBranch ? 'Choose a branch to see its terminals.' : 'No terminals yet. Steward support adds the first one for this branch.'} />
+          <TableEmptyState message={`No terminals yet. Steward support adds the first one${allBranches ? '' : ' for this branch'}.`} />
         ) : (
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {vm.rows.map((row) => (
-              <TerminalCard
-                key={row.terminal.id}
-                row={row}
-                invoice={vm.invoice}
-                onOpen={() => setDialog({ kind: 'actions', row })}
-                onEndOfDay={() => setDialog({ kind: 'day', row })}
-              />
-            ))}
-          </ul>
+          <TerminalTable
+            rows={vm.rows}
+            showBranch={vm.hasBranches}
+            onOpen={(row) => setDialog({ kind: 'actions', row })}
+            onEndOfDay={(row) => setDialog({ kind: 'day', row })}
+          />
         )}
         <p className="text-xs text-ink-muted">
           A sale made with no internet prints a PR slip, which is not an invoice. It gets its invoice number when the tablet is online again, so it
@@ -180,10 +190,10 @@ const Terminals: React.FC = () => {
       </div>
 
       {dialog?.kind === 'actions' && (
-        <Modal title={dialog.row.terminal.name} onClose={close}>
+        <Modal title={vm.hasBranches ? `${dialog.row.terminal.name}, ${dialog.row.branchName}` : dialog.row.terminal.name} onClose={close}>
           <TerminalActions
             row={latest(dialog.row)}
-            birAccredited={birAccredited}
+            birAccredited={latest(dialog.row).status?.birAccredited !== false}
             onPick={(kind) => setDialog({ kind, row: latest(dialog.row) })}
           />
         </Modal>
@@ -223,8 +233,8 @@ const Terminals: React.FC = () => {
             onReopen={() => vm.reopenDay(dialog.row.terminal.id)}
             onForceClose={({ sessionId, cashier }) => {
               // from the dialog, which may know of a newer shift than the list does
-              const { terminal, status } = dialog.row;
-              if (status) setDialog({ kind: 'force', row: { terminal, status: { ...status, sessionId, cashier } } });
+              const { row } = dialog;
+              if (row.status) setDialog({ kind: 'force', row: { ...row, status: { ...row.status, sessionId, cashier } } });
             }}
             onClose={close}
           />

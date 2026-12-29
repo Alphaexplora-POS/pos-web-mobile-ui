@@ -37,6 +37,9 @@ export interface TerminalStatus {
   isActive: boolean;
   orSeries: string | null;
   orRemaining: number | null;
+  /** The numbers its branch shares between its terminals. */
+  branchSeries: BranchSeries | null;
+  birAccredited: boolean;
   sessionId: string | null;
   status: 'open' | 'closed';
   cashier: string | null;

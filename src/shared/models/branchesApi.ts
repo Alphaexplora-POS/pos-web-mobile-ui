@@ -26,7 +26,17 @@ export const toBranch = (raw: RawBranch): Branch => ({
   isActive: raw.isActive,
 });
 
+/** Every branch. The API sends at most 100 at a time. */
 export const fetchBranches = async (): Promise<Branch[]> => {
-  const data = await apiRequest<{ branches: RawBranch[] }>('/identity/branches', CACHE_OPTIONS);
-  return (data.branches ?? []).map(toBranch);
+  const branches: RawBranch[] = [];
+  let totalPages = 1;
+  for (let page = 1; page <= totalPages; page += 1) {
+    const data = await apiRequest<{ branches: RawBranch[]; pagination?: { totalPages: number } }>(
+      `/identity/branches?limit=100&page=${page}`,
+      CACHE_OPTIONS,
+    );
+    branches.push(...(data.branches ?? []));
+    totalPages = data.pagination?.totalPages ?? 1;
+  }
+  return branches.map(toBranch);
 };

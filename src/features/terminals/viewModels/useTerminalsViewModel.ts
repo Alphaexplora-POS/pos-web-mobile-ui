@@ -18,6 +18,7 @@ export const TERMINALS_KEY = ['terminals'] as const;
 export interface TerminalRow {
   terminal: Terminal;
   status: TerminalStatus | null;
+  branchName: string;
 }
 
 export const useTerminalsViewModel = () => {
@@ -26,23 +27,23 @@ export const useTerminalsViewModel = () => {
   const queryClient = useQueryClient();
 
   const branches = useResource('/identity/branches', fetchBranches);
-  // A branch manager only ever sees their own branch; owners and area managers pick one. The pick is in
-  // the address, so a branch page can link straight to its terminals.
+  // Owners and area managers see every branch until they pick one ('' = all); the pick is in the address, so a branch
+  // page can link straight to its terminals. With one branch, and for a branch manager, there is nothing to pick.
   const [params, setParams] = useSearchParams();
-  const picked = branches.data?.find((b) => b.id === params.get('branch')) ?? branches.data?.[0];
-  const branchId = (isTenantWide ? picked?.id : session?.branchId) ?? '';
+  const hasBranches = isTenantWide && (branches.data?.length ?? 0) > 1;
+  const picked = branches.data?.find((b) => b.id === params.get('branch'));
+  const only = isTenantWide ? branches.data?.[0]?.id : session?.branchId;
+  const branchId = (hasBranches ? picked?.id : only) ?? '';
 
   const terminals = useQuery({
-    queryKey: [...TERMINALS_KEY, 'list', branchId],
-    queryFn: () => fetchTerminals(branchId),
-    enabled: branchId !== '',
+    queryKey: [...TERMINALS_KEY, 'list', 'all'],
+    queryFn: () => fetchTerminals(),
     staleTime: 15_000,
   });
   // Shift state changes while the page is open (a cashier signs in, a shift closes), so keep it fresh.
   const status = useQuery({
-    queryKey: [...TERMINALS_KEY, 'status', branchId],
-    queryFn: () => fetchTerminalStatus(branchId),
-    enabled: branchId !== '',
+    queryKey: [...TERMINALS_KEY, 'status'],
+    queryFn: fetchTerminalStatus,
     refetchInterval: 30_000,
     staleTime: 10_000,
   });
@@ -57,8 +58,12 @@ export const useTerminalsViewModel = () => {
 
   const rows: TerminalRow[] = useMemo(() => {
     const byId = new Map((status.data ?? []).map((s) => [s.terminalId, s]));
-    return (terminals.data ?? []).map((terminal) => ({ terminal, status: byId.get(terminal.id) ?? null }));
-  }, [terminals.data, status.data]);
+    const names = new Map((branches.data ?? []).map((b) => [b.id, b.name]));
+    return (terminals.data ?? [])
+      .filter((t) => !branchId || t.branchId === branchId)
+      .map((terminal) => ({ terminal, status: byId.get(terminal.id) ?? null, branchName: names.get(terminal.branchId) ?? '' }))
+      .sort((a, b) => a.branchName.localeCompare(b.branchName) || a.terminal.name.localeCompare(b.terminal.name, undefined, { numeric: true }));
+  }, [terminals.data, status.data, branches.data, branchId]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: TERMINALS_KEY });
 
@@ -87,18 +92,19 @@ export const useTerminalsViewModel = () => {
 
   return {
     branches: branches.data ?? [],
+    hasBranches,
     isTenantWide,
     isOwner,
     branchId,
     branchName: branches.data?.find((b) => b.id === branchId)?.name ?? '',
     businessName: session?.tenantName ?? '',
     userName: session ? `${session.firstName} ${session.lastName}`.trim() : '',
-    setBranchId: (id: string) => setParams({ branch: id }, { replace: true }),
+    setBranchId: (id: string) => setParams(id ? { branch: id } : {}, { replace: true }),
     rows,
     invoice: invoice.data ?? null,
     invoiceError: invoice.error,
     shiftReasons: reasons.data ?? [],
-    isLoading: terminals.isLoading || (branchId === '' && branches.isLoading),
+    isLoading: terminals.isLoading || branches.isLoading,
     error: terminals.error ?? status.error ?? branches.error,
     reload: refresh,
     runZ,

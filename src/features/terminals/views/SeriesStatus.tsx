@@ -1,5 +1,5 @@
 import { OR_LOW_THRESHOLD } from '../models/terminalTypes';
-import type { InvoiceSettings, Terminal } from '../models/terminalTypes';
+import type { BranchSeries, Terminal } from '../models/terminalTypes';
 import StatusBadge from './StatusBadge';
 
 /** True when a new range should be asked for now. */
@@ -12,7 +12,7 @@ export const LeftBadge: React.FC<{ left: number }> = ({ left }) => {
 };
 
 /** Where a terminal takes its invoice numbers from. */
-const SeriesStatus: React.FC<{ terminal: Terminal; invoice: InvoiceSettings | null }> = ({ terminal: t, invoice }) => {
+const SeriesStatus: React.FC<{ terminal: Terminal; invoice: { series: BranchSeries | null } | null }> = ({ terminal: t, invoice }) => {
   if (t.orSeries) {
     return (
       <>

@@ -67,7 +67,7 @@ const TerminalItem: React.FC<TerminalItemProps> = ({ terminal: t, branch, birAcc
         </Detail>
       )}
       <Detail label="Invoices">
-        <SeriesStatus terminal={t} invoice={{ ...branch, birAccredited }} />
+        <SeriesStatus terminal={t} invoice={branch} />
       </Detail>
     </dl>
     <div className="mt-auto flex flex-wrap gap-2">
