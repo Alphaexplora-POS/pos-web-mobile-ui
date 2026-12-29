@@ -29,7 +29,7 @@ import { useChangedKeys } from '../../../shared/hooks/useChangedKeys';
 const PRODUCTS_PAGE_SIZE = 20;
 
 type Section = 'stock' | 'expiry' | 'audit' | 'orders' | 'transfers';
-type AdjustTarget = { productIds: string[]; variantIds?: string[] } | null;
+type AdjustTarget = { productIds: string[]; variantIds?: string[]; branchId?: string } | null;
 
 const GlobalInventory: React.FC = () => {
   // Owner and area manager both see every branch's stock.
@@ -54,6 +54,8 @@ const GlobalInventory: React.FC = () => {
 
   const [selectedProducts, setSelectedProducts] = useState<Map<string, string>>(new Map());
   const [adjustTarget, setAdjustTarget] = useState<AdjustTarget>(null);
+  // kept while going from one product to another
+  const [comparedBranches, setComparedBranches] = useState<string[]>([]);
   const [detailReloadKey, setDetailReloadKey] = useState(0);
   const branchKey = vm.selectedBranchId ?? '';
   const expiry = useBatchCounts(branchKey, isPharmacy);
@@ -143,9 +145,11 @@ const GlobalInventory: React.FC = () => {
           <InventoryProductDetail
             productId={openProductId}
             branchId={vm.selectedBranchId}
+            compared={comparedBranches}
+            onCompare={setComparedBranches}
             reloadKey={detailReloadKey}
             onBack={() => setOpenProductId(null)}
-            onAdjust={(variantIds) => setAdjustTarget({ productIds: [openProductId], variantIds })}
+            onAdjust={(variantIds, branchId) => setAdjustTarget({ productIds: [openProductId], variantIds, branchId })}
           />
         )}
 
@@ -264,7 +268,7 @@ const GlobalInventory: React.FC = () => {
             productIds={adjustTarget.productIds}
             variantIds={adjustTarget.variantIds}
             branches={formBranches}
-            defaultBranchId={vm.selectedBranchId}
+            defaultBranchId={adjustTarget.branchId ?? vm.selectedBranchId}
             canPickBranch={isOwner}
             reasonCodes={inventoryReasonCodes}
             performedByName={session ? `${session.firstName} ${session.lastName}`.trim() : ''}

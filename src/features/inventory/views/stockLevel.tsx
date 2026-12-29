@@ -1,9 +1,31 @@
-import type { InventoryProduct, StockLevel } from '../models/inventoryTypes';
+import type { InventoryProduct, StockLevel, VariantBranchStock } from '../models/inventoryTypes';
+import { countLevels, stockLevel } from '../models/branchStock';
 
-/** Same thresholds as the backend: 0 or less is out of stock, 1–5 is low. */
-export const LOW_STOCK_THRESHOLD = 5;
+const LEVEL_PILL: Record<StockLevel, { label: string; className: string }> = {
+  out: { label: 'Out of stock', className: 'bg-error/10 text-error' },
+  low: { label: 'Low', className: 'bg-warning/10 text-warning' },
+  ok: { label: 'OK', className: 'bg-success-light text-success' },
+};
+const pillClass = 'inline-block whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium';
 
-export const stockLevel = (qty: number): StockLevel => (qty <= 0 ? 'out' : qty <= LOW_STOCK_THRESHOLD ? 'low' : 'ok');
+export function StockPill({ quantity }: { quantity: number }) {
+  const { label, className } = LEVEL_PILL[stockLevel(quantity)];
+  return <span className={`${pillClass} ${className}`}>{label}</span>;
+}
+
+/** "3 out, 2 low, 25 OK" for one variant over all branches. */
+export function BranchSummary({ stocks }: { stocks: VariantBranchStock[] }) {
+  const counts = countLevels(stocks);
+  return (
+    <span className="flex gap-1.5">
+      {(['out', 'low', 'ok'] as const).filter((level) => counts[level] > 0).map((level) => (
+        <span key={level} className={`${pillClass} ${LEVEL_PILL[level].className}`}>
+          {counts[level]} {level === 'ok' ? 'OK' : level}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export const stockClass = (qty: number) => {
   const level = stockLevel(qty);

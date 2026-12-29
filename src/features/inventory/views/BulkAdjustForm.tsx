@@ -241,9 +241,9 @@ export default function BulkAdjustForm({
               <table className="w-full table-fixed text-sm">
                 <colgroup>
                   <col />
-                  <col className="w-16" />
-                  <col className="w-28" />
-                  <col className="w-20" />
+                  <col className="w-11 sm:w-16" />
+                  <col className="w-20 sm:w-28" />
+                  <col className="w-14 sm:w-20" />
                 </colgroup>
                 <thead className="sr-only">
                   <tr>
@@ -287,7 +287,7 @@ export default function BulkAdjustForm({
                             value={raw}
                             placeholder="—"
                             onChange={(e) => setQuantities((q) => ({ ...q, [v.id]: sanitizeInteger(e.target.value) }))}
-                            className="w-24 rounded-md border border-line px-2 py-1.5 text-right"
+                            className="w-full rounded-md border border-line px-2 py-1.5 text-right sm:w-24"
                           />
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-right">
