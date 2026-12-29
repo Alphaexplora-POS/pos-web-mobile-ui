@@ -130,7 +130,8 @@ const toTransaction = (raw: RawTransaction): Transaction => ({
   items: (raw.items ?? []).map((item) => toTransactionItem(item, raw.discounts ?? [])),
   subtotal: num(raw.subtotal),
   discountTotal: num(raw.totalDiscount),
-  discountLabel: raw.discounts?.[0]?.label,
+  // with a discount per item there can be several
+  discountLabel: [...new Set(raw.discounts?.map((d) => d.label))].join(', ') || undefined,
   discountIdNumber: raw.discounts?.[0]?.idNumber ?? undefined,
   discountHolder: raw.discounts?.[0]?.holderName ?? undefined,
   vatRemoved: num(raw.vatRemoved ?? 0),
