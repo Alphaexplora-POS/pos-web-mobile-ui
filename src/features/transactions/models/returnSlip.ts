@@ -15,6 +15,8 @@ export interface ReturnSlipHeader {
   serialNumber: string | null;
   ptuNumber: string | null;
   ptuIssuedOn: string | null;
+  /** False: no BIR details. */
+  birAccredited: boolean;
 }
 
 export const KIND_NAMES: Record<RefundKind, string> = { refund: 'Refund', exchange: 'Exchange', return_only: 'Return only' };
@@ -53,15 +55,19 @@ export const returnSlip = (r: Refund, h: ReturnSlipHeader, reprint: boolean): Sl
   ...[
     h.branch !== h.business && h.branch,
     h.address,
-    h.tin && `VAT REG TIN: ${h.tin}`,
-    h.min && `MIN: ${h.min}`,
-    h.serialNumber && `S/N: ${h.serialNumber}`,
-    h.ptuNumber && `PTU No.: ${h.ptuNumber}`,
-    h.ptuNumber && h.ptuIssuedOn && `PTU issued: ${formatBusinessDate(h.ptuIssuedOn)}`,
+    ...(h.birAccredited
+      ? [
+          h.tin && `VAT REG TIN: ${h.tin}`,
+          h.min && `MIN: ${h.min}`,
+          h.serialNumber && `S/N: ${h.serialNumber}`,
+          h.ptuNumber && `PTU No.: ${h.ptuNumber}`,
+          h.ptuNumber && h.ptuIssuedOn && `PTU issued: ${formatBusinessDate(h.ptuIssuedOn)}`,
+        ]
+      : []),
   ].flatMap((line) => (line ? [center(line)] : [])),
   rule,
   title('RETURN SLIP'),
-  center('This is not an invoice'),
+  ...(h.birAccredited ? [center('This is not an invoice')] : []),
   ...(r.returnNumber ? [row('Return No.', r.returnNumber, true)] : []),
   row('Type', KIND_NAMES[r.kind]),
   ...optional('Original invoice', r.saleNumber),

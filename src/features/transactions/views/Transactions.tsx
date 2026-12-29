@@ -283,9 +283,8 @@ const Transactions: React.FC = () => {
                   sale={selectedTx}
                   reasonCodes={vm.refundReasons}
                   onSubmit={async (draft) => {
-                    const returned = await vm.refundSale(selectedTx, draft);
+                    await vm.refundSale(selectedTx, draft);
                     setSelectedTxId(null);
-                    if (returned) setSlip({ refund: returned, reprint: false });
                     setActiveTab('refunds');
                   }}
                 />

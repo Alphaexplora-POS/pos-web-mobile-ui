@@ -26,6 +26,7 @@ export const useReturnSlipHeader = ({ branchId, terminalId }: Refund) => {
           serialNumber: terminal?.serialNumber ?? null,
           ptuNumber: terminal?.ptuNumber ?? null,
           ptuIssuedOn: terminal?.ptuIssuedOn ?? null,
+          birAccredited: settings.data.birAccredited,
         }
       : null;
 

@@ -9,6 +9,7 @@ export interface Business {
   id: string;
   name: string;
   businessType: string;
+  birAccredited: boolean;
   status: BusinessStatus;
   owner: { id: string; name: string; email: string } | null;
   _count?: { branches: number };
@@ -58,11 +59,15 @@ export const changeBusinessType = async (id: string, businessType: BusinessType)
   await apiRequest<unknown>(`/identity/tenants/${id}`, { method: 'PATCH', body: JSON.stringify({ businessType }) });
 };
 
+export const setBirAccreditation = async (id: string, birAccredited: boolean): Promise<void> => {
+  await apiRequest<unknown>(`/identity/tenants/${id}`, { method: 'PATCH', body: JSON.stringify({ birAccredited }) });
+};
+
 export const fetchActivityPage = async (page: number, limit: number): Promise<ServerPage<ActivityEntry>> =>
   toServerPage<ActivityEntry>(await apiRequest<unknown>(`/identity/tenants/activity?page=${page}&limit=${limit}`), 'items');
 
-const change = (value: unknown): { from: string; to: string } | null =>
-  value && typeof value === 'object' && 'from' in value && 'to' in value ? (value as { from: string; to: string }) : null;
+const change = <T = string,>(value: unknown): { from: T; to: T } | null =>
+  value && typeof value === 'object' && 'from' in value && 'to' in value ? (value as { from: T; to: T }) : null;
 
 /** One log row in plain words. */
 export const describeActivity = ({ action, metadata }: ActivityEntry): string => {
@@ -81,6 +86,8 @@ export const describeActivity = ({ action, metadata }: ActivityEntry): string =>
     case 'tenant.reactivated':
       return metadata?.wasClosed ? 'Opened the closed business again' : 'Reactivated the business';
     case 'tenant.updated': {
+      const bir = change<boolean>(metadata?.birAccredited);
+      if (bir) return `Turned ${bir.to ? 'on' : 'off'} BIR accreditation`;
       const type = change(metadata?.businessType);
       const name = change(metadata?.name);
       const parts = [

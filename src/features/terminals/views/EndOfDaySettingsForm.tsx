@@ -40,6 +40,7 @@ const EndOfDaySettingsForm: React.FC<EndOfDaySettingsFormProps> = ({ settings, i
   const [closesAt, setClosesAt] = useState(settings.closesAt ?? '');
   const [tabletInventory, setTabletInventory] = useState(settings.tabletInventory);
   const [hideTotals, setHideTotals] = useState(settings.hideCashierTotals);
+  const [splitPayment, setSplitPayment] = useState(settings.splitPayment);
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -54,6 +55,7 @@ const EndOfDaySettingsForm: React.FC<EndOfDaySettingsFormProps> = ({ settings, i
       ...(hoursChanged ? { opensAt: opensAt || null, closesAt: closesAt || null } : {}),
       ...(tabletInventory !== settings.tabletInventory ? { tabletInventory } : {}),
       ...(hideTotals !== settings.hideCashierTotals ? { hideCashierTotals: hideTotals } : {}),
+      ...(splitPayment !== settings.splitPayment ? { splitPayment } : {}),
     };
     if (Object.keys(patch).length === 0) return onClose();
     setSubmitting(true);
@@ -140,7 +142,14 @@ const EndOfDaySettingsForm: React.FC<EndOfDaySettingsFormProps> = ({ settings, i
           disabled={!isOwner}
           onChange={setHideTotals}
         />
-        {!isOwner && <p className="text-xs text-ink-muted">Only the owner can change these two.</p>}
+        <Switch
+          label="Split payment"
+          hint="Cashiers can take one sale with several methods, for example part cash and part GCash. When off, each sale is paid with one method."
+          checked={splitPayment}
+          disabled={!isOwner}
+          onChange={setSplitPayment}
+        />
+        {!isOwner && <p className="text-xs text-ink-muted">Only the owner can change these.</p>}
       </fieldset>
       <div className="flex justify-end gap-3 pt-2">
         <button type="button" onClick={onClose} className="px-4 py-2 rounded-md border border-line text-ink-secondary hover:bg-canvas">

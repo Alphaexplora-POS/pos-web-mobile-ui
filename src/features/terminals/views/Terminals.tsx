@@ -42,13 +42,13 @@ const numbersWarning = (series: BranchSeries | null, rows: TerminalRow[]): strin
   return null;
 };
 
-const InvoiceDetailsView: React.FC<{ details: InvoiceDetails }> = ({ details: d }) => (
+const InvoiceDetailsView: React.FC<{ details: InvoiceDetails; birAccredited: boolean }> = ({ details: d, birAccredited }) => (
   <dl className="space-y-3 text-sm">
     {[
       ['Registered name', d.registeredName],
-      ['TIN with branch code', d.tin],
+      ...(birAccredited ? [['TIN with branch code', d.tin]] : []),
       ['Registered address', d.registeredAddress],
-      ['Lines at the bottom', d.footer],
+      ...(birAccredited ? [['Lines at the bottom', d.footer]] : []),
     ].map(([label, value]) => (
       <div key={label}>
         <dt className="text-ink-muted">{label}</dt>
@@ -68,10 +68,11 @@ const Terminals: React.FC = () => {
   const noBranch = vm.branchId === '';
   const warning = vm.invoice && numbersWarning(vm.invoice.series, vm.rows);
   const details = vm.invoice?.details;
-  const detailsMissing = !details?.registeredName || !details.tin || !details.registeredAddress;
+  const birAccredited = vm.invoice?.birAccredited !== false;
+  const detailsMissing = !details?.registeredName || !details.registeredAddress || (birAccredited && !details.tin);
   const slipHeader = (row: TerminalRow) => ({
     business: vm.businessName, branch: vm.branchName, terminal: row.terminal.name, min: row.terminal.min,
-    ptuNumber: row.terminal.ptuNumber, ptuIssuedOn: row.terminal.ptuIssuedOn,
+    ptuNumber: row.terminal.ptuNumber, ptuIssuedOn: row.terminal.ptuIssuedOn, birAccredited,
   });
 
   return (
@@ -110,6 +111,9 @@ const Terminals: React.FC = () => {
             </span>
             <span>
               Totals for cashiers: <span className="font-medium text-ink-primary">{endOfDay.hideCashierTotals ? 'hidden' : 'shown'}</span>
+            </span>
+            <span>
+              Split payment: <span className="font-medium text-ink-primary">{endOfDay.splitPayment ? 'on' : 'off'}</span>
             </span>
             {vm.isTenantWide && <RowButton onClick={() => setDialog({ kind: 'settings' })}>Change</RowButton>}
           </div>
@@ -179,13 +183,14 @@ const Terminals: React.FC = () => {
         <Modal title={dialog.row.terminal.name} onClose={close}>
           <TerminalActions
             row={latest(dialog.row)}
+            birAccredited={birAccredited}
             onPick={(kind) => setDialog({ kind, row: latest(dialog.row) })}
           />
         </Modal>
       )}
       {dialog?.kind === 'invoiceDetails' && vm.invoice && (
         <Modal title={`Invoice details: ${vm.branchName}`} onClose={close} size="sm">
-          <InvoiceDetailsView details={vm.invoice.details} />
+          <InvoiceDetailsView details={vm.invoice.details} birAccredited={birAccredited} />
         </Modal>
       )}
       {dialog?.kind === 'changes' && (

@@ -9,6 +9,8 @@ export interface SlipHeader {
   min: string | null;
   ptuNumber: string | null;
   ptuIssuedOn: string | null;
+  /** False: no MIN and no permit. */
+  birAccredited: boolean;
 }
 
 type AnyReading = ShiftReading | ZReading | DayView['totals'];
@@ -24,9 +26,13 @@ export const head = (h: SlipHeader, name: string, reprint: boolean): SlipLine[] 
   ...[
     h.branch,
     h.terminal,
-    h.min && `MIN: ${h.min}`,
-    h.ptuNumber && `PTU No.: ${h.ptuNumber}`,
-    h.ptuNumber && h.ptuIssuedOn && `PTU issued: ${formatBusinessDate(h.ptuIssuedOn)}`,
+    ...(h.birAccredited
+      ? [
+          h.min && `MIN: ${h.min}`,
+          h.ptuNumber && `PTU No.: ${h.ptuNumber}`,
+          h.ptuNumber && h.ptuIssuedOn && `PTU issued: ${formatBusinessDate(h.ptuIssuedOn)}`,
+        ]
+      : []),
   ].flatMap((line) => (line ? [center(line)] : [])),
   rule,
   title(name),

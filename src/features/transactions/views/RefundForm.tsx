@@ -9,11 +9,6 @@ import { refundStatus } from './refundStatus';
 const stepButton =
   'h-9 w-9 rounded-md border border-line text-lg leading-none text-ink-primary hover:bg-canvas disabled:opacity-40';
 
-const KINDS = [
-  { value: 'refund', label: 'Refund', hint: 'The customer gets the money back.' },
-  { value: 'return_only', label: 'Return only', hint: 'The items come back and no money is given.' },
-] as const;
-
 const RefundForm: React.FC<{
   sale: Transaction;
   reasonCodes: { id: string; name: string }[];
@@ -22,7 +17,6 @@ const RefundForm: React.FC<{
   // returned medicine is not sold again unless someone chooses to
   const { isPharmacy } = useRole();
   const form = useRefundForm(sale, onSubmit, !isPharmacy);
-  const isReturn = form.kind === 'return_only';
 
   return (
     <form
@@ -34,7 +28,7 @@ const RefundForm: React.FC<{
       className="mt-4 space-y-3 border-t border-line pt-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <h4 className="font-semibold text-ink-primary">Refund or return items</h4>
+        <h4 className="font-semibold text-ink-primary">Refund items</h4>
         {!form.loading && !form.loadError && !form.nothingLeft && (
           <button type="button" onClick={form.refundAll} className="text-sm font-medium text-brand hover:underline">
             Choose everything
@@ -59,19 +53,7 @@ const RefundForm: React.FC<{
         <p className="text-sm text-ink-muted">Everything on this sale is already returned or waiting.</p>
       ) : (
         <>
-          <fieldset className="grid gap-2 sm:grid-cols-2">
-            <legend className="sr-only">What to do</legend>
-            {KINDS.map((k) => (
-              <label key={k.value} className={`flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2.5 text-sm ${form.kind === k.value ? 'border-brand bg-brand-light' : 'border-line hover:bg-canvas'}`}>
-                <input type="radio" name="refund-kind" className="mt-0.5" checked={form.kind === k.value} onChange={() => form.setKind(k.value)} />
-                <span>
-                  <span className="block font-medium text-ink-primary">{k.label}</span>
-                  <span className="block text-xs text-ink-muted">{k.hint}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <p className="text-xs text-ink-muted">An exchange for other items is done on the tablet.</p>
+          <p className="text-xs text-ink-muted">The customer gets the money back. An exchange for other items is done on the tablet.</p>
 
           <ul className="divide-y divide-line rounded-md border border-line">
             {form.lines.map((l) => (
@@ -95,7 +77,7 @@ const RefundForm: React.FC<{
                   <button type="button" className={stepButton} disabled={l.quantity >= l.left} aria-label={`One more ${l.item.productName}`}
                     onClick={() => form.setQuantity(l.id, l.quantity + 1)}>+</button>
                 </div>
-                {!isReturn && <span className="w-24 text-right text-sm tabular-nums text-ink-primary">{formatAmount(l.amount)}</span>}
+                <span className="w-24 text-right text-sm tabular-nums text-ink-primary">{formatAmount(l.amount)}</span>
               </li>
             ))}
           </ul>
@@ -122,10 +104,10 @@ const RefundForm: React.FC<{
 
           {form.error && <p role="alert" className="text-sm text-error">{form.error}</p>}
           <LoadingButton loading={form.submitting} loadingLabel="Saving…" disabled={!form.anyChosen || !form.reasonId}>
-            {isReturn ? 'Complete return' : form.total > 0 ? `Approve refund of ${formatAmount(form.total)}` : 'Approve refund'}
+            {form.total > 0 ? `Approve refund of ${formatAmount(form.total)}` : 'Approve refund'}
           </LoadingButton>
           <p className="text-xs text-ink-muted">
-            {isReturn ? 'This completes the return. The sale and its total stay as they are.' : 'This approves the refund. The customer is paid in the next step.'}
+            This approves the refund. The customer is paid in the next step.
           </p>
         </>
       )}

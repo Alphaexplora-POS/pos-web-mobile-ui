@@ -17,7 +17,7 @@ export interface Terminal {
   isPaired: boolean;
   pairedAt: string | null;
   pairedByName: string | null;
-  /** The terminal's own series; null when it uses the branch's. */
+  /** Only a few older terminals have their own series; null when it uses the branch's. */
   orSeries: string | null;
   orRangeStart: number | null;
   orRangeEnd: number | null;
@@ -72,6 +72,8 @@ export interface InvoiceSettings {
   branchId: string;
   series: BranchSeries | null;
   details: InvoiceDetails;
+  /** False: this business prints sales slips without BIR details instead of invoices. Steward support decides. */
+  birAccredited: boolean;
 }
 
 /** At or below this many numbers left the series is flagged so a new range can be registered in time. */

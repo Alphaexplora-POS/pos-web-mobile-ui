@@ -176,9 +176,11 @@ export interface EndOfDaySettings {
   tabletInventory: boolean;
   /** On: cashiers do not see sales totals or expected cash on the tablet. */
   hideCashierTotals: boolean;
+  /** Off: a sale is paid with one method on the tablet. */
+  splitPayment: boolean;
 }
 
-/** Only an owner may send the last two. */
+/** Only an owner may send the last three. */
 export type EndOfDayPatch = Partial<
-  Pick<EndOfDaySettings, 'dayCutoff' | 'cashVarianceLimit' | 'opensAt' | 'closesAt' | 'tabletInventory' | 'hideCashierTotals'>
+  Pick<EndOfDaySettings, 'dayCutoff' | 'cashVarianceLimit' | 'opensAt' | 'closesAt' | 'tabletInventory' | 'hideCashierTotals' | 'splitPayment'>
 >;

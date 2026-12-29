@@ -31,7 +31,7 @@ const TerminalCard: React.FC<TerminalCardProps> = ({ row: { terminal: t, status:
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h3 className="break-words text-lg font-semibold text-ink-primary">{t.name}</h3>
-        <p className="font-mono text-xs text-ink-muted">MIN {t.min ?? 'not set'}</p>
+        {invoice?.birAccredited !== false && <p className="font-mono text-xs text-ink-muted">MIN {t.min ?? 'not set'}</p>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {!t.isActive && <StatusBadge tone="bad">Deactivated</StatusBadge>}

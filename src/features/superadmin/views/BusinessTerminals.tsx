@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ConfirmModal from '../../../shared/components/ConfirmModal';
 import ErrorState from '../../../shared/components/ErrorState';
 import Modal from '../../../shared/components/Modal';
 import Select from '../../../shared/components/Select';
@@ -17,8 +18,8 @@ import PairTabletDialog from './PairTabletDialog';
 import { ActionButton, OWNER_SEES_REASON, ReasonModal, StatusPill } from './parts';
 import TerminalForm from './TerminalForm';
 
-type TerminalAction = 'edit' | 'pair' | 'unpair' | 'series' | 'useBranch' | 'toggle' | 'changes';
-type Dialog = { kind: 'register' | 'branchSeries' | 'invoiceDetails' } | { kind: TerminalAction; terminal: Terminal };
+type TerminalAction = 'edit' | 'pair' | 'unpair' | 'useBranch' | 'toggle' | 'changes';
+type Dialog = { kind: 'register' | 'branchSeries' | 'invoiceDetails' | 'bir' } | { kind: TerminalAction; terminal: Terminal };
 
 const useBranchMessage = (t: Terminal, branch: BusinessBranch): string =>
   branch.series
@@ -32,7 +33,14 @@ const Detail: React.FC<{ label: string; children: React.ReactNode }> = ({ label,
   </div>
 );
 
-const TerminalItem: React.FC<{ terminal: Terminal; branch: BusinessBranch; onPick: (action: TerminalAction) => void }> = ({ terminal: t, branch, onPick }) => (
+interface TerminalItemProps {
+  terminal: Terminal;
+  branch: BusinessBranch;
+  birAccredited: boolean;
+  onPick: (action: TerminalAction) => void;
+}
+
+const TerminalItem: React.FC<TerminalItemProps> = ({ terminal: t, branch, birAccredited, onPick }) => (
   <li className="flex flex-col rounded-lg border border-line bg-white p-5 text-sm">
     <div className="flex items-start justify-between gap-3">
       <h3 className="min-w-0 break-words text-lg font-semibold text-ink-primary">{t.name}</h3>
@@ -42,12 +50,16 @@ const TerminalItem: React.FC<{ terminal: Terminal; branch: BusinessBranch; onPic
       </div>
     </div>
     <dl className="mb-4 mt-4 space-y-2 border-t border-line pt-4">
-      <Detail label="MIN">{t.min ?? 'Not set'}</Detail>
-      <Detail label="Permit to Use">
-        {t.ptuNumber ?? 'Not set'}
-        {t.ptuNumber && t.ptuIssuedOn && <span className="text-ink-muted">, issued {formatBusinessDate(t.ptuIssuedOn)}</span>}
-      </Detail>
-      <Detail label="Serial no.">{t.serialNumber ?? 'Not set'}</Detail>
+      {birAccredited && (
+        <>
+          <Detail label="MIN">{t.min ?? 'Not set'}</Detail>
+          <Detail label="Permit to Use">
+            {t.ptuNumber ?? 'Not set'}
+            {t.ptuNumber && t.ptuIssuedOn && <span className="text-ink-muted">, issued {formatBusinessDate(t.ptuIssuedOn)}</span>}
+          </Detail>
+          <Detail label="Serial no.">{t.serialNumber ?? 'Not set'}</Detail>
+        </>
+      )}
       {t.isPaired && (
         <Detail label="Paired">
           {formatManilaTime(t.pairedAt)}
@@ -55,7 +67,7 @@ const TerminalItem: React.FC<{ terminal: Terminal; branch: BusinessBranch; onPic
         </Detail>
       )}
       <Detail label="Invoices">
-        <SeriesStatus terminal={t} invoice={branch} />
+        <SeriesStatus terminal={t} invoice={{ ...branch, birAccredited }} />
       </Detail>
     </dl>
     <div className="mt-auto flex flex-wrap gap-2">
@@ -66,7 +78,6 @@ const TerminalItem: React.FC<{ terminal: Terminal; branch: BusinessBranch; onPic
           Unpair
         </ActionButton>
       )}
-      <ActionButton onClick={() => onPick('series')}>{t.orSeries ? 'Renew own series' : 'Set own series'}</ActionButton>
       {t.orSeries && <ActionButton onClick={() => onPick('useBranch')}>Use branch series</ActionButton>}
       <ActionButton onClick={() => onPick('changes')}>Changes</ActionButton>
       <ActionButton variant={t.isActive ? 'danger' : 'neutral'} onClick={() => onPick('toggle')}>
@@ -76,9 +87,16 @@ const TerminalItem: React.FC<{ terminal: Terminal; branch: BusinessBranch; onPic
   </li>
 );
 
-const BranchInvoices: React.FC<{ branch: BusinessBranch; onSeries: () => void; onDetails: () => void }> = ({ branch, onSeries, onDetails }) => {
+interface BranchInvoicesProps {
+  branch: BusinessBranch;
+  birAccredited: boolean;
+  onSeries: () => void;
+  onDetails: () => void;
+}
+
+const BranchInvoices: React.FC<BranchInvoicesProps> = ({ branch, birAccredited, onSeries, onDetails }) => {
   const { series, details: d } = branch;
-  const complete = d.registeredName && d.tin && d.registeredAddress;
+  const complete = d.registeredName && d.registeredAddress && (d.tin || !birAccredited);
   return (
     <div className="grid gap-4 rounded-lg border border-line bg-white p-5 text-sm sm:grid-cols-2">
       <div className="space-y-2">
@@ -97,7 +115,7 @@ const BranchInvoices: React.FC<{ branch: BusinessBranch; onSeries: () => void; o
         <h3 className="flex items-center gap-2 font-semibold text-ink-primary">
           Invoice details {!complete && <StatusPill tone="wait">Incomplete</StatusPill>}
         </h3>
-        <p className="whitespace-pre-line text-ink-secondary">{[d.registeredName, d.tin, d.registeredAddress].filter(Boolean).join('\n') || 'Not set'}</p>
+        <p className="whitespace-pre-line text-ink-secondary">{[d.registeredName, birAccredited && d.tin, d.registeredAddress].filter(Boolean).join('\n') || 'Not set'}</p>
         <ActionButton onClick={onDetails}>Edit invoice details</ActionButton>
       </div>
     </div>
@@ -108,6 +126,7 @@ const BranchInvoices: React.FC<{ branch: BusinessBranch; onSeries: () => void; o
 const BusinessTerminals: React.FC<{ tenantId: string; onBack: () => void }> = ({ tenantId, onBack }) => {
   const vm = useBusinessTerminals(tenantId);
   const { business, branch } = vm;
+  const birAccredited = business?.birAccredited !== false;
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => {
     setDialog(null);
@@ -127,11 +146,26 @@ const BusinessTerminals: React.FC<{ tenantId: string; onBack: () => void }> = ({
           ← All businesses
         </button>
         {business && (
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-semibold text-ink-primary">{business.name}</h2>
-            <span className="text-sm text-ink-muted">{businessTypeLabel(business.businessType)}</span>
-            {!business.isActive && <StatusPill tone="bad">{business.isClosed ? 'Closed by owner' : 'Suspended'}</StatusPill>}
-          </div>
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-xl font-semibold text-ink-primary">{business.name}</h2>
+              <span className="text-sm text-ink-muted">{businessTypeLabel(business.businessType)}</span>
+              {!business.isActive && <StatusPill tone="bad">{business.isClosed ? 'Closed by owner' : 'Suspended'}</StatusPill>}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
+              <div>
+                <p className="flex items-center gap-2 font-semibold text-ink-primary">
+                  BIR accreditation <StatusPill tone={birAccredited ? 'good' : 'off'}>{birAccredited ? 'On' : 'Off'}</StatusPill>
+                </p>
+                <p className="mt-1 text-ink-muted">
+                  {birAccredited
+                    ? 'Its tablets print invoices with the TIN, MIN and Permit to Use.'
+                    : 'Its tablets print sales slips without the TIN, MIN and Permit to Use.'}
+                </p>
+              </div>
+              <ActionButton onClick={() => setDialog({ kind: 'bir' })}>{birAccredited ? 'Turn off' : 'Turn on'}</ActionButton>
+            </div>
+          </>
         )}
       </div>
 
@@ -161,22 +195,37 @@ const BusinessTerminals: React.FC<{ tenantId: string; onBack: () => void }> = ({
               Register terminal
             </button>
           </div>
-          <BranchInvoices branch={branch} onSeries={() => setDialog({ kind: 'branchSeries' })} onDetails={() => setDialog({ kind: 'invoiceDetails' })} />
+          <BranchInvoices branch={branch} birAccredited={birAccredited} onSeries={() => setDialog({ kind: 'branchSeries' })} onDetails={() => setDialog({ kind: 'invoiceDetails' })} />
           {vm.terminals.length === 0 ? (
             <TableEmptyState message="No terminals yet. Register the first one for this branch." />
           ) : (
             <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {vm.terminals.map((t) => (
-                <TerminalItem key={t.id} terminal={t} branch={branch} onPick={(action) => pick(action, t)} />
+                <TerminalItem key={t.id} terminal={t} branch={branch} birAccredited={birAccredited} onPick={(action) => pick(action, t)} />
               ))}
             </ul>
           )}
         </>
       )}
 
+      {dialog?.kind === 'bir' && business && (
+        <ConfirmModal
+          title={birAccredited ? 'Turn off BIR accreditation' : 'Turn on BIR accreditation'}
+          message={
+            birAccredited
+              ? `The tablets of "${business.name}" will print sales slips instead of invoices, without the TIN, MIN, serial number, Permit to Use and the lines at the bottom. Sales still get their numbers from the branch series. What was entered stays saved. Online tablets follow within a minute.`
+              : `The tablets of "${business.name}" will print invoices again, with the TIN, MIN, serial number, Permit to Use and the lines at the bottom. Check first that these are filled in. Online tablets follow within a minute.`
+          }
+          confirmLabel={birAccredited ? 'Turn off' : 'Turn on'}
+          onConfirm={async () => {
+            if (await vm.setBir(!birAccredited)) close();
+          }}
+          onClose={close}
+        />
+      )}
       {dialog?.kind === 'register' && branch && (
         <Modal title={`Register terminal: ${branch.name}`} onClose={close} size="sm">
-          <TerminalForm onClose={close} onSubmit={vm.register} />
+          <TerminalForm birAccredited={birAccredited} onClose={close} onSubmit={vm.register} />
         </Modal>
       )}
       {dialog?.kind === 'branchSeries' && branch && (
@@ -186,11 +235,11 @@ const BusinessTerminals: React.FC<{ tenantId: string; onBack: () => void }> = ({
       )}
       {dialog?.kind === 'invoiceDetails' && branch && (
         <Modal title={`Invoice details: ${branch.name}`} onClose={close} size="sm">
-          <InvoiceDetailsForm details={branch.details} onClose={close} onSubmit={vm.saveInvoiceDetails} />
+          <InvoiceDetailsForm details={branch.details} birAccredited={birAccredited} onClose={close} onSubmit={vm.saveInvoiceDetails} />
         </Modal>
       )}
       {dialog && 'terminal' in dialog && branch && (
-        <TerminalDialog dialog={{ ...dialog, terminal: latest(dialog.terminal) }} branch={branch} tenantId={tenantId} vm={vm} onClose={close} />
+        <TerminalDialog dialog={{ ...dialog, terminal: latest(dialog.terminal) }} branch={branch} birAccredited={birAccredited} tenantId={tenantId} vm={vm} onClose={close} />
       )}
     </div>
   );
@@ -199,34 +248,24 @@ const BusinessTerminals: React.FC<{ tenantId: string; onBack: () => void }> = ({
 interface TerminalDialogProps {
   dialog: { kind: TerminalAction; terminal: Terminal };
   branch: BusinessBranch;
+  birAccredited: boolean;
   tenantId: string;
   vm: ReturnType<typeof useBusinessTerminals>;
   onClose: () => void;
 }
 
-const TerminalDialog: React.FC<TerminalDialogProps> = ({ dialog: { kind, terminal: t }, branch, tenantId, vm, onClose }) => {
+const TerminalDialog: React.FC<TerminalDialogProps> = ({ dialog: { kind, terminal: t }, branch, birAccredited, tenantId, vm, onClose }) => {
   switch (kind) {
     case 'edit':
       return (
         <Modal title={`Edit ${t.name}`} onClose={onClose} size="sm">
-          <TerminalForm initial={t} onClose={onClose} onSubmit={(input) => vm.update(t.id, input)} />
+          <TerminalForm initial={t} birAccredited={birAccredited} onClose={onClose} onSubmit={(input) => vm.update(t.id, input)} />
         </Modal>
       );
     case 'pair':
       return (
         <Modal title={`Pair tablet: ${t.name}`} onClose={onClose} size="sm">
           <PairTabletDialog terminal={t} onRequestCode={(reason) => vm.requestPairingCode(t.id, reason)} onClose={onClose} />
-        </Modal>
-      );
-    case 'series':
-      return (
-        <Modal title={`Own invoice series: ${t.name}`} onClose={onClose} size="sm">
-          <OrSeriesForm
-            current={t.orSeries ? { series: t.orSeries, nextNumber: t.orNextNumber, rangeEnd: t.orRangeEnd, remaining: t.orRemaining } : null}
-            hint="Only for a terminal that must count by itself. Without its own series it shares the branch's, which is what most stores need."
-            onClose={onClose}
-            onSubmit={(input) => vm.saveSeries(t.id, input)}
-          />
         </Modal>
       );
     case 'changes':

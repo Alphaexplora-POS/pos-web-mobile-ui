@@ -61,6 +61,7 @@ export interface Transaction {
 export type RefundStatus = 'pending_approval' | 'approved' | 'denied' | 'completed';
 
 /** Money back, other items instead, or the items come back without money. */
+/** return_only: the items came back without money. No new ones are made. */
 export type RefundKind = 'refund' | 'exchange' | 'return_only';
 
 export interface RefundItem {
@@ -103,11 +104,9 @@ export interface Refund {
   items: RefundItem[];
 }
 
-/** The server works out every amount from the original sale. */
+/** The server works out every amount from the original sale. An exchange is only done on the tablet. */
 export interface RefundDraft {
   clientId: string;
-  /** An exchange is only done on the tablet. */
-  kind: Exclude<RefundKind, 'exchange'>;
   refundType: 'full' | 'partial';
   reasonId: string;
   notes?: string;

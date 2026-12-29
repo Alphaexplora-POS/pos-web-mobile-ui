@@ -9,7 +9,6 @@ import {
   registerTerminal,
   saveBranchSeries,
   saveInvoiceDetails,
-  saveTerminalSeries,
   switchToBranchSeries,
   unpairTerminal,
   updateTerminal,
@@ -18,6 +17,7 @@ import {
   type PairingCode,
   type TerminalInput,
 } from '../models/terminalAdminApi';
+import { setBirAccreditation } from '../models/businessesApi';
 import { BUSINESS_KEY, useSuperAdminAction } from './useSuperAdminAction';
 
 /** One business and its terminals, for the super admin who sets them up. */
@@ -70,9 +70,9 @@ export const useBusinessTerminals = (tenantId: string) => {
     setActive: (id: string, isActive: boolean, reason: string) =>
       change(() => updateTerminal(tenantId, id, { isActive, reason }), isActive ? 'Terminal activated' : 'Terminal deactivated'),
     unpair: (id: string, reason: string) => change(() => unpairTerminal(tenantId, id, reason), 'Tablet unpaired'),
-    saveSeries: (id: string, input: OrSeriesInput) => change(() => saveTerminalSeries(tenantId, id, input), 'Invoice series saved for this terminal'),
     useBranchSeries: (id: string, reason: string) => change(() => switchToBranchSeries(tenantId, id, reason), 'This terminal now uses the branch series'),
     saveBranchSeries: (input: OrSeriesInput) => change(() => saveBranchSeries(tenantId, branchId, input), 'Invoice series saved for the branch'),
+    setBir: (on: boolean) => change(() => setBirAccreditation(tenantId, on), on ? 'BIR accreditation is on' : 'BIR accreditation is off'),
     saveInvoiceDetails: (input: InvoiceDetailsInput) => change(() => saveInvoiceDetails(tenantId, branchId, input), 'Invoice details saved'),
   };
 };

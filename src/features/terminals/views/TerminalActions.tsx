@@ -6,6 +6,8 @@ export type TerminalAction = 'day' | 'history' | 'changes' | 'force';
 
 interface TerminalActionsProps {
   row: TerminalRow;
+  /** Without it there is no MIN and no permit to show. */
+  birAccredited: boolean;
   onPick: (action: TerminalAction) => void;
 }
 
@@ -22,7 +24,7 @@ const TONE = {
   plain: { box: 'border-line hover:border-brand hover:bg-canvas', label: 'text-ink-primary', hint: 'text-ink-muted' },
 };
 
-const TerminalActions: React.FC<TerminalActionsProps> = ({ row: { terminal: t, status: s }, onPick }) => {
+const TerminalActions: React.FC<TerminalActionsProps> = ({ row: { terminal: t, status: s }, birAccredited, onPick }) => {
   const shiftOpen = s?.status === 'open' && Boolean(s.sessionId);
   const items: (Item | false)[] = [
     Boolean(s?.day?.businessDate) && {
@@ -37,14 +39,18 @@ const TerminalActions: React.FC<TerminalActionsProps> = ({ row: { terminal: t, s
   return (
     <div className="space-y-5">
       <div className="text-sm text-ink-secondary">
-        <p>
-          MIN <span className="font-mono">{t.min ?? 'not set'}</span>
-          {t.serialNumber && <>, serial number <span className="font-mono">{t.serialNumber}</span></>}
-        </p>
-        <p>
-          Permit to Use <span className="font-mono">{t.ptuNumber ?? 'not set'}</span>
-          {t.ptuNumber && t.ptuIssuedOn && `, issued ${formatBusinessDate(t.ptuIssuedOn)}`}
-        </p>
+        {birAccredited && (
+          <>
+            <p>
+              MIN <span className="font-mono">{t.min ?? 'not set'}</span>
+              {t.serialNumber && <>, serial number <span className="font-mono">{t.serialNumber}</span></>}
+            </p>
+            <p>
+              Permit to Use <span className="font-mono">{t.ptuNumber ?? 'not set'}</span>
+              {t.ptuNumber && t.ptuIssuedOn && `, issued ${formatBusinessDate(t.ptuIssuedOn)}`}
+            </p>
+          </>
+        )}
         <p>
           {t.isPaired
             ? `Tablet paired ${formatManilaTime(t.pairedAt)}${t.pairedByName ? ` by ${t.pairedByName}` : ''}`

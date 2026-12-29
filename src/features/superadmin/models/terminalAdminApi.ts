@@ -9,11 +9,12 @@ export interface WithReason {
 /** An empty text clears an optional detail. */
 export interface TerminalInput extends WithReason {
   name: string;
-  min: string;
-  ptuNumber: string;
+  /** The BIR details are left out for a business without BIR accreditation. */
+  min?: string;
+  ptuNumber?: string;
   /** "YYYY-MM-DD", or null for none. */
-  ptuIssuedOn: string | null;
-  serialNumber: string;
+  ptuIssuedOn?: string | null;
+  serialNumber?: string;
 }
 
 export interface OrSeriesInput extends WithReason {
@@ -24,7 +25,8 @@ export interface OrSeriesInput extends WithReason {
   nextNumber?: number;
 }
 
-export type InvoiceDetailsInput = WithReason & { [K in keyof InvoiceDetails]: string };
+/** What is left out stays as it is. */
+export type InvoiceDetailsInput = WithReason & { [K in keyof InvoiceDetails]?: string };
 
 /** One-time code typed on the tablet. The server keeps only a hash, so it cannot be shown again. */
 export interface PairingCode {
@@ -34,7 +36,7 @@ export interface PairingCode {
 }
 
 /** A branch with what the super admin manages of it. */
-export interface BusinessBranch extends InvoiceSettings {
+export interface BusinessBranch extends Omit<InvoiceSettings, 'birAccredited'> {
   name: string;
   isActive: boolean;
 }
@@ -45,6 +47,8 @@ export interface BusinessDetail {
   businessType: string;
   isActive: boolean;
   isClosed: boolean;
+  /** Off: its slips are no invoices and leave out every BIR detail. */
+  birAccredited: boolean;
   branches: BusinessBranch[];
 }
 
@@ -67,6 +71,7 @@ interface RawBusiness {
   name: string;
   businessType: string;
   isActive: boolean;
+  birAccredited: boolean;
   deletedAt: string | null;
   branches?: RawBranch[];
 }
@@ -90,6 +95,7 @@ export const fetchBusinessDetail = async (tenantId: string): Promise<BusinessDet
     businessType: raw.businessType,
     isActive: raw.isActive,
     isClosed: Boolean(raw.deletedAt),
+    birAccredited: raw.birAccredited,
     branches: (raw.branches ?? []).map(toBranch).sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name)),
   };
 };
@@ -112,10 +118,7 @@ export const createPairingCode = (tenantId: string, id: string, reason: string) 
 /** Signs the tablet out for good; it needs a new code to be used again. */
 export const unpairTerminal = (tenantId: string, id: string, reason: string) => send<Terminal>(tenantId, `terminals/${id}/unpair`, 'POST', { reason });
 
-export const saveTerminalSeries = (tenantId: string, id: string, input: OrSeriesInput) =>
-  send<Terminal>(tenantId, `terminals/${id}/or-series`, 'PUT', input);
-
-/** Gives up a terminal's own series. A branch without one takes over what is left of it. */
+/** Only for older terminals: gives up a terminal's own series. A branch without one takes over what is left of it. */
 export const switchToBranchSeries = (tenantId: string, id: string, reason: string) =>
   send<Terminal>(tenantId, `terminals/${id}/use-branch`, 'POST', { reason });
 
