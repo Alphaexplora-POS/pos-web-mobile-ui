@@ -1,7 +1,5 @@
 import type { StockLevel, VariantBranchStock } from './inventoryTypes';
 
-/** Up to this many branches each get their own column. With more, the branches are in a list under the variant. */
-export const MAX_BRANCH_COLUMNS = 4;
 /** The most branches to compare side by side. */
 export const MAX_COMPARED = 5;
 

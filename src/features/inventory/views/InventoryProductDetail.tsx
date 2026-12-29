@@ -6,7 +6,7 @@ import { SkeletonTable } from '../../../shared/components/Skeletons';
 import VariantThumb from '../../products/views/VariantThumb';
 import { fetchProductVariantStock } from '../models/inventoryApi';
 import Select from '../../../shared/components/Select';
-import { MAX_BRANCH_COLUMNS, MAX_COMPARED } from '../models/branchStock';
+import { MAX_COMPARED } from '../models/branchStock';
 import { BranchSummary, stockClass } from './stockLevel';
 import BranchStockList, { type BranchFilter } from './BranchStockList';
 
@@ -14,7 +14,7 @@ interface InventoryProductDetailProps {
   productId: string;
   /** Selected branch filter; null = all branches. */
   branchId: string | null;
-  /** Branches shown side by side when there are too many for a column each. */
+  /** Branches shown side by side, each in its own column. */
   compared: string[];
   onCompare: (branchIds: string[]) => void;
   reloadKey: number;
@@ -45,9 +45,9 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
 
   const product = data?.products[0];
   const branches = data?.branches ?? [];
-  const perBranch = branches.length > 1;
-  const listed = branches.length > MAX_BRANCH_COLUMNS;
-  const columns = !perBranch ? [] : listed ? branches.filter((b) => compared.includes(b.id)) : branches;
+  /** Each variant lists its branches; not needed when only one branch is shown. */
+  const listed = branches.length > 1;
+  const columns = listed ? branches.filter((b) => compared.includes(b.id)) : [];
   const showSummary = listed && columns.length === 0;
   const columnCount = 6 + columns.length + (showSummary ? 1 : 0);
   const variants = product?.variants ?? [];
@@ -86,7 +86,7 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
                     <>
                       On hand{' '}
                       <span className={stockClass(total)}>{total}</span>
-                      {branchId ? '' : listed ? ` across ${branches.length} branches` : ' across all branches'}
+                      {listed ? ` across ${branches.length} branches` : ''}
                     </>
                   )}
                 </p>
@@ -126,7 +126,9 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
                   {b.name} <span aria-hidden="true">×</span>
                 </button>
               ))}
-              {columns.length < MAX_COMPARED ? (
+              {columns.length >= MAX_COMPARED ? (
+                <span className="text-xs text-ink-muted">{MAX_COMPARED} is the most you can compare.</span>
+              ) : columns.length < branches.length && (
                 <Select
                   value=""
                   onChange={(id) => onCompare([...columns.map((c) => c.id), id])}
@@ -134,8 +136,6 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
                   placeholder={columns.length ? 'Add another' : 'Choose a branch'}
                   className="w-52"
                 />
-              ) : (
-                <span className="text-xs text-ink-muted">{MAX_COMPARED} is the most you can compare.</span>
               )}
               {columns.length > 0 && (
                 <button type="button" className="px-2 py-1.5 text-sm text-ink-secondary hover:underline" onClick={() => onCompare([])}>Clear</button>
@@ -166,7 +166,7 @@ export default function InventoryProductDetail({ productId, branchId, compared, 
                     {columns.map((b) => (
                       <th key={b.id} className="px-2 py-3 text-right font-semibold text-ink-muted">{b.name}</th>
                     ))}
-                    <th className="px-2 py-3 text-right font-semibold text-ink-muted">{perBranch ? 'Total' : 'On Hand'}</th>
+                    <th className="px-2 py-3 text-right font-semibold text-ink-muted">{listed ? 'Total' : 'On Hand'}</th>
                     {showSummary && <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Branches</th>}
                     <th className="py-3 pl-4 text-left font-semibold text-ink-muted">Status</th>
                     <th className="py-3 pr-4 text-left font-semibold text-ink-muted">Actions</th>
