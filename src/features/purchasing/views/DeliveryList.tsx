@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import LoadingButton from '../../../shared/components/LoadingButton';
+import { formatExpiry } from '../../../shared/utils/formatExpiry';
 import { notifyError } from '../../../shared/utils/notify';
 import { fetchDeliveryPaperUrl } from '../models/purchaseOrdersApi';
 import type { DeliveryPapers, DeliveryReceipt, PurchaseOrderDetail } from '../models/purchaseOrderTypes';
@@ -87,7 +88,8 @@ const DeliveryList: React.FC<{ order: PurchaseOrderDetail; onAddPapers: AddPaper
                 <p className="text-xs text-ink-muted">
                   {r.items.map((i) => {
                     const item = itemById.get(i.itemId);
-                    return `${i.receivedQty}${item && item.packSize > 1 ? ` ${item.packName ?? 'pack'}` : ''} × ${item?.productSku ?? 'item'}`;
+                    const dates = i.batches?.map((b) => `${b.qty} expires ${formatExpiry(b.expiryDate)}${b.batchNumber ? `, batch ${b.batchNumber}` : ''}`);
+                    return `${i.receivedQty}${item && item.packSize > 1 ? ` ${item.packName ?? 'pack'}` : ''} × ${item?.productSku ?? 'item'}${dates ? ` (${dates.join('; ')})` : ''}`;
                   }).join(', ')}
                 </p>
               </div>

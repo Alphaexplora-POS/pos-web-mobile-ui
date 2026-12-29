@@ -1,3 +1,4 @@
+import { formatExpiry } from '../../../shared/utils/formatExpiry';
 import type {
   BatchCounts,
   BatchStatus,
@@ -73,9 +74,6 @@ interface RawAuditLog {
   referenceType?: string | null;
   referenceId?: string | null;
 }
-
-export const formatExpiry = (date: string): string =>
-  new Date(`${date}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 
 const batchText = (b: { batchNumber: string; expiryDate: string }): string =>
   [b.batchNumber, `expires ${formatExpiry(b.expiryDate)}`].filter(Boolean).join(', ');

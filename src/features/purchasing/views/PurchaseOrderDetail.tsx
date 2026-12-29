@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Spinner from '../../../shared/components/Spinner';
 import ErrorState from '../../../shared/components/ErrorState';
+import { useRole } from '../../../shared/hooks/useRole';
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
-import { OPEN_STATUSES, type DeliveryPapers, type PurchaseOrderDetail as Detail, type ReceiveInput, type ReceiveLine } from '../models/purchaseOrderTypes';
+import { OPEN_STATUSES, type DeliveryPapers, type PurchaseOrderDetail as Detail, type ReceiveInput } from '../models/purchaseOrderTypes';
+import { remainingOf, useDeliveryLines } from '../viewModels/useDeliveryLines';
 import { useDeliveryPapers } from '../viewModels/useDeliveryPapers';
 import DeliveryList from './DeliveryList';
 import DeliveryPapersFields from './DeliveryPapersFields';
+import ExpiryParts from './ExpiryParts';
 import StatusBadge from './StatusBadge';
 
 interface PurchaseOrderDetailProps {
@@ -22,9 +25,8 @@ interface PurchaseOrderDetailProps {
 }
 
 const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loading, error, branchName, onReceive, onAddPapers, onReload, onClose }) => {
-  // What arrives today, per item. Defaults to everything still outstanding.
-  const [arriving, setArriving] = useState<Record<string, string>>({});
-  const [batches, setBatches] = useState<Record<string, { batchNumber?: string; expiryDate?: string }>>({});
+  const { isPharmacy } = useRole();
+  const arriving = useDeliveryLines(order);
   const [submitting, setSubmitting] = useState(false);
   const [notConfirmed, setNotConfirmed] = useState(false);
   const papers = useDeliveryPapers(order?.id ?? '');
@@ -42,8 +44,6 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
     if (!order) return;
     // saved after all, although its answer never arrived
     if (order.receipts.some((r) => r.id === receiptId.current)) startNextDelivery();
-    setArriving(Object.fromEntries(order.items.map((i) => [i.id, String(Math.max(0, i.expectedQty - i.receivedQty))])));
-    setBatches({}); // the next delivery is another batch
   }, [order]);
 
   if (loading) return <div className="flex justify-center py-12"><Spinner /></div>;
@@ -53,20 +53,8 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
 
   const submit = async (skipFile = false) => {
     if (sending.current) return;
-    const lines: ReceiveLine[] = order.items.map((i) => ({
-      id: i.id,
-      receivedQty: Number(arriving[i.id] || 0),
-      ...(i.trackExpiry ? { batchNumber: batches[i.id]?.batchNumber?.trim() || undefined, expiryDate: batches[i.id]?.expiryDate || undefined } : {}),
-    }));
-    for (const [idx, line] of lines.entries()) {
-      const item = order.items[idx];
-      if (!Number.isInteger(line.receivedQty) || line.receivedQty < 0) return void toast.error('Quantities must be whole numbers');
-      if (line.receivedQty > item.expectedQty - item.receivedQty) {
-        return void toast.error(`${item.productSku}: only ${item.expectedQty - item.receivedQty} still expected`);
-      }
-      if (item.trackExpiry && line.receivedQty > 0 && !line.expiryDate) return void toast.error(`Enter the expiry date of ${item.productSku}`);
-    }
-    if (lines.every((l) => l.receivedQty === 0)) return void toast.error('Enter how much arrived for at least one item');
+    const delivery = arriving.collect();
+    if ('problem' in delivery) return void toast.error(delivery.problem);
     if (papers.fileError) return void toast.error(papers.fileError);
     sending.current = true;
     setSubmitting(true);
@@ -74,7 +62,7 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
     try {
       const collected = await papers.collect(skipFile);
       if (!collected) return;
-      await onReceive(order.id, { receiptId: receiptId.current, items: lines, ...collected });
+      await onReceive(order.id, { receiptId: receiptId.current, items: delivery.lines, ...collected });
       startNextDelivery();
     } catch {
       setNotConfirmed(true);
@@ -110,9 +98,12 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
           </thead>
           <tbody>
             {order.items.map((i) => {
-              const remaining = i.expectedQty - i.receivedQty;
+              const remaining = remainingOf(i);
+              const dated = isOpen && i.trackExpiry && remaining > 0;
+              const [part] = arriving.partsOf(i.id);
               return (
-                <tr key={i.id} className="border-b border-line last:border-0">
+                <Fragment key={i.id}>
+                <tr className={dated ? '' : 'border-b border-line last:border-0'}>
                   <td className="py-2.5 pl-4 font-medium text-ink-primary">
                     {i.productSku}
                     {i.packSize > 1 && <span className="block text-xs font-normal text-ink-muted">by {i.packName ?? 'pack'} of {i.packSize}</span>}
@@ -123,42 +114,30 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
                   <td className={`py-2.5 pl-3 text-right ${isOpen ? '' : 'pr-4'}`}>{formatCurrency(i.expectedQty * i.unitCost)}</td>
                   {isOpen && (
                     <td className="py-2 pl-3 pr-4 text-right">
-                      {remaining > 0 ? (
-                        <>
+                      {remaining === 0 ? (
+                        <span className="text-ink-muted">Complete</span>
+                      ) : dated ? (
+                        <span className="font-semibold text-ink-primary">{arriving.arrivingOf(i.id)}</span>
+                      ) : (
                         <input
                           className="w-20 rounded-md border border-line px-2 py-1 text-right text-sm"
                           inputMode="numeric"
                           aria-label={`Quantity received for ${i.productSku}`}
-                          value={arriving[i.id] ?? ''}
-                          onChange={(e) => setArriving((a) => ({ ...a, [i.id]: e.target.value.replace(/\D/g, '') }))}
+                          value={part?.qty ?? ''}
+                          onChange={(e) => part && arriving.patch(i.id, part.key, { qty: e.target.value.replace(/\D/g, '') })}
                         />
-                        {i.trackExpiry && Number(arriving[i.id]) > 0 && (
-                          <div className="mt-2 flex flex-col items-end gap-1.5">
-                            <input
-                              type="date"
-                              aria-label={`Expiry date of ${i.productSku}`}
-                              title="Expiry date"
-                              className="w-36 rounded-md border border-line px-2 py-1 text-sm"
-                              value={batches[i.id]?.expiryDate ?? ''}
-                              onChange={(e) => setBatches((b) => ({ ...b, [i.id]: { ...b[i.id], expiryDate: e.target.value } }))}
-                            />
-                            <input
-                              aria-label={`Batch number of ${i.productSku}`}
-                              placeholder="Batch no. (optional)"
-                              maxLength={60}
-                              className="w-36 rounded-md border border-line px-2 py-1 text-sm"
-                              value={batches[i.id]?.batchNumber ?? ''}
-                              onChange={(e) => setBatches((b) => ({ ...b, [i.id]: { ...b[i.id], batchNumber: e.target.value } }))}
-                            />
-                          </div>
-                        )}
-                        </>
-                      ) : (
-                        <span className="text-ink-muted">Complete</span>
                       )}
                     </td>
                   )}
                 </tr>
+                {dated && (
+                  <tr className="border-b border-line last:border-0">
+                    <td colSpan={6} className="px-4 pb-3">
+                      <ExpiryParts item={i} lines={arriving} disabled={submitting} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>
@@ -205,7 +184,7 @@ const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ order, loadin
       {isOpen && (
         <p className="text-xs text-ink-muted">
           Confirming adds the arrived quantities to this branch's stock and updates each item's average cost. If something is still missing, the order stays open.
-          {order.items.some((i) => i.trackExpiry) && ' Two expiry dates in one delivery? Confirm the first part, then the rest.'}
+          {isPharmacy && order.items.some((i) => !i.trackExpiry && remainingOf(i) > 0) && ' No expiry date to fill in for an item? Edit the product and tick "Has an expiry date".'}
         </p>
       )}
     </form>

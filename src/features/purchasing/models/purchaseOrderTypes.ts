@@ -46,7 +46,7 @@ export interface DeliveryReceipt {
   invoiceNumber: string | null;
   hasFile: boolean;
   fileName: string | null;
-  items: { itemId: string; receivedQty: number }[];
+  items: { itemId: string; receivedQty: number; batches?: { batchNumber: string; expiryDate: string; qty: number }[] }[];
   receivedByName: string;
   receivedAt: string;
 }
@@ -71,6 +71,7 @@ export interface CreatePurchaseOrderInput {
   items: { productVariantId?: string; productId?: string; expectedQty: number; unitCost: number; packSize?: number; packName?: string }[];
 }
 
+/** An item may have several lines, each with its own expiry date. */
 export interface ReceiveLine {
   id: string;
   receivedQty: number;

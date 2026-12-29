@@ -7,7 +7,7 @@ import Select from '../../../shared/components/Select';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
 import TableLoadingState from '../../../shared/components/TableLoadingState';
 import { sanitizeInteger } from '../../../shared/utils/numeric';
-import { formatExpiry } from '../models/inventoryApi';
+import { formatExpiry } from '../../../shared/utils/formatExpiry';
 import type { BatchStatus, InventoryBatch, RemoveBatchInput } from '../models/inventoryTypes';
 import { useExpiryList } from '../viewModels/useExpiryList';
 
