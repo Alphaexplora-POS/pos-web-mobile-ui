@@ -13,12 +13,9 @@ const SessionGate: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { pathname } = useLocation();
   if (isLoading) {
     return (
-      <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-5 bg-canvas p-6 text-sm text-ink-secondary">
+      <div role="status" aria-label="Loading" className="flex min-h-screen flex-col items-center justify-center gap-5 bg-canvas p-6">
         <BrandLogo layout="symbol" height={64} className="motion-safe:animate-pulse" />
-        <span className="flex items-center gap-3">
-          <span className="text-brand"><Spinner /></span>
-          Checking your session…
-        </span>
+        <span className="text-brand"><Spinner /></span>
       </div>
     );
   }
