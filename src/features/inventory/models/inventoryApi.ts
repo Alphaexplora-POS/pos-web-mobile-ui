@@ -19,7 +19,7 @@ import { SERVER_PAGE_SIZE, toServerPage, type ServerPage } from '../../../shared
 const CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 60_000 };
 
 export const invalidateInventoryCache = (): void => {
-  void queryClient.invalidateQueries({ queryKey: [SKUS_KEY] }); // the SKU list shows stock too
+  void queryClient.invalidateQueries({ queryKey: [SKUS_KEY] }); // a new transfer shows stock too
   invalidateCache('GET /inventory');
 };
 

@@ -1,48 +1,63 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useDebounced } from '../../../shared/hooks/useDebounced';
 import { SKUS_KEY, fetchSkusPage } from '../../products/models/productsApi';
-import { variantName, type SkuRow } from '../../products/models/productTypes';
+import { variantName } from '../../products/models/productTypes';
 import type { Transfer, TransferInput } from '../models/transferTypes';
 
-const RESULTS = 20;
+const PAGE_SIZE = 50;
 
-export interface TransferLine {
-  productVariantId: string;
+/** One SKU the sending branch can send. */
+export interface TransferItemRow {
+  id: string;
   name: string;
   sku: string;
-  quantity: string;
-  /** What the sending branch has; null when it is not known here. */
+  imageUrl: string | null;
+  /** What the sending branch has; null when it is not known yet. */
   stock: number | null;
 }
 
-/** A product without a SKU is in the list too, with no id. */
-type StockedSku = SkuRow & { id: string };
-
-const optionOf = (row: Pick<SkuRow, 'size' | 'color'>) => (row.size || row.color ? `, ${variantName(row)}` : '');
+/** A SKU with how many go. The text is empty while someone is typing. */
+type Line = TransferItemRow & { quantity: string };
 
 export const useTransferForm = (initial?: Transfer, lockedFromBranchId?: string | null) => {
   const [fromBranchId, setFrom] = useState(initial?.fromBranchId ?? lockedFromBranchId ?? '');
   const [toBranchId, setToBranchId] = useState(initial?.toBranchId ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
-  const [search, setSearch] = useState('');
-  const [lines, setLines] = useState<TransferLine[]>(() =>
+  const [search, setSearchText] = useState('');
+  const [onlyChosen, setOnlyChosen] = useState(Boolean(initial));
+  const [lines, setLines] = useState<Line[]>(() =>
     (initial?.items ?? []).map((i) => ({
-      productVariantId: i.productVariantId,
+      id: i.productVariantId,
       name: `${i.productName}${i.variantLabel ? `, ${i.variantLabel}` : ''}`,
       sku: i.productSku,
-      quantity: String(i.quantity),
+      imageUrl: null,
       stock: null,
+      quantity: String(i.quantity),
     })),
   );
 
   const text = useDebounced(search.trim());
-  const found = useQuery({
-    queryKey: [SKUS_KEY, 'pick', fromBranchId, text],
-    queryFn: () => fetchSkusPage(1, { search: text, status: 'active', branchId: fromBranchId }, RESULTS),
-    enabled: Boolean(fromBranchId && text),
-    placeholderData: keepPreviousData,
+  const list = useInfiniteQuery({
+    queryKey: [SKUS_KEY, 'transfer', fromBranchId, text],
+    queryFn: ({ pageParam }) => fetchSkusPage(pageParam, { search: text, status: 'active', branchId: fromBranchId }, PAGE_SIZE),
+    initialPageParam: 1,
+    getNextPageParam: (last, _all, page) => (page * PAGE_SIZE < last.total ? page + 1 : undefined),
+    enabled: Boolean(fromBranchId),
+    // while searching the old rows stay, but never those of another branch: the stock would be wrong
+    placeholderData: (old, query) => (query?.queryKey[2] === fromBranchId ? old : undefined),
   });
+
+  // a product without a SKU is in the list too, with no id
+  const rows = (list.data?.pages ?? []).flatMap((p) => p.items).flatMap<TransferItemRow>((r) =>
+    r.id === null
+      ? []
+      : [{ id: r.id, name: `${r.productName}${r.size || r.color ? `, ${variantName(r)}` : ''}`, sku: r.sku ?? '', imageUrl: r.imageUrl, stock: r.stock }],
+  );
+  const listed = new Map(rows.map((r) => [r.id, r]));
+  const chosen = lines.map((l) => ({ ...l, ...listed.get(l.id) }));
+  const counted = chosen.filter((l) => Number(l.quantity) > 0);
+  const quantityOf = (id: string) => lines.find((l) => l.id === id)?.quantity ?? '';
 
   const chooseFrom = (id: string) => {
     setFrom(id);
@@ -50,13 +65,24 @@ export const useTransferForm = (initial?: Transfer, lockedFromBranchId?: string 
     setLines((prev) => prev.map((l) => ({ ...l, stock: null }))); // counted in the other branch
   };
 
-  const add = ({ id, ...row }: StockedSku) => {
+  const type = (row: TransferItemRow, value: string) => {
+    const quantity = value.replace(/\D/g, '').slice(0, 6);
     setLines((prev) =>
-      prev.some((l) => l.productVariantId === id)
-        ? prev
-        : [...prev, { productVariantId: id, name: `${row.productName}${optionOf(row)}`, sku: row.sku ?? '', quantity: '1', stock: row.stock }],
+      prev.some((l) => l.id === row.id) ? prev.map((l) => (l.id === row.id ? { ...l, quantity } : l)) : [...prev, { ...row, quantity }],
     );
-    setSearch('');
+  };
+
+  /** Takes a row out when nothing is left of it. */
+  const settle = (id: string) => setLines((prev) => prev.filter((l) => l.id !== id || Number(l.quantity) > 0));
+
+  const step = (row: TransferItemRow, by: 1 | -1) => {
+    type(row, String(Math.max(0, Number(quantityOf(row.id)) + by)));
+    settle(row.id);
+  };
+
+  const setSearch = (value: string) => {
+    setSearchText(value);
+    setOnlyChosen(false);
   };
 
   /** What is wrong, in words, or what to save. */
@@ -64,29 +90,32 @@ export const useTransferForm = (initial?: Transfer, lockedFromBranchId?: string 
     if (!fromBranchId) return { problem: 'Choose the branch that sends the items' };
     if (!toBranchId) return { problem: 'Choose the branch that gets the items' };
     if (fromBranchId === toBranchId) return { problem: 'Choose two different branches' };
-    if (lines.length === 0) return { problem: 'Add at least one item' };
-    if (lines.some((l) => Number(l.quantity) < 1)) return { problem: 'Enter a quantity of 1 or more for every item' };
+    if (counted.length === 0) return { problem: 'Add at least one item' };
     return {
       input: {
         fromBranchId,
         toBranchId,
         notes: notes.trim() || undefined,
-        items: lines.map((l) => ({ productVariantId: l.productVariantId, quantity: Number(l.quantity) })),
+        items: counted.map((l) => ({ productVariantId: l.id, quantity: Number(l.quantity) })),
       },
     };
   };
 
   return {
     fromBranchId, chooseFrom, toBranchId, setToBranchId, notes, setNotes,
-    search, setSearch,
-    searching: search.trim() !== text || (Boolean(text) && found.isFetching),
-    searchError: found.error,
-    results: text ? (found.data?.items ?? []).filter((row): row is StockedSku => row.id !== null) : [],
-    nameOf: (row: SkuRow) => `${row.productName}${optionOf(row)}`,
-    lines, add,
-    setQuantity: (id: string, quantity: string) =>
-      setLines((prev) => prev.map((l) => (l.productVariantId === id ? { ...l, quantity: quantity.replace(/\D/g, '').slice(0, 6) } : l))),
-    remove: (id: string) => setLines((prev) => prev.filter((l) => l.productVariantId !== id)),
+    search, setSearch, onlyChosen, setOnlyChosen,
+    rows: onlyChosen ? chosen : rows,
+    loading: list.isLoading,
+    /** The rows do not belong to the text in the search box yet. */
+    searching: search.trim() !== text || list.isPlaceholderData || list.isLoading,
+    failed: list.isError,
+    retry: () => void list.refetch(),
+    hasMore: !onlyChosen && list.hasNextPage,
+    loadMore: () => { if (list.hasNextPage && !list.isFetching) void list.fetchNextPage(); },
+    pagesLoaded: list.data?.pages.length ?? 0,
+    quantityOf, step, type, settle,
+    skuCount: counted.length,
+    pieceCount: counted.reduce((sum, l) => sum + Number(l.quantity), 0),
     build,
   };
 };
