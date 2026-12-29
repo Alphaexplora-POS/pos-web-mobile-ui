@@ -779,7 +779,6 @@ const Products: React.FC = () => {
       {activeSection === 'products' && isOwner && itemForm?.kind === 'attribute' && (
         <Modal title={itemForm.editing ? 'Edit Detail' : 'Add Detail'} onClose={closeItemForm}>
           <AttributeForm
-            products={vm.products}
             productId={itemForm.productId}
             editingAttribute={itemForm.editing}
             onSubmit={async (productId, key, value) => {
@@ -803,7 +802,6 @@ const Products: React.FC = () => {
           onClose={() => setPromoModalOpen(false)}
         >
           <PromoForm
-            products={vm.products}
             categories={vm.categories}
             isOwner={isOwner}
             initial={editingPromo ?? undefined}

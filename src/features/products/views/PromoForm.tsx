@@ -2,11 +2,10 @@ import { useState } from 'react';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
-import type { Category, CreatePromoInput, Product, Promotion, PromoType } from '../models/productTypes';
+import type { Category, CreatePromoInput, Promotion, PromoType } from '../models/productTypes';
 import { usePromoForm } from '../viewModels/usePromoForm';
 
 interface PromoFormProps {
-  products: Product[];
   categories: Category[];
   onSubmit: (data: CreatePromoInput) => void | Promise<void>;
   isOwner: boolean;
@@ -30,8 +29,8 @@ const FieldError = ({ text }: { text?: string }) =>
 const inputClass = (bad?: string) =>
   `w-full rounded border bg-white px-3 py-2 ${bad ? 'border-error' : 'border-line'}`;
 
-const PromoForm: React.FC<PromoFormProps> = ({ products, categories, onSubmit, isOwner, initial, branchId }) => {
-  const form = usePromoForm({ products, categories, initial, isOwner, branchId });
+const PromoForm: React.FC<PromoFormProps> = ({ categories, onSubmit, isOwner, initial, branchId }) => {
+  const form = usePromoForm({ categories, initial, isOwner, branchId });
   const [query, setQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const isBundle = form.type === 'bundle';

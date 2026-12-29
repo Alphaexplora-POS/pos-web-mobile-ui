@@ -17,6 +17,9 @@ export const toServerPage = <T>(payload: unknown, itemsKey: string): ServerPage<
   return { items, total };
 };
 
+/** Query key of one page, counted from 0. */
+export const pageKey = (queryKey: string[], page: number) => [...queryKey, 'page', page];
+
 interface UseServerPaginationOptions {
   fetchSize?: number;
   deps?: unknown[];
@@ -46,7 +49,7 @@ export const useServerPagination = <T,>(
   const chunk = Math.floor(offset / fetchSize);
 
   const query = useQuery<ServerPage<T>>({
-    queryKey: [...queryKey, 'page', chunk],
+    queryKey: pageKey(queryKey, chunk),
     queryFn: () => fetcher(chunk + 1),
     staleTime: 60_000,
     gcTime: 5 * 60_000,

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import type { Product, ProductAttribute } from '../models/productTypes';
+import type { ProductAttribute } from '../models/productTypes';
 import LoadingButton from '../../../shared/components/LoadingButton';
 
 interface AttributeFormProps {
-  products: Product[];
   productId: string;
   editingAttribute?: ProductAttribute | null;
   onSubmit: (productId: string, attributeKey: string, attributeValue: string) => Promise<void>;

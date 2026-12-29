@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { useDebounced } from '../../../shared/hooks/useDebounced';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
-import { PRODUCTS_KEY, fetchProductsPage } from '../models/productsApi';
+import { PRODUCT_PAGE_SIZE, fetchProductsPage, productListKey } from '../models/productsApi';
 import type { ProductFilters } from '../models/productTypes';
-
-const PAGE_SIZE = 20;
 
 /** One row per product; its SKUs are inside. A branch manager sees the products of their own branch. */
 export const useProductList = (branchId: string | null) => {
@@ -13,13 +11,14 @@ export const useProductList = (branchId: string | null) => {
   const [status, setStatus] = useState<ProductFilters['status']>('all');
   const text = useDebounced(search.trim());
 
+  const filters: ProductFilters = { search: text, categoryId, status };
   const page = useServerPagination(
-    (n) => fetchProductsPage(n, branchId, PAGE_SIZE, { search: text, categoryId, status }),
-    PAGE_SIZE,
+    (n) => fetchProductsPage(n, branchId, PRODUCT_PAGE_SIZE, filters),
+    PRODUCT_PAGE_SIZE,
     {
-      fetchSize: PAGE_SIZE,
+      fetchSize: PRODUCT_PAGE_SIZE,
       deps: [text, categoryId, status, branchId],
-      queryKey: [PRODUCTS_KEY, branchId ?? '', text, categoryId, status],
+      queryKey: productListKey(branchId, filters),
       refetchInterval: 90_000,
       showPendingPage: true,
     },

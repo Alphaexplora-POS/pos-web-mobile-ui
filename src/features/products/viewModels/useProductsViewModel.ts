@@ -11,8 +11,6 @@ import type {
   CreateProductInput,
   CreatePromoInput,
   CreateVariantInput,
-  Product,
-  Promotion,
 } from '../models/productTypes';
 import {
   fetchCategories,
@@ -20,7 +18,6 @@ import {
   createCategory,
   updateCategory,
   setCategoryActive,
-  fetchProducts,
   fetchProduct,
   createProduct,
   updateProduct,
@@ -33,7 +30,6 @@ import {
   fetchAttributes,
   createAttribute,
   updateAttribute,
-  fetchPromotions,
   fetchPromotionsPage,
   createPromotion,
   updatePromotion,
@@ -70,17 +66,11 @@ export const useProductsViewModel = ({
   detailSection,
 }: ProductsViewOptions) => {
   const categoriesQuery = useResource('/catalog/categories?limit=100', fetchCategories);
-  const productsQuery = useResource(`/catalog/products?limit=100&branch=${managerBranchId ?? ''}`, () =>
-    fetchProducts(managerBranchId),
-  );
-  const promotionsQuery = useResource('/promotion/promotions?limit=100', fetchPromotions);
   const branchesQuery = useResource('/identity/branches', fetchBranches);
   const categories: Category[] = categoriesQuery.data ?? [];
-  const products: Product[] = productsQuery.data ?? [];
-  const promotions: Promotion[] = promotionsQuery.data ?? [];
   const branches: Branch[] = branchesQuery.data ?? [];
-  const isLoading = categoriesQuery.isPending || productsQuery.isPending || promotionsQuery.isPending;
-  const error = errorMessage(categoriesQuery.error ?? productsQuery.error ?? promotionsQuery.error);
+  const isLoading = categoriesQuery.isPending;
+  const error = errorMessage(categoriesQuery.error);
 
   const categoriesPage = useServerPagination((page) => fetchCategoriesPage(page, tablePageSize), tablePageSize, {
     fetchSize: tablePageSize,
@@ -116,13 +106,10 @@ export const useProductsViewModel = ({
   const attributePagination = usePagination(detailSection === 'attributes' ? attributes : [], detailPageSize);
 
   const { refetch: refetchCategories } = categoriesQuery;
-  const { refetch: refetchProducts } = productsQuery;
-  const { refetch: refetchPromotions } = promotionsQuery;
   // Saves already clear the API cache and start loading the lists again; this joins that instead of asking twice.
   const load = useCallback(async () => {
-    const join = { cancelRefetch: false };
-    await Promise.all([refetchCategories(join), refetchProducts(join), refetchPromotions(join)]);
-  }, [refetchCategories, refetchProducts, refetchPromotions]);
+    await refetchCategories({ cancelRefetch: false });
+  }, [refetchCategories]);
 
   const retryDetails = () => {
     if (detailProductId) {
@@ -253,13 +240,11 @@ export const useProductsViewModel = ({
 
   return {
     categories,
-    products,
     /** The product that is open. */
     product: productQuery.data,
     productError: productQuery.isError && !productQuery.data ? productQuery.error.message : null,
     categoriesPage,
     promotionsPage,
-    promotions,
     variants,
     attributes,
     variantPagination,

@@ -33,14 +33,13 @@ const idsOf = (promo: Promotion | undefined, scope: 'product' | 'category') =>
   });
 
 interface Options {
-  products: Product[];
   categories: Category[];
   initial?: Promotion;
   isOwner: boolean;
   branchId?: string | null;
 }
 
-export const usePromoForm = ({ products, categories, initial, isOwner, branchId }: Options) => {
+export const usePromoForm = ({ categories, initial, isOwner, branchId }: Options) => {
   const [type, setType] = useState<PromoType>(initial?.promoType ?? 'percentage');
   const [value, setValue] = useState(() => initialValue(initial));
   const [bundle, setBundle] = useState(() => initialBundle(initial));
@@ -54,7 +53,7 @@ export const usePromoForm = ({ products, categories, initial, isOwner, branchId 
   const [errors, setErrors] = useState<PromoErrors>({});
 
   // Every product is loaded, so the search finds all of them and a saved bundle can show its names.
-  const [catalog, setCatalog] = useState<Product[]>(products);
+  const [catalog, setCatalog] = useState<Product[]>([]);
   const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

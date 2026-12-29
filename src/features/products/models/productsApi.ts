@@ -21,6 +21,10 @@ const CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 5 * 60_000 };
 const DETAIL_CACHE_OPTIONS = { cache: true as const, cacheTtlMs: 60_000 };
 
 export const PRODUCTS_KEY = 'products';
+/** Products on one page of the list. */
+export const PRODUCT_PAGE_SIZE = 20;
+export const productListKey = (branchId: string | null, { search = '', categoryId = '', status }: ProductFilters) =>
+  [PRODUCTS_KEY, branchId ?? '', search, categoryId, status];
 export const SKUS_KEY = 'skus';
 
 export const invalidateProductCaches = (): void => {
@@ -202,18 +206,6 @@ export const setCategoryActive = async (id: string, isActive: boolean): Promise<
   invalidateProductCaches();
 };
 
-export const getCachedProducts = (): Product[] => {
-  const data = getCache<{ products: RawProduct[] }>('GET /catalog/products?limit=100');
-  return (data?.products ?? []).map(toProduct);
-};
-
-export const fetchProducts = async (branchId?: string | null): Promise<Product[]> => {
-  const params = new URLSearchParams({ limit: '100' });
-  if (branchId) params.set('branch_id', branchId);
-  const data = await apiRequest<{ products: RawProduct[] }>(`/catalog/products?${params.toString()}`, CACHE_OPTIONS);
-  return (data.products ?? []).map(toProduct);
-};
-
 export const fetchProductsPage = async (
   page: number,
   branchId?: string | null,
@@ -381,16 +373,6 @@ export const updateAttribute = async (productId: string, id: string, attributeKe
   });
   invalidateAttributeCache(productId);
   return toAttribute(data);
-};
-
-export const getCachedPromotions = (): Promotion[] => {
-  const cached = getCache<{ promotions: Promotion[] }>('GET /promotion/promotions?limit=100');
-  return (cached?.promotions ?? []).map(toPromotion);
-};
-
-export const fetchPromotions = async (): Promise<Promotion[]> => {
-  const data = await apiRequest<{ promotions: Promotion[] }>('/promotion/promotions?limit=100', CACHE_OPTIONS);
-  return (data.promotions ?? []).map(toPromotion);
 };
 
 export const fetchPromotionsPage = async (

@@ -1,7 +1,8 @@
 import { queryClient } from './queryClient';
 import { fetchBranches } from './branchesApi';
 import { REFERENCE_STALE_MS, resourceKey } from '../hooks/useResource';
-import { fetchCategories, fetchProducts, fetchPromotions } from '../../features/products/models/productsApi';
+import { pageKey } from '../hooks/useServerPagination';
+import { PRODUCT_PAGE_SIZE, fetchCategories, fetchProductsPage, productListKey } from '../../features/products/models/productsApi';
 import { fetchEmployees } from '../../features/branches/models/branchesApi';
 import { fetchPaymentMethods, fetchReasonCodes } from '../../features/configuration/models/configApi';
 
@@ -23,31 +24,37 @@ export const pageLoaders = {
 
 export type PagePath = keyof typeof pageLoaders;
 
-// Same keys and fetchers as the pages' useResource calls, so a prefetched list renders instantly.
-const resources = (branchId: string | null) => ({
+// Same keys and fetchers as the pages use, so a prefetched list renders instantly.
+const RESOURCES = {
   branches: ['/identity/branches', fetchBranches] as const,
   employees: ['/identity/employees', fetchEmployees] as const,
   reasons: ['/reference/reason-codes', fetchReasonCodes] as const,
   payments: ['/reference/payment-methods', fetchPaymentMethods] as const,
   categories: ['/catalog/categories?limit=100', fetchCategories] as const,
-  products: [`/catalog/products?limit=100&branch=${branchId ?? ''}`, () => fetchProducts(branchId)] as const,
-  promotions: ['/promotion/promotions?limit=100', fetchPromotions] as const,
-});
-type ResourceName = keyof ReturnType<typeof resources>;
+};
+type ResourceName = keyof typeof RESOURCES;
+
+const prefetchFirstProducts = (branchId: string | null): void => {
+  const filters = { status: 'all' } as const;
+  void queryClient.prefetchQuery({
+    queryKey: pageKey(productListKey(branchId, filters), 0),
+    queryFn: () => fetchProductsPage(1, branchId, PRODUCT_PAGE_SIZE, filters),
+    staleTime: REFERENCE_STALE_MS,
+  });
+};
 
 const PAGE_DATA: Partial<Record<PagePath, ResourceName[]>> = {
   '/branches': ['branches', 'employees'],
-  '/products': ['categories', 'products', 'promotions', 'branches'],
+  '/products': ['categories', 'branches'],
   '/inventory': ['branches', 'reasons', 'employees'],
   '/transactions': ['branches', 'reasons', 'payments'],
   '/shifts': ['branches', 'employees'],
   '/configuration': ['payments', 'reasons'],
 };
 
-const prefetchResources = (names: ResourceName[], branchId: string | null): void => {
-  const all = resources(branchId);
+const prefetchResources = (names: ResourceName[]): void => {
   names.forEach((name) => {
-    const [path, fetcher] = all[name];
+    const [path, fetcher] = RESOURCES[name];
     // Skipped when the cached copy is still fresh, so hovering costs nothing after the first time.
     void queryClient.prefetchQuery({
       queryKey: resourceKey(path),
@@ -63,7 +70,8 @@ export const prefetchPage = (path: string, branchId: string | null): void => {
   if (!loader) return;
   void loader();
   const names = PAGE_DATA[path as PagePath];
-  if (names) prefetchResources(names, branchId);
+  if (names) prefetchResources(names);
+  if (path === '/products') prefetchFirstProducts(branchId);
 };
 
 let prefetched = false;
@@ -76,5 +84,6 @@ export const resetAppPrefetch = (): void => {
 export const prefetchAppData = (branchId: string | null = null): void => {
   if (prefetched) return;
   prefetched = true;
-  prefetchResources(['branches', 'categories', 'products', 'promotions', 'reasons'], branchId);
+  prefetchResources(['branches', 'categories', 'reasons']);
+  prefetchFirstProducts(branchId);
 };
