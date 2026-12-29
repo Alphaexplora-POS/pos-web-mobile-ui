@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useResource } from '../../../shared/hooks/useResource';
 import { useRole } from '../../../shared/hooks/useRole';
@@ -18,7 +19,10 @@ const PAGE_SIZE = 20;
 
 export const useShiftLogs = () => {
   const { isTenantWide } = useRole();
-  const [filters, setFilters] = useState<ShiftFilters>(NO_FILTERS);
+  // The branch and the terminal are in the address: the Terminals tab uses the same branch and links to one terminal.
+  const [params, setParams] = useSearchParams();
+  const [others, setOthers] = useState<ShiftFilters>(NO_FILTERS);
+  const filters: ShiftFilters = { ...others, branchId: params.get('branch') ?? '', terminalId: params.get('terminal') ?? '' };
   const [isExporting, setIsExporting] = useState(false);
 
   const page = useServerPagination((p) => fetchShiftsPage(filters, p, PAGE_SIZE), PAGE_SIZE, {
@@ -50,17 +54,34 @@ export const useShiftLogs = () => {
     }
   };
 
+  const applyFilters = (next: ShiftFilters) => {
+    setOthers(next);
+    if (next.branchId === filters.branchId && next.terminalId === filters.terminalId) return;
+    setParams((old) => {
+      const updated = new URLSearchParams(old);
+      for (const [key, id] of [['branch', next.branchId], ['terminal', next.terminalId]]) {
+        if (id) updated.set(key, id);
+        else updated.delete(key);
+      }
+      return updated;
+    }, { replace: true });
+  };
+
   return {
     page,
     filters,
     isFiltered: Object.values(filters).some(Boolean),
     /** Another branch has other terminals and people, so those two filters start again. */
     setFilter: (patch: Partial<ShiftFilters>) =>
-      setFilters((old) => ({ ...old, ...(patch.branchId === undefined ? {} : { terminalId: '', employeeId: '' }), ...patch })),
-    clearFilters: () => setFilters(NO_FILTERS),
+      applyFilters({ ...filters, ...(patch.branchId === undefined ? {} : { terminalId: '', employeeId: '' }), ...patch }),
+    clearFilters: () => applyFilters(NO_FILTERS),
     showBranch: isTenantWide,
     branches,
-    terminals: terminals.filter(inBranch),
+    // many branches have a "Counter 1", so the name alone does not tell which one
+    terminals: terminals.filter(inBranch).map((t) => ({
+      id: t.id,
+      name: branches.length > 1 && !filters.branchId ? `${t.name}, ${branches.find((b) => b.id === t.branchId)?.name ?? ''}` : t.name,
+    })),
     employees: employees.filter(inBranch),
     isExporting,
     exportCsv,

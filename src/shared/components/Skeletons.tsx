@@ -131,6 +131,12 @@ export const BranchesSkeleton: React.FC<{ isOwner?: boolean }> = ({ isOwner = fa
   </PageLayout>
 );
 
+export const TerminalsSkeleton: React.FC = () => (
+  <PageLayout title="Terminals">
+    <SkeletonTable headers={['Terminal', 'Tablet', 'Shift', 'End of day', 'Invoice numbers']} rows={6} />
+  </PageLayout>
+);
+
 export const ConfigurationSkeleton: React.FC = () => (
   <PageLayout title="Configuration">
     <div className="mb-6 inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">

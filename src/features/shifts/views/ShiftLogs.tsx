@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import ErrorState from '../../../shared/components/ErrorState';
-import LoadingButton from '../../../shared/components/LoadingButton';
 import Modal from '../../../shared/components/Modal';
-import PageLayout from '../../../shared/components/PageLayout';
 import Pagination from '../../../shared/components/Pagination';
 import { SkeletonTable } from '../../../shared/components/Skeletons';
 import TableEmptyState from '../../../shared/components/TableEmptyState';
@@ -54,14 +52,7 @@ const ShiftLogs: React.FC = () => {
   const [opened, setOpened] = useState<ShiftLog | null>(null);
 
   return (
-    <PageLayout
-      title="Shift Logs"
-      actions={
-        <LoadingButton type="button" loading={vm.isExporting} loadingLabel="Exporting..." disabled={page.totalCount === 0} onClick={() => void vm.exportCsv()}>
-          Download CSV
-        </LoadingButton>
-      }
-    >
+    <>
       <ShiftFilterBar vm={vm} />
       {page.error ? (
         <ErrorState message={page.error} onRetry={page.refetch} />
@@ -110,7 +101,7 @@ const ShiftLogs: React.FC = () => {
           <ShiftDetails shift={opened} />
         </Modal>
       )}
-    </PageLayout>
+    </>
   );
 };
 

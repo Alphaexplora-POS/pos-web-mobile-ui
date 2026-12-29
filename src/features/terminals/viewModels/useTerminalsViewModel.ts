@@ -100,6 +100,9 @@ export const useTerminalsViewModel = () => {
     businessName: session?.tenantName ?? '',
     userName: session ? `${session.firstName} ${session.lastName}`.trim() : '',
     setBranchId: (id: string) => setParams(id ? { branch: id } : {}, { replace: true }),
+    /** The Shift Logs tab with only this terminal's shifts; Back returns to the list. */
+    openShifts: (terminalId: string) =>
+      setParams({ ...(params.has('branch') ? { branch: branchId } : {}), section: 'shifts', terminal: terminalId }),
     rows,
     invoice: invoice.data ?? null,
     invoiceError: invoice.error,

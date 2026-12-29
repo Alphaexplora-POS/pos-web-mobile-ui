@@ -1,3 +1,4 @@
+import LoadingButton from '../../../shared/components/LoadingButton';
 import Select from '../../../shared/components/Select';
 import type { ShiftFilters } from '../models/shiftTypes';
 import type { useShiftLogs } from '../viewModels/useShiftLogs';
@@ -35,6 +36,11 @@ const ShiftFilterBar: React.FC<{ vm: ReturnType<typeof useShiftLogs> }> = ({ vm 
           Clear filters
         </button>
       )}
+      <div className="ml-auto">
+        <LoadingButton type="button" loading={vm.isExporting} loadingLabel="Exporting..." disabled={vm.page.totalCount === 0} onClick={() => void vm.exportCsv()}>
+          Download CSV
+        </LoadingButton>
+      </div>
     </div>
   );
 };

@@ -9,6 +9,7 @@ import {
   ConfigurationSkeleton,
   InventorySkeleton,
   ProductsSkeleton,
+  TerminalsSkeleton,
   TransactionsSkeleton,
 } from './shared/components/Skeletons';
 import { RoleProvider } from './shared/hooks/useRole';
@@ -31,7 +32,6 @@ const GlobalInventory = lazy(pageLoaders['/inventory']);
 const Transactions = lazy(pageLoaders['/transactions']);
 const Analytics = lazy(pageLoaders['/analytics']);
 const Terminals = lazy(pageLoaders['/terminals']);
-const ShiftLogs = lazy(pageLoaders['/shifts']);
 const Configuration = lazy(pageLoaders['/configuration']);
 import NotFound from './shared/components/NotFound';
 
@@ -148,22 +148,13 @@ const AdminApp: React.FC = () => {
             path="/terminals"
             element={
               <ProtectedLayout roles={ALL_ROLES}>
-                <WithSkeleton fallback={<BranchesSkeleton />}>
+                <WithSkeleton fallback={<TerminalsSkeleton />}>
                   <Terminals />
                 </WithSkeleton>
               </ProtectedLayout>
             }
           />
-          <Route
-            path="/shifts"
-            element={
-              <ProtectedLayout roles={ALL_ROLES}>
-                <WithSkeleton fallback={<TransactionsSkeleton />}>
-                  <ShiftLogs />
-                </WithSkeleton>
-              </ProtectedLayout>
-            }
-          />
+          <Route path="/shifts" element={<Navigate to="/terminals?section=shifts" replace />} />
           <Route
             path="/configuration"
             element={
