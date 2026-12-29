@@ -21,13 +21,14 @@ import InventoryProductDetail from './InventoryProductDetail';
 import BulkAdjustForm from './BulkAdjustForm';
 import ExpiryList from './ExpiryList';
 import StockLog from './StockLog';
+import Transfers from './Transfers';
 import { useStockLog } from '../viewModels/useStockLog';
 import { useBatchCounts } from '../viewModels/useExpiryList';
 import { useChangedKeys } from '../../../shared/hooks/useChangedKeys';
 
 const PRODUCTS_PAGE_SIZE = 20;
 
-type Section = 'stock' | 'expiry' | 'audit' | 'orders';
+type Section = 'stock' | 'expiry' | 'audit' | 'orders' | 'transfers';
 type AdjustTarget = { productIds: string[]; variantIds?: string[] } | null;
 
 const GlobalInventory: React.FC = () => {
@@ -38,7 +39,7 @@ const GlobalInventory: React.FC = () => {
   const [activeSection, setActiveSection] = useUrlSection<Section>(
     'section',
     'stock',
-    (v) => (v === 'audit' || v === 'orders' || (v === 'expiry' && isPharmacy) ? v : 'stock'),
+    (v) => (v === 'audit' || v === 'orders' || v === 'transfers' || (v === 'expiry' && isPharmacy) ? v : 'stock'),
   );
   const [viewMode, setViewMode] = useUrlSection<ViewMode>('view', 'grid', parseViewMode);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -117,14 +118,17 @@ const GlobalInventory: React.FC = () => {
   return (
     <PageLayout title={title}>
       <div className="space-y-6">
-        <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-white p-1">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1">
           {tabBtn('stock', 'Stock')}
           {isPharmacy && tabBtn('expiry', expiry?.expired ? `Expiry (${expiry.expired} expired)` : 'Expiry')}
           {tabBtn('audit', 'Audit Log')}
           {tabBtn('orders', 'Purchase Orders')}
+          {tabBtn('transfers', 'Transfers')}
         </div>
 
         {activeSection === 'orders' && <PurchaseOrders />}
+
+        {activeSection === 'transfers' && <Transfers />}
 
         {activeSection === 'expiry' && (
           <ExpiryList

@@ -29,7 +29,6 @@ const ITEMS: SidebarItem[] = [
   { to: '/branches', label: 'Branches & Employees', short: 'Branches', icon: 'branches', roles: STAFF },
   { to: '/products', label: 'SKU management', short: 'Products', icon: 'products', roles: STAFF },
   { to: '/inventory', label: 'Global Inventory', short: 'Inventory', icon: 'inventory', roles: STAFF },
-  { to: '/transfers', label: 'Transfers', short: 'Transfers', icon: 'transfers', roles: STAFF },
   { to: '/transactions', label: 'Transaction History', short: 'Sales', icon: 'transactions', roles: STAFF },
   { to: '/terminals', label: 'Terminals', short: 'Terminals', icon: 'config', roles: STAFF },
   { to: '/shifts', label: 'Shift Logs', short: 'Shifts', icon: 'shifts', roles: STAFF },

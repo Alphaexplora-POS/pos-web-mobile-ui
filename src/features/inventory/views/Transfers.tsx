@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import ErrorState from '../../../shared/components/ErrorState';
 import Modal from '../../../shared/components/Modal';
-import PageLayout from '../../../shared/components/PageLayout';
 import Pagination from '../../../shared/components/Pagination';
 import Select from '../../../shared/components/Select';
 import Spinner from '../../../shared/components/Spinner';
@@ -19,6 +18,7 @@ const STATUSES: { value: TransferStatus | ''; label: string }[] = [
   ...(['draft', 'sent', 'received', 'cancelled'] as const).map((value) => ({ value, label: TRANSFER_STATUS[value].label })),
 ];
 
+/** The Transfers tab of the inventory page. */
 const Transfers: React.FC = () => {
   const { isTenantWide } = useRole();
   const { session } = useAuth();
@@ -27,14 +27,7 @@ const Transfers: React.FC = () => {
   const [form, setForm] = useState<{ initial?: Transfer } | null>(null);
 
   return (
-    <PageLayout
-      title="Transfers"
-      actions={
-        <button type="button" className="rounded-md bg-brand px-4 py-2 text-white transition-colors hover:bg-brand-dark" onClick={() => setForm({})}>
-          New transfer
-        </button>
-      }
-    >
+    <>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Status" className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1">
@@ -52,15 +45,20 @@ const Transfers: React.FC = () => {
               </button>
             ))}
           </div>
-          {isTenantWide && vm.branches.length > 1 && (
-            <Select
-              className="w-56"
-              value={vm.branchId}
-              onChange={vm.setBranchId}
-              options={[{ value: '', label: 'All branches' }, ...vm.branches.map((b) => ({ value: b.id, label: b.name }))]}
-              title="Filter by branch"
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {isTenantWide && vm.branches.length > 1 && (
+              <Select
+                className="w-56"
+                value={vm.branchId}
+                onChange={vm.setBranchId}
+                options={[{ value: '', label: 'All branches' }, ...vm.branches.map((b) => ({ value: b.id, label: b.name }))]}
+                title="Filter by branch"
+              />
+            )}
+            <button type="button" className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark" onClick={() => setForm({})}>
+              New transfer
+            </button>
+          </div>
         </div>
 
         {page.error ? (
@@ -154,7 +152,7 @@ const Transfers: React.FC = () => {
           )}
         </Modal>
       )}
-    </PageLayout>
+    </>
   );
 };
 
