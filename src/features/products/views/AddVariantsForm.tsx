@@ -4,19 +4,19 @@ import ErrorState from '../../../shared/components/ErrorState';
 import LoadingButton from '../../../shared/components/LoadingButton';
 import { SkeletonList } from '../../../shared/components/Skeletons';
 import { MAX_ATTRIBUTES } from '../models/attributeTypes';
-import { useVariantGrid } from '../viewModels/useVariantGrid';
+import { useNewVariants } from '../viewModels/useNewVariants';
 import type { CreateVariantInput, Product, ProductVariant } from '../models/productTypes';
-import VariantGridFields from './VariantGridFields';
+import NewVariantsFields from './NewVariantsFields';
 
-interface OptionGridFormProps {
+interface AddVariantsFormProps {
   product: Product;
   variants: ProductVariant[];
   onSubmit: (inputs: CreateVariantInput[]) => Promise<void>;
 }
 
 /** Adds many variants of one product in one go. */
-export default function OptionGridForm({ product, variants, onSubmit }: OptionGridFormProps) {
-  const vm = useVariantGrid(product.name, product, variants);
+export default function AddVariantsForm({ product, variants, onSubmit }: AddVariantsFormProps) {
+  const vm = useNewVariants(product.name, product, variants);
   const [submitting, setSubmitting] = useState(false);
   const plain = variants.find((v) => v.isActive && !v.options.length);
 
@@ -42,7 +42,7 @@ export default function OptionGridForm({ product, variants, onSubmit }: OptionGr
   return (
     <form className="flex min-h-[calc(90vh-7rem)] flex-col gap-4" onSubmit={submit}>
       <p className="text-sm text-ink-secondary">What does this product come in? Choose up to {MAX_ATTRIBUTES}.</p>
-      <VariantGridFields vm={vm} basePrice={product.basePrice} disabled={submitting} />
+      <NewVariantsFields vm={vm} basePrice={product.basePrice} disabled={submitting} />
       {plain && vm.count > 0 && (
         <p className="text-xs text-ink-muted">
           &ldquo;Default&rdquo; ({plain.sku}) stays for sale next to these. Deactivate it if you no longer sell it that way.

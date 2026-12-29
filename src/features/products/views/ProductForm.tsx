@@ -8,10 +8,10 @@ import { productSchema, variantSchema, firstZodMessage } from '../../../shared/v
 import { uploadProductImage } from '../models/productsApi';
 import { isCategoryCovered } from '../models/scPwd';
 import { MAX_ATTRIBUTES } from '../models/attributeTypes';
-import { storeBarcode } from '../models/optionGrid';
-import { useVariantGrid } from '../viewModels/useVariantGrid';
+import { storeBarcode } from '../models/newVariants';
+import { useNewVariants } from '../viewModels/useNewVariants';
 import ScPwdField from './ScPwdField';
-import VariantGridFields from './VariantGridFields';
+import NewVariantsFields from './NewVariantsFields';
 import { useRole } from '../../../shared/hooks/useRole';
 import { sanitizeDecimal } from '../../../shared/utils/numeric';
 
@@ -36,7 +36,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
   const [genericName, setGenericName] = useState('');
   const [requiresPrescription, setRequiresPrescription] = useState(false);
   const [trackExpiry, setTrackExpiry] = useState(isPharmacy);
-  const grid = useVariantGrid(name);
+  const added = useNewVariants(name);
   const [single, setSingle] = useState({ sku: '', barcode: '', cost: '' }); // the one SKU of a product without attributes
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -99,9 +99,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
   // the SKUs to save with a new product; none is fine, they can be added later
   const readVariants = (): { inputs: CreateVariantInput[]; problem?: string } => {
     if (editingProduct) return { inputs: [] };
-    if (grid.inUse.length) {
-      if (!grid.count) return { inputs: [], problem: `Choose the values of ${grid.inUse.map((a) => a.name).join(' and ')}` };
-      return grid.tooMany ? { inputs: [], problem: 'Add up to 100 variants at a time' } : grid.read();
+    if (added.inUse.length) {
+      if (!added.count) return { inputs: [], problem: `Choose the values of ${added.inUse.map((a) => a.name).join(' and ')}` };
+      return added.tooMany ? { inputs: [], problem: 'Add up to 100 variants at a time' } : added.read();
     }
     const sku = single.sku.trim();
     if (!sku) return single.barcode.trim() || single.cost ? { inputs: [], problem: 'Enter the SKU too' } : { inputs: [] };
@@ -165,8 +165,8 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
         handleSubmit();
       }}
     >
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
-        <div className="md:col-span-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+        <div>
           <label className="block text-sm text-ink-secondary mb-1.5">Product Image</label>
           <div className="group relative">
             <button
@@ -240,7 +240,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
             onChange={handleFile}
           />
         </div>
-        <div className="md:col-span-3 space-y-4">
+        <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm text-ink-secondary">Name</label>
@@ -336,9 +336,9 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
             <h3 className="text-sm font-semibold text-ink-primary">What does it come in?</h3>
             <p className="text-xs text-ink-muted">Choose up to {MAX_ATTRIBUTES}, for example size and color. Choose nothing if it is one item only.</p>
           </div>
-          {grid.lists.error && <p className="text-sm text-error">Your attributes could not be loaded. You can add the variants later.</p>}
-          {!grid.lists.loading && !grid.lists.error && <VariantGridFields vm={grid} basePrice={Number(basePrice) || 0} disabled={submitting} />}
-          {!grid.inUse.length && (
+          {added.lists.error && <p className="text-sm text-error">Your attributes could not be loaded. You can add the variants later.</p>}
+          {!added.lists.loading && !added.lists.error && <NewVariantsFields vm={added} basePrice={Number(basePrice) || 0} disabled={submitting} />}
+          {!added.inUse.length && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <label className="block text-sm text-ink-secondary">
                 SKU (optional)
@@ -381,7 +381,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ categories, onSubmit, onUpdat
       )}
       <div className="pt-2">
         <LoadingButton loading={submitting} loadingLabel={editingProduct ? 'Saving…' : 'Creating…'}>
-          {editingProduct ? 'Save Changes' : grid.count > 1 ? `Create Product with ${grid.count} variants` : 'Create Product'}
+          {editingProduct ? 'Save Changes' : added.count > 1 ? `Create Product with ${added.count} variants` : 'Create Product'}
         </LoadingButton>
       </div>
     </form>

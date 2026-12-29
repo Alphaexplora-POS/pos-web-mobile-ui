@@ -3,7 +3,7 @@ import LoadingButton from '../../../shared/components/LoadingButton';
 import Select from '../../../shared/components/Select';
 import { fitsOnTag, MAX_TAGS, TAG_PAPERS, tagCode, tagsPage } from '../models/priceTags';
 import type { TagPaper } from '../models/priceTags';
-import { storeBarcode } from '../models/optionGrid';
+import { storeBarcode } from '../models/newVariants';
 import { variantName } from '../models/productTypes';
 import type { Product, ProductVariant } from '../models/productTypes';
 
