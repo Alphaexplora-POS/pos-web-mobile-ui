@@ -20,9 +20,10 @@ const PAGE_SIZE = 20;
 export const useShiftLogs = () => {
   const { isTenantWide } = useRole();
   // The branch and the terminal are in the address: the Terminals tab uses the same branch and links to one terminal.
+  // So is a single shift, which the dashboard's alerts link to.
   const [params, setParams] = useSearchParams();
   const [others, setOthers] = useState<ShiftFilters>(NO_FILTERS);
-  const filters: ShiftFilters = { ...others, branchId: params.get('branch') ?? '', terminalId: params.get('terminal') ?? '' };
+  const filters: ShiftFilters = { ...others, id: params.get('shift') ?? '', branchId: params.get('branch') ?? '', terminalId: params.get('terminal') ?? '' };
   const [isExporting, setIsExporting] = useState(false);
 
   const page = useServerPagination((p) => fetchShiftsPage(filters, p, PAGE_SIZE), PAGE_SIZE, {
@@ -56,10 +57,10 @@ export const useShiftLogs = () => {
 
   const applyFilters = (next: ShiftFilters) => {
     setOthers(next);
-    if (next.branchId === filters.branchId && next.terminalId === filters.terminalId) return;
+    if (next.id === filters.id && next.branchId === filters.branchId && next.terminalId === filters.terminalId) return;
     setParams((old) => {
       const updated = new URLSearchParams(old);
-      for (const [key, id] of [['branch', next.branchId], ['terminal', next.terminalId]]) {
+      for (const [key, id] of [['shift', next.id], ['branch', next.branchId], ['terminal', next.terminalId]]) {
         if (id) updated.set(key, id);
         else updated.delete(key);
       }
@@ -73,7 +74,7 @@ export const useShiftLogs = () => {
     isFiltered: Object.values(filters).some(Boolean),
     /** Another branch has other terminals and people, so those two filters start again. */
     setFilter: (patch: Partial<ShiftFilters>) =>
-      applyFilters({ ...filters, ...(patch.branchId === undefined ? {} : { terminalId: '', employeeId: '' }), ...patch }),
+      applyFilters({ ...filters, id: '', ...(patch.branchId === undefined ? {} : { terminalId: '', employeeId: '' }), ...patch }),
     clearFilters: () => applyFilters(NO_FILTERS),
     showBranch: isTenantWide,
     branches,

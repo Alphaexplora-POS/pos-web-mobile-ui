@@ -5,6 +5,7 @@ import { closedHow, type ShiftFilters, type ShiftLog } from './shiftTypes';
 const HEADERS = [
   'Business day', 'Branch', 'Terminal', 'Cashier', 'Status', 'Opened', 'Closed', 'Closed by', 'Force-close reason', 'Opening cash', 'Expected cash',
   'Counted cash', 'Difference', 'Over or short', 'Vault deposit', 'Counts that did not match', 'Note', 'Sales', 'Net sales',
+  'Left by the last shift', 'Opening difference', 'Opening note',
 ];
 
 // 'sv-SE' formats as YYYY-MM-DD HH:mm:ss, which spreadsheets sort and parse correctly.
@@ -34,6 +35,9 @@ export const shiftsToCsv = (shifts: ShiftLog[]): string =>
       textCell(s.note),
       s.saleCount === null ? '' : String(s.saleCount),
       money(s.netSales),
+      money(s.openingCheck?.expected ?? null),
+      money(s.openingCheck?.variance ?? null),
+      textCell(s.openingCheck?.note ?? null),
     ]),
   ]);
 

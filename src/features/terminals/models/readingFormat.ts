@@ -1,4 +1,5 @@
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
+import type { OpeningCheck } from './readingTypes';
 
 const ZONE = 'Asia/Manila';
 
@@ -29,6 +30,9 @@ export const overShortLabel = (variance: number | null): 'Not counted' | 'Balanc
   if (Math.abs(variance) < 0.005) return 'Balanced';
   return variance < 0 ? 'Short' : 'Over';
 };
+
+/** Only worth showing when the drawer was opened with another amount than the last shift left. */
+export const openingIsOff = (check: OpeningCheck | null | undefined): check is OpeningCheck => !!check && overShortLabel(check.variance) !== 'Balanced';
 
 /** Old readings kept a total of net sales, and it is never rewritten. So that total says it is net. */
 export const sinceOpeningTitle = ({ accumulatedBasis }: { accumulatedBasis: 'gross' | 'net' }): string =>

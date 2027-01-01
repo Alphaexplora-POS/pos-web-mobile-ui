@@ -1,3 +1,5 @@
+import type { OpeningCheck } from '../../terminals/models/readingTypes';
+
 /** One shift of a cashier, open or closed. The figures are null while it is open, and on shifts from before X-readings. */
 export interface ShiftLog {
   id: string;
@@ -11,6 +13,8 @@ export interface ShiftLog {
   openedAt: string;
   closedAt: string | null;
   openingFloat: number | null;
+  /** Against what the last shift left. Null when there was nothing to compare with. */
+  openingCheck?: OpeningCheck | null;
   countedCash: number | null;
   expectedCash: number | null;
   cashVariance: number | null;
@@ -31,6 +35,8 @@ export interface ShiftLog {
 
 /** An empty text means no filter. Dates are business days, "YYYY-MM-DD". */
 export interface ShiftFilters {
+  /** One shift, from a link. */
+  id: string;
   branchId: string;
   terminalId: string;
   employeeId: string;
@@ -39,7 +45,7 @@ export interface ShiftFilters {
   dateTo: string;
 }
 
-export const NO_FILTERS: ShiftFilters = { branchId: '', terminalId: '', employeeId: '', status: '', dateFrom: '', dateTo: '' };
+export const NO_FILTERS: ShiftFilters = { id: '', branchId: '', terminalId: '', employeeId: '', status: '', dateFrom: '', dateTo: '' };
 
 export interface CashMovement {
   id: string;

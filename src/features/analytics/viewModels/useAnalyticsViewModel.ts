@@ -61,7 +61,7 @@ export const useAnalyticsViewModel = (tenantWide: boolean) => {
     return {
       trend: trendView(data.trend.days),
       discounts: discountMix(data.discounts.by_type),
-      alerts: buildAlerts(data.low_stock.items, data.low_stock.count, data.approvals.refunds),
+      alerts: buildAlerts(data.low_stock.items, data.low_stock.count, data.approvals.refunds, data.cash_alerts?.shifts),
     };
   }, [data]);
 

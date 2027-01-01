@@ -1,7 +1,7 @@
 import ErrorState from '../../../shared/components/ErrorState';
 import { errorMessage } from '../../../shared/hooks/useResource';
-import { formatBusinessDate, formatManilaTime, formatMoney } from '../../terminals/models/readingFormat';
-import { Difference, Row } from '../../terminals/views/readingParts';
+import { formatBusinessDate, formatManilaTime, formatMoney, openingIsOff } from '../../terminals/models/readingFormat';
+import { Difference, OpeningRows, Row } from '../../terminals/views/readingParts';
 import { closedHow, MOVEMENT_LABELS, type ShiftLog } from '../models/shiftTypes';
 import { useCashMovements } from '../viewModels/useShiftLogs';
 
@@ -64,6 +64,12 @@ const ShiftDetails: React.FC<{ shift: ShiftLog }> = ({ shift: s }) => (
         </p>
         {s.note && <p className="[overflow-wrap:anywhere]">Note: {s.note}</p>}
       </div>
+    )}
+    {openingIsOff(s.openingCheck) && (
+      <section>
+        <h3 className="mb-1 text-sm font-semibold text-ink-primary">Opening cash</h3>
+        <OpeningRows check={s.openingCheck} openingCash={s.openingFloat} />
+      </section>
     )}
     <section>
       <h3 className="mb-2 text-sm font-semibold text-ink-primary">Cash in, cash out and deposits</h3>

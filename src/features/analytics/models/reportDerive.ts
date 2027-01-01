@@ -1,4 +1,6 @@
+import { formatCurrency } from '../../../shared/utils/formatCurrency';
 import type {
+  CashAlertRow,
   DateRange,
   DiscountTypeRow,
   Kpis,
@@ -124,9 +126,31 @@ export interface AlertItem {
   to: string;
 }
 
+/** One alert per problem: a shift can start with the wrong cash and also end over by a deposit. */
+const cashAlertItems = (s: CashAlertRow): AlertItem[] => {
+  const where = [s.cashier ?? 'Unknown cashier', s.terminal_name, s.branch_name].join(', ');
+  const to = `/terminals?section=shifts&shift=${s.shift_id}`;
+  return [
+    ...(s.opening
+      ? [{
+          key: `opening-${s.shift_id}`, tone: 'warning' as const, to,
+          title: `Opening cash ${s.opening.difference < 0 ? 'short' : 'over'} ${formatCurrency(Math.abs(s.opening.difference))}`,
+          detail: `${where}. ${s.opening.left_by ?? 'The last shift'} left ${formatCurrency(s.opening.left)}, this shift opened with ${formatCurrency(s.opening.opened_with)}`,
+        }]
+      : []),
+    ...(s.vault
+      ? [{
+          key: `vault-${s.shift_id}`, tone: 'warning' as const, to,
+          title: `Drawer over ${formatCurrency(s.vault.amount)}, same as the last vault deposit`,
+          detail: `${where}. Check if the deposit${s.vault.deposited_by ? ` of ${s.vault.deposited_by}` : ''} is really in the vault`,
+        }]
+      : []),
+  ];
+};
+
 /** Bell items, built only from live queues the API really has. */
-export const buildAlerts = (lowStock: LowStockRow[], lowStockCount: number, refunds: RefundApprovalRow[]): AlertItem[] => {
-  const alerts: AlertItem[] = [];
+export const buildAlerts = (lowStock: LowStockRow[], lowStockCount: number, refunds: RefundApprovalRow[], cash: CashAlertRow[] = []): AlertItem[] => {
+  const alerts: AlertItem[] = cash.flatMap(cashAlertItems);
   if (lowStockCount > 0) {
     const branches = new Set(lowStock.map((i) => i.branch_name)).size;
     alerts.push({

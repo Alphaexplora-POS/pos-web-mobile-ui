@@ -1,5 +1,5 @@
 import { center, row, rule, sign, text, title, type SlipLine } from '../../../shared/models/slip';
-import { formatBusinessDate, formatManilaTime, formatMoney, overShortLabel, sinceOpeningTitle } from './readingFormat';
+import { formatBusinessDate, formatManilaTime, formatMoney, openingIsOff, overShortLabel, sinceOpeningTitle } from './readingFormat';
 import type { DayView, DrawerFigures, InvoiceUsage, RunningTotal, ShiftReading, ZReading } from './readingTypes';
 
 export interface SlipHeader {
@@ -143,6 +143,13 @@ export const xReadingSlip = (r: ShiftReading, header: SlipHeader, reprint: boole
       ]
     : []),
   ...(r.varianceNote ? [text(`Note: ${r.varianceNote}`)] : []),
+  ...(openingIsOff(r.openingCheck)
+    ? [
+        row('Last shift left', formatMoney(r.openingCheck.expected)),
+        row(`Opening ${overShortLabel(r.openingCheck.variance)}`.toUpperCase(), formatMoney(Math.abs(r.openingCheck.variance)), true),
+        ...(r.openingCheck.note ? [text(`Opening note: ${r.openingCheck.note}`)] : []),
+      ]
+    : []),
   ...(r.closedByName && r.closedByName !== r.cashier ? [text(`Closed by: ${r.closedByName}`)] : []),
   ...cashCount(r),
   ...foot(['Cashier', 'Received by']),

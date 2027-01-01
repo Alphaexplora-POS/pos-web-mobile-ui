@@ -29,6 +29,16 @@ export interface CashCount {
   coins: number;
 }
 
+/** The opening cash against what the last shift left in the drawer. */
+export interface OpeningCheck {
+  /** What the last shift left. */
+  expected: number;
+  leftBy: string | null;
+  /** Negative when the drawer was opened with less. */
+  variance: number;
+  note: string | null;
+}
+
 /** What makes up the expected cash. */
 export interface DrawerFigures {
   openingFloat: number | null;
@@ -98,6 +108,8 @@ export interface ShiftReading extends SalesFigures, DrawerFigures, InvoiceUsage 
   /** Null when only the total was typed, and on older readings. */
   cashCount?: CashCount | null;
   cashVariance: number | null;
+  /** Null when there was nothing to compare with: the first shift after a Z-reading, and older readings. */
+  openingCheck?: OpeningCheck | null;
   /** Put in the vault after the count, so it does not change the count or the difference. */
   vaultDeposit: number | null;
   varianceNote: string | null;

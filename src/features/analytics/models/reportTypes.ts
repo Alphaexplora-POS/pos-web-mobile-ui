@@ -126,6 +126,20 @@ export interface LowStockRow {
   suggested_qty: number;
 }
 
+/** A shift of the last 7 days whose cash should be looked at. */
+export interface CashAlertRow {
+  shift_id: string;
+  branch_id: string;
+  branch_name: string;
+  terminal_name: string;
+  cashier: string | null;
+  opened_at: string;
+  /** Opened with another amount than the last shift left. */
+  opening: { left: number; left_by: string | null; opened_with: number; difference: number } | null;
+  /** Over by exactly the last vault deposit. */
+  vault: { amount: number; deposited_by: string | null } | null;
+}
+
 export interface ReportDashboard {
   summary: Summary;
   trend: { days: TrendDay[] };
@@ -135,6 +149,8 @@ export interface ReportDashboard {
   top_products: { products: ProductRow[] };
   approvals: { pending_count: number; awaiting_payout_count: number; refunds: RefundApprovalRow[] };
   low_stock: { count: number; items: LowStockRow[]; reorder_points_unset: { branch_id: string; variants_without_reorder_point: number }[] };
+  /** Missing on an older server. */
+  cash_alerts?: { shifts: CashAlertRow[] };
 }
 
 export type RangePreset = 'today' | 'month' | '14d' | 'custom';

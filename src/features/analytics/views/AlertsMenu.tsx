@@ -47,7 +47,7 @@ const AlertsMenu: React.FC<{ alerts: AlertItem[] }> = ({ alerts }) => {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-12 z-30 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-lg">
+        <div className="absolute right-0 top-12 z-30 w-80 max-h-[70vh] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-line bg-white shadow-lg">
           <p className="border-b border-line px-4 py-3 text-[13.5px] font-semibold text-ink-primary">Alerts ({alerts.length})</p>
           {alerts.length === 0 ? (
             <p className="px-4 py-5 text-sm text-ink-muted">Nothing needs attention.</p>

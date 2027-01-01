@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { SlipButton } from '../../../shared/components/SlipPreview';
-import { Difference, linkButton, Row } from './readingParts';
+import { Difference, linkButton, OpeningRows, Row } from './readingParts';
 import ReceiptsOfDay from './ReceiptsOfDay';
 import StatusBadge from './StatusBadge';
-import { formatCutoff, formatManilaTime, formatMoney, lateText, overShortLabel, sinceOpeningTitle } from '../models/readingFormat';
+import { formatCutoff, formatManilaTime, formatMoney, lateText, openingIsOff, overShortLabel, sinceOpeningTitle } from '../models/readingFormat';
 import { xReadingSlip } from '../models/readingSlip';
 import type { SlipHeader } from '../models/readingSlip';
 import type { CashCount, DayShift, DrawerFigures, InvoiceUsage, MethodTotal, ReadingHours, RunningTotal, ShiftReading, ZReading } from '../models/readingTypes';
@@ -137,6 +137,12 @@ const ShiftFigures: React.FC<{ r: ShiftReading }> = ({ r }) => (
         {!!r.vaultDeposit && <Row label="Put in the vault" value={formatMoney(r.vaultDeposit)} />}
         {!!r.vaultDeposit && r.countedCash !== null && <Row label="Left in the drawer" value={formatMoney(r.countedCash - r.vaultDeposit)} />}
       </DrawerRows>
+      {openingIsOff(r.openingCheck) && (
+        <section>
+          <Heading>Opening cash</Heading>
+          <OpeningRows check={r.openingCheck} openingCash={r.openingFloat} />
+        </section>
+      )}
       <CashCountRows count={r.cashCount} />
     </div>
   </div>
@@ -161,6 +167,7 @@ const ShiftItem: React.FC<{ shift: DayShift; header: SlipHeader }> = ({ shift, h
             <>
               <div className="font-medium tabular-nums text-ink-primary">{formatMoney(x.netSales)}</div>
               <Difference variance={x.cashVariance} />
+              {openingIsOff(x.openingCheck) && <div className="text-xs">Opening: <Difference variance={x.openingCheck.variance} /></div>}
               {!!x.vaultDeposit && <div className="text-xs text-ink-muted">Vault deposit {formatMoney(x.vaultDeposit)}</div>}
             </>
           ) : (
