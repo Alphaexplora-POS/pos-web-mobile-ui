@@ -13,6 +13,7 @@ import KpiCards from './KpiCards';
 import PaymentMixPanel from './PaymentMixPanel';
 import ProductsPanel from './ProductsPanel';
 import QueuesPanel from './QueuesPanel';
+import TerminalPerformance from './TerminalPerformance';
 import TrendPanel from './TrendPanel';
 
 const PRESET_OPTIONS = (Object.keys(PRESET_LABELS) as RangePreset[]).map((value) => ({ value, label: PRESET_LABELS[value] }));
@@ -120,6 +121,8 @@ const Analytics: React.FC = () => {
               branches={data.branches.branches}
               lastDayLabel={vm.preset !== 'custom' ? 'Today' : data.summary.range.to}
             />
+
+            {data.terminals && <TerminalPerformance terminals={data.terminals.terminals} />}
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
               <ProductsPanel products={data.top_products.products} rangeText={vm.rangeText} />

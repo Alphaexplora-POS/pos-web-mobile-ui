@@ -10,7 +10,7 @@ const cell = (v: string | number | null): string => {
 
 const row = (...values: (string | number | null)[]): string => values.map(cell).join(',');
 
-/** One CSV with the numbers the dashboard shows: totals, branches, products, discounts, payments. */
+/** One CSV with the numbers the dashboard shows: totals, branches, terminals, products, discounts, payments. */
 export const buildReportCsv = (d: ReportDashboard, label: string): string => {
   const k = d.summary.current;
   const lines: string[] = [
@@ -32,6 +32,15 @@ export const buildReportCsv = (d: ReportDashboard, label: string): string => {
       row(b.branch_name, b.total_transactions, b.net_sales, b.avg_basket, b.discount_pct),
     ),
     '',
+    ...(d.terminals
+      ? [
+          row('Terminal', 'Branch', 'Transactions', 'Net sales', 'Avg basket', 'Cash short', 'Cash over', 'Shifts', 'Shifts off', 'Day without Z-reading'),
+          ...d.terminals.terminals.map((t) =>
+            row(t.terminal_name, t.branch_name, t.total_transactions, t.net_sales, t.avg_basket, t.cash_short, t.cash_over, t.shift_count, t.shifts_off, t.open_day),
+          ),
+          '',
+        ]
+      : []),
     row('Product', 'Units sold', 'Revenue (before discounts)', 'Cost', 'Stock on hand'),
     ...d.top_products.products.map((p) => row(p.product_name, p.units_sold, p.revenue, p.total_cost, p.stock_on_hand)),
     '',

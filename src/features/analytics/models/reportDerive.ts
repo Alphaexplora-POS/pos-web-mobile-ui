@@ -19,6 +19,10 @@ export const manilaToday = (now: Date = new Date()): string =>
 export const daysBetween = (from: string, to: string): number =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 
+/** "2026-12-27" -> "Dec 27". A business day has no time zone, so it is never shifted. */
+export const shortDay = (day: string): string =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-PH', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+
 export const MAX_RANGE_DAYS = 366;
 
 /** Why a custom range can't be used, or null when it can. */

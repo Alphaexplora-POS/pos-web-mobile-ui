@@ -64,6 +64,27 @@ export interface BranchRow {
   pct_of_target: number | null;
 }
 
+/** From its Z-readings plus the running day, so it is live and adds up to the branch. */
+export interface TerminalPerformanceRow {
+  terminal_id: string;
+  terminal_name: string;
+  branch_id: string;
+  branch_name: string;
+  total_transactions: number;
+  net_sales: number;
+  avg_basket: number | null;
+  z_count: number;
+  /** Both positive, added up over the Z-readings. */
+  cash_short: number;
+  cash_over: number;
+  shift_count: number;
+  /** Shifts whose cash, or opening cash, was not right. */
+  shifts_off: number;
+  /** The business day that has no Z-reading yet, also when it is outside the selected period. */
+  open_day: string | null;
+  z_overdue: boolean;
+}
+
 export interface PaymentMethodRow {
   method_id: string;
   method_name: string;
@@ -144,6 +165,8 @@ export interface ReportDashboard {
   summary: Summary;
   trend: { days: TrendDay[] };
   branches: { target_month: string; branches: BranchRow[] };
+  /** Missing on an older server. */
+  terminals?: { terminals: TerminalPerformanceRow[] };
   payment_mix: { methods: PaymentMethodRow[] };
   discounts: { by_type: DiscountTypeRow[]; outliers: OutlierRow[] };
   top_products: { products: ProductRow[] };

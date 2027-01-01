@@ -1,8 +1,6 @@
+import { shortDay } from '../models/reportDerive';
 import type { TrendView } from '../models/reportDerive';
 import { formatAmount } from '../../../shared/utils/formatCurrency';
-
-const shortDay = (day: string): string =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 const TrendPanel: React.FC<{ trend: TrendView; rangeText: string }> = ({ trend, rangeText }) => {
   const { bars } = trend;
