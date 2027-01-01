@@ -16,7 +16,7 @@ import {
   reassignEmployeeBranch,
 } from '../models/branchesApi';
 import { fetchTerminals } from '../../terminals/models/terminalsApi';
-import { TERMINALS_KEY } from '../../terminals/viewModels/useTerminalsViewModel';
+import { TERMINALS_KEY } from '../../terminals/viewModels/useDayActions';
 import { useRole } from '../../../shared/hooks/useRole';
 import { notifySuccess } from '../../../shared/utils/notify';
 

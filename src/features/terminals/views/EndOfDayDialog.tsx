@@ -19,6 +19,8 @@ interface EndOfDayDialogProps {
   header: SlipHeader;
   /** Printed on the totals so far. */
   printedBy: string;
+  /** A shift to show open, from a link. */
+  focusShift?: string;
   onRunZ: (count?: { countedCash: number; cashCount?: CashCount }) => Promise<ZReading | null>;
   onReopen: () => Promise<boolean>;
   onForceClose: (shift: DayShift) => void;
@@ -30,7 +32,7 @@ type Step = 'review' | 'confirm-z' | 'confirm-reopen';
 const plainButton = 'px-4 py-2 rounded-md border border-line text-ink-secondary hover:bg-canvas disabled:opacity-50';
 
 /** The manager's end of day, done from the office instead of on the tablet. */
-const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, printedBy, onRunZ, onReopen, onForceClose, onClose }) => {
+const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, printedBy, focusShift, onRunZ, onReopen, onForceClose, onClose }) => {
   const [result, setResult] = useState<ZReading | null>(null);
   const { data: view, error, isPending, refetch } = useTerminalDay(terminalId, result === null);
 
@@ -57,7 +59,7 @@ const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, pri
     );
   }
   if (view) {
-    return <Review view={view} header={header} printedBy={printedBy} onRunZ={onRunZ} onDone={setResult} onReopen={onReopen} onForceClose={onForceClose} onClose={onClose} />;
+    return <Review view={view} header={header} printedBy={printedBy} focusShift={focusShift} onRunZ={onRunZ} onDone={setResult} onReopen={onReopen} onForceClose={onForceClose} onClose={onClose} />;
   }
   if (isPending) return <LoadingState label="Loading the day..." />;
   return <ErrorState message={errorMessage(error) ?? 'Could not load this day'} onRetry={() => void refetch()} />;
@@ -65,7 +67,7 @@ const EndOfDayDialog: React.FC<EndOfDayDialogProps> = ({ terminalId, header, pri
 
 type ReviewProps = Omit<EndOfDayDialogProps, 'terminalId'> & { view: DayView; onDone: (reading: ZReading) => void };
 
-const Review: React.FC<ReviewProps> = ({ view, header, printedBy, onRunZ, onDone, onReopen, onForceClose, onClose }) => {
+const Review: React.FC<ReviewProps> = ({ view, header, printedBy, focusShift, onRunZ, onDone, onReopen, onForceClose, onClose }) => {
   const [step, setStep] = useState<Step>('review');
   const [recount, setRecount] = useState(false);
   const [count, setCount] = useState(emptyCashCount);
@@ -189,7 +191,7 @@ const Review: React.FC<ReviewProps> = ({ view, header, printedBy, onRunZ, onDone
 
       <section>
         <h3 className="mb-2 text-sm font-semibold text-ink-primary">Shifts</h3>
-        <ShiftList shifts={view.shifts} header={header} />
+        <ShiftList shifts={view.shifts} header={header} focusShift={focusShift} />
       </section>
 
       <section>

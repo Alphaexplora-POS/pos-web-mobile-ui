@@ -1,17 +1,17 @@
 import { apiRequest } from '../../../shared/models/apiClient';
 import { toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
-import type { CashMovement, ShiftFilters, ShiftLog } from './shiftTypes';
+import type { CashMovement, DayFilters, ShiftLog } from './shiftTypes';
 
-export const fetchShiftsPage = async (filters: ShiftFilters, page: number, limit: number): Promise<ServerPage<ShiftLog>> => {
+const fetchShiftsPage = async ({ shiftId, status, ...filters }: DayFilters, page: number, limit: number): Promise<ServerPage<ShiftLog>> => {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) });
-  Object.entries(filters).forEach(([key, value]) => value && query.set(key, value));
+  Object.entries({ ...filters, id: shiftId, dayStatus: status }).forEach(([key, value]) => value && query.set(key, value));
   return toServerPage<ShiftLog>(await apiRequest<unknown>(`/identity/sessions?${query}`), 'sessions');
 };
 
 const EXPORT_PAGE_SIZE = 100; // the most the server returns in one answer
 
-/** Every shift that matches, for the CSV. Refuses instead of giving half a file. */
-export const fetchAllShifts = async (filters: ShiftFilters, maxRows: number): Promise<ShiftLog[]> => {
+/** Every shift of the days that match, for the CSV. Refuses instead of giving half a file. */
+export const fetchAllShifts = async (filters: DayFilters, maxRows: number): Promise<ShiftLog[]> => {
   const all: ShiftLog[] = [];
   for (let page = 1; ; page += 1) {
     const { items, total } = await fetchShiftsPage(filters, page, EXPORT_PAGE_SIZE);

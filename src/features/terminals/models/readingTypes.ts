@@ -125,6 +125,9 @@ export interface DayShift {
   status: 'open' | 'closed';
   openedAt: string;
   closedAt: string | null;
+  forceCloseReason?: string | null;
+  openingFloat?: number | null;
+  openingCheck?: OpeningCheck | null;
   /** Null while the shift is open, and for shifts closed before X-readings were saved. */
   xReading: ShiftReading | null;
 }
@@ -174,13 +177,34 @@ export interface ZReading extends SalesFigures, DrawerFigures, InvoiceUsage, Run
   shifts: DayShift[];
 }
 
-export interface ReadingRange {
-  from: string;
-  to: string;
+/** One terminal on one business day, as a row in the list. */
+export interface ReadingDay {
+  terminalId: string;
+  terminalName: string | null;
+  branchId: string;
+  branchName: string | null;
+  min: string | null;
+  ptuNumber: string | null;
+  ptuIssuedOn: string | null;
+  birAccredited: boolean;
+  businessDate: string | null;
+  /** done: it has its Z-reading. */
+  state: 'open' | 'awaiting_z' | 'overdue' | 'done';
+  readingId: string | null;
+  readingNumber: number | null;
+  /** Set when it is a second Z-reading of the same day. */
+  addsToReadingId: string | null;
+  generatedByName: string | null;
+  shiftCount: number;
+  cashiers: string[];
+  /** Shifts whose cash, or opening cash, was not right. A day can balance while its shifts do not. */
+  shiftsOff: number;
+  openShift: { sessionId: string; cashier: string | null } | null;
+  /** Null until the Z-reading. */
+  netSales: number | null;
+  cashVariance: number | null;
+  vaultDeposits: number | null;
 }
-
-/** Most readings the server returns in one answer. */
-export const HISTORY_LIMIT = 100;
 
 /** Per-branch rules for closing (owner and area manager change them). */
 export interface EndOfDaySettings {

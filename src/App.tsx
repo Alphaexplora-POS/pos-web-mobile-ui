@@ -154,7 +154,7 @@ const AdminApp: React.FC = () => {
               </ProtectedLayout>
             }
           />
-          <Route path="/shifts" element={<Navigate to="/terminals?section=shifts" replace />} />
+          <Route path="/shifts" element={<Navigate to="/terminals?section=readings" replace />} />
           <Route
             path="/configuration"
             element={

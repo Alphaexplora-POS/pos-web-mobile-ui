@@ -129,7 +129,7 @@ export interface AlertItem {
 /** One alert per problem: a shift can start with the wrong cash and also end over by a deposit. */
 const cashAlertItems = (s: CashAlertRow): AlertItem[] => {
   const where = [s.cashier ?? 'Unknown cashier', s.terminal_name, s.branch_name].join(', ');
-  const to = `/terminals?section=shifts&shift=${s.shift_id}`;
+  const to = `/terminals?section=readings&shift=${s.shift_id}`;
   return [
     ...(s.opening
       ? [{

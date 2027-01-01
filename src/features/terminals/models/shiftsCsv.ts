@@ -1,6 +1,6 @@
 import { csvFile, textCell } from '../../../shared/utils/csv';
-import { overShortLabel } from '../../terminals/models/readingFormat';
-import { closedHow, type ShiftFilters, type ShiftLog } from './shiftTypes';
+import { overShortLabel } from './readingFormat';
+import { closedHow, type DayFilters, type ShiftLog } from './shiftTypes';
 
 const HEADERS = [
   'Business day', 'Branch', 'Terminal', 'Cashier', 'Status', 'Opened', 'Closed', 'Closed by', 'Force-close reason', 'Opening cash', 'Expected cash',
@@ -43,8 +43,8 @@ export const shiftsToCsv = (shifts: ShiftLog[]): string =>
 
 const slug = (text = ''): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-/** e.g. shift-logs_main-branch_2026-12-01_to_2026-12-29.csv */
-export const shiftsFileName = ({ dateFrom, dateTo }: ShiftFilters, branchName?: string): string => {
+/** e.g. shifts_main-branch_2026-12-01_to_2026-12-29.csv */
+export const shiftsFileName = ({ dateFrom, dateTo }: DayFilters, branchName?: string): string => {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Manila' });
-  return `${['shift-logs', slug(branchName), `${dateFrom || 'start'}_to_${dateTo || today}`].filter(Boolean).join('_')}.csv`;
+  return `${['shifts', slug(branchName), `${dateFrom || 'start'}_to_${dateTo || today}`].filter(Boolean).join('_')}.csv`;
 };

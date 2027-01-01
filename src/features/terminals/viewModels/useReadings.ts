@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchEndOfDaySettings, fetchReadings, fetchTerminalDay } from '../models/readingsApi';
-import type { ReadingRange } from '../models/readingTypes';
+import { fetchEndOfDaySettings, fetchReading, fetchTerminalDay } from '../models/readingsApi';
 import { fetchReceipts } from '../models/receiptsApi';
-import { TERMINALS_KEY } from './useTerminalsViewModel';
+import { fetchCashMovements } from '../models/shiftsApi';
+import { TERMINALS_KEY } from './useDayActions';
 
 /** The day a manager is about to close. Never shown from memory: the figures must be the current ones. */
 export const useTerminalDay = (terminalId: string, enabled: boolean) =>
@@ -15,11 +15,19 @@ export const useTerminalDay = (terminalId: string, enabled: boolean) =>
     refetchInterval: 30_000,
   });
 
-export const useReadingHistory = (terminalId: string, range: ReadingRange) =>
+/** A saved Z-reading never changes. */
+export const useReading = (terminalId: string, readingId: string) =>
   useQuery({
-    queryKey: [...TERMINALS_KEY, 'readings', terminalId, range.from, range.to],
-    queryFn: () => fetchReadings(terminalId, range),
-    staleTime: 60_000,
+    queryKey: [...TERMINALS_KEY, 'reading', readingId],
+    queryFn: () => fetchReading(terminalId, readingId),
+    staleTime: 5 * 60_000,
+  });
+
+export const useCashMovements = (shiftId: string) =>
+  useQuery({
+    queryKey: [...TERMINALS_KEY, 'movements', shiftId],
+    queryFn: () => fetchCashMovements(shiftId),
+    staleTime: 30_000,
   });
 
 export const useReceipts = (readingId: string) =>

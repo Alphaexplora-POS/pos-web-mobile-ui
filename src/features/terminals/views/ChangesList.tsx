@@ -4,7 +4,7 @@ import Pagination from '../../../shared/components/Pagination';
 import { useServerPagination } from '../../../shared/hooks/useServerPagination';
 import { formatManilaTime } from '../models/readingFormat';
 import { changedFields, CHANGES_PAGE_SIZE, fetchTerminalChanges, terminalActionText, type TerminalChange } from '../models/terminalChanges';
-import { TERMINALS_KEY } from '../viewModels/useTerminalsViewModel';
+import { TERMINALS_KEY } from '../viewModels/useDayActions';
 
 const ROLES: Record<string, string> = {
   superadmin: 'Steward support',

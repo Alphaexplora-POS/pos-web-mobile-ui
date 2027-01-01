@@ -1,6 +1,7 @@
 import { apiRequest } from '../../../shared/models/apiClient';
-import { HISTORY_LIMIT } from './readingTypes';
-import type { CashCount, DayView, EndOfDayPatch, EndOfDaySettings, ReadingRange, ZReading } from './readingTypes';
+import { toServerPage, type ServerPage } from '../../../shared/hooks/useServerPagination';
+import type { CashCount, DayView, EndOfDayPatch, EndOfDaySettings, ReadingDay, ZReading } from './readingTypes';
+import type { DayFilters } from './shiftTypes';
 
 export const fetchTerminalDay = (terminalId: string): Promise<DayView> =>
   apiRequest<DayView>(`/identity/terminals/${terminalId}/day`);
@@ -16,12 +17,18 @@ export const runZReading = (terminalId: string, count?: { countedCash: number; c
 export const reopenTerminalDay = (terminalId: string): Promise<unknown> =>
   apiRequest(`/identity/terminals/${terminalId}/reopen-day`, { method: 'POST', body: '{}' });
 
-export const fetchReadings = async (terminalId: string, { from, to }: ReadingRange): Promise<ZReading[]> => {
-  const query = new URLSearchParams({ limit: String(HISTORY_LIMIT) });
-  if (from) query.set('dateFrom', from);
-  if (to) query.set('dateTo', to);
-  const data = await apiRequest<{ readings: ZReading[] }>(`/identity/terminals/${terminalId}/readings?${query}`);
-  return data.readings ?? [];
+/** One saved Z-reading with its shifts. */
+export const fetchReading = async (terminalId: string, readingId: string): Promise<ZReading> => {
+  const data = await apiRequest<{ readings: ZReading[] }>(`/identity/terminals/${terminalId}/readings?readingId=${readingId}`);
+  const [reading] = data.readings ?? [];
+  if (!reading) throw new Error('This reading was not found.');
+  return reading;
+};
+
+export const fetchReadingDays = async (filters: DayFilters, page: number, limit: number): Promise<ServerPage<ReadingDay>> => {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  Object.entries(filters).forEach(([key, value]) => value && query.set(key, value));
+  return toServerPage<ReadingDay>(await apiRequest<unknown>(`/identity/terminals/reading-days?${query}`), 'days');
 };
 
 export const fetchEndOfDaySettings = (branchId: string): Promise<EndOfDaySettings> =>

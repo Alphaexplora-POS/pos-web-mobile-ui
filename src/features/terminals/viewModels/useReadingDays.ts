@@ -8,29 +8,31 @@ import { fetchBranches } from '../../../shared/models/branchesApi';
 import { downloadTextFile } from '../../../shared/utils/downloadFile';
 import { notifyError, notifySuccess } from '../../../shared/utils/notify';
 import { fetchEmployees } from '../../branches/models/branchesApi';
-import { fetchTerminals } from '../../terminals/models/terminalsApi';
-import { TERMINALS_KEY } from '../../terminals/viewModels/useTerminalsViewModel';
+import { fetchTerminals } from '../models/terminalsApi';
 import { EXPORT_MAX_ROWS, exportRangeError } from '../../transactions/models/transactionsCsv';
 import { shiftsFileName, shiftsToCsv } from '../models/shiftsCsv';
-import { fetchAllShifts, fetchCashMovements, fetchShiftsPage } from '../models/shiftsApi';
-import { NO_FILTERS, type ShiftFilters } from '../models/shiftTypes';
+import { fetchAllShifts } from '../models/shiftsApi';
+import { NO_FILTERS, type DayFilters } from '../models/shiftTypes';
+import { fetchReadingDays } from '../models/readingsApi';
+import { TERMINALS_KEY } from './useDayActions';
 
 const PAGE_SIZE = 20;
 
-export const useShiftLogs = () => {
+/** The Readings tab: a row per terminal and business day. */
+export const useReadingDays = () => {
   const { isTenantWide } = useRole();
   // The branch and the terminal are in the address: the Terminals tab uses the same branch and links to one terminal.
   // So is a single shift, which the dashboard's alerts link to.
   const [params, setParams] = useSearchParams();
-  const [others, setOthers] = useState<ShiftFilters>(NO_FILTERS);
-  const filters: ShiftFilters = { ...others, id: params.get('shift') ?? '', branchId: params.get('branch') ?? '', terminalId: params.get('terminal') ?? '' };
+  const [others, setOthers] = useState<DayFilters>(NO_FILTERS);
+  const filters: DayFilters = { ...others, shiftId: params.get('shift') ?? '', branchId: params.get('branch') ?? '', terminalId: params.get('terminal') ?? '' };
   const [isExporting, setIsExporting] = useState(false);
 
-  const page = useServerPagination((p) => fetchShiftsPage(filters, p, PAGE_SIZE), PAGE_SIZE, {
+  const page = useServerPagination((p) => fetchReadingDays(filters, p, PAGE_SIZE), PAGE_SIZE, {
     fetchSize: PAGE_SIZE,
     deps: Object.values(filters),
-    queryKey: ['shift-logs', ...Object.values(filters)],
-    refetchInterval: 60_000, // open shifts close while the page is open
+    queryKey: [...TERMINALS_KEY, 'reading-days', ...Object.values(filters)],
+    refetchInterval: 60_000, // days end while the page is open
     showPendingPage: true,
   });
 
@@ -55,12 +57,12 @@ export const useShiftLogs = () => {
     }
   };
 
-  const applyFilters = (next: ShiftFilters) => {
+  const applyFilters = (next: DayFilters) => {
     setOthers(next);
-    if (next.id === filters.id && next.branchId === filters.branchId && next.terminalId === filters.terminalId) return;
+    if (next.shiftId === filters.shiftId && next.branchId === filters.branchId && next.terminalId === filters.terminalId) return;
     setParams((old) => {
       const updated = new URLSearchParams(old);
-      for (const [key, id] of [['shift', next.id], ['branch', next.branchId], ['terminal', next.terminalId]]) {
+      for (const [key, id] of [['shift', next.shiftId], ['branch', next.branchId], ['terminal', next.terminalId]]) {
         if (id) updated.set(key, id);
         else updated.delete(key);
       }
@@ -73,8 +75,8 @@ export const useShiftLogs = () => {
     filters,
     isFiltered: Object.values(filters).some(Boolean),
     /** Another branch has other terminals and people, so those two filters start again. */
-    setFilter: (patch: Partial<ShiftFilters>) =>
-      applyFilters({ ...filters, id: '', ...(patch.branchId === undefined ? {} : { terminalId: '', employeeId: '' }), ...patch }),
+    setFilter: (patch: Partial<DayFilters>) =>
+      applyFilters({ ...filters, shiftId: '', ...(patch.branchId === undefined ? {} : { terminalId: '', employeeId: '' }), ...patch }),
     clearFilters: () => applyFilters(NO_FILTERS),
     showBranch: isTenantWide,
     branches,
@@ -88,6 +90,3 @@ export const useShiftLogs = () => {
     exportCsv,
   };
 };
-
-export const useCashMovements = (shiftId: string) =>
-  useQuery({ queryKey: ['shift-logs', 'movements', shiftId], queryFn: () => fetchCashMovements(shiftId), staleTime: 30_000 });

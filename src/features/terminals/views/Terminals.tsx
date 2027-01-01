@@ -1,18 +1,19 @@
 import PageLayout from '../../../shared/components/PageLayout';
 import { useUrlSection } from '../../../shared/hooks/useUrlSection';
-import ShiftLogs from '../../shifts/views/ShiftLogs';
+import ReadingsTab from './ReadingsTab';
 import TerminalList from './TerminalList';
 
-type Section = 'terminals' | 'shifts';
+type Section = 'terminals' | 'readings';
 
 const TABS: { section: Section; label: string }[] = [
   { section: 'terminals', label: 'Terminals' },
-  { section: 'shifts', label: 'Shift Logs' },
+  { section: 'readings', label: 'Readings' },
 ];
 
-/** The terminals and the shifts on them. A chosen branch stays chosen when the tab changes. */
+/** The terminals and their business days. A chosen branch stays chosen when the tab changes. */
 const Terminals: React.FC = () => {
-  const [active, setActive] = useUrlSection<Section>('section', 'terminals', (v) => (v === 'shifts' ? v : null));
+  const [active, setActive] = useUrlSection<Section>('section', 'terminals', // older links say shifts
+    (v) => (v === 'readings' || v === 'shifts' ? 'readings' : null));
   return (
     <PageLayout title="Terminals">
       <div className="mb-6 inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-white p-1">
@@ -30,7 +31,7 @@ const Terminals: React.FC = () => {
           </button>
         ))}
       </div>
-      {active === 'shifts' ? <ShiftLogs /> : <TerminalList />}
+      {active === 'readings' ? <ReadingsTab /> : <TerminalList />}
     </PageLayout>
   );
 };

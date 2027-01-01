@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SlipButton } from '../../../shared/components/SlipPreview';
 import { Difference, linkButton, OpeningRows, Row } from './readingParts';
+import CashMovements from './CashMovements';
 import ReceiptsOfDay from './ReceiptsOfDay';
 import StatusBadge from './StatusBadge';
 import { formatCutoff, formatManilaTime, formatMoney, lateText, openingIsOff, overShortLabel, sinceOpeningTitle } from '../models/readingFormat';
@@ -148,11 +149,15 @@ const ShiftFigures: React.FC<{ r: ShiftReading }> = ({ r }) => (
   </div>
 );
 
-const ShiftItem: React.FC<{ shift: DayShift; header: SlipHeader }> = ({ shift, header }) => {
-  const [open, setOpen] = useState(false);
+const ShiftItem: React.FC<{ shift: DayShift; header: SlipHeader; focused: boolean }> = ({ shift, header, focused }) => {
+  const [open, setOpen] = useState(focused);
+  const item = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focused) item.current?.scrollIntoView({ block: 'start' });
+  }, [focused]);
   const x = shift.xReading;
   return (
-    <li className="rounded-lg border border-line p-3">
+    <li ref={item} className={`rounded-lg border p-3 ${focused ? 'border-brand' : 'border-line'}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div>
           <div className="font-medium text-ink-primary">{shift.cashier ?? 'Unknown cashier'}</div>
@@ -162,7 +167,10 @@ const ShiftItem: React.FC<{ shift: DayShift; header: SlipHeader }> = ({ shift, h
         </div>
         <div className="text-right text-sm">
           {shift.status === 'open' ? (
-            <StatusBadge tone="warn">Still open</StatusBadge>
+            <>
+              <StatusBadge tone="warn">Still open</StatusBadge>
+              {openingIsOff(shift.openingCheck) && <div className="text-xs">Opening: <Difference variance={shift.openingCheck.variance} /></div>}
+            </>
           ) : x ? (
             <>
               <div className="font-medium tabular-nums text-ink-primary">{formatMoney(x.netSales)}</div>
@@ -180,41 +188,60 @@ const ShiftItem: React.FC<{ shift: DayShift; header: SlipHeader }> = ({ shift, h
         <p className="mt-1 text-xs text-ink-muted">
           {[
             x.countAttempts > 0 && `${x.countAttempts} ${x.countAttempts === 1 ? 'count' : 'counts'} did not match before closing`,
-            x.forceClosed ? `Force-closed by ${x.closedByName}` : x.closedByName && x.closedByName !== x.cashier && `Closed by ${x.closedByName}`,
+            x.forceClosed ? `Force-closed by ${x.closedByName}${shift.forceCloseReason ? ` (${shift.forceCloseReason})` : ''}` : x.closedByName && x.closedByName !== x.cashier && `Closed by ${x.closedByName}`,
           ]
             .filter(Boolean)
             .join('. ')}
         </p>
       )}
-      {x && (
-        <div className="mt-2 flex gap-4">
-          <button type="button" className={linkButton} aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? 'Hide X-reading' : 'Show X-reading'}
-          </button>
+      {!x && shift.forceCloseReason && <p className="mt-1 text-xs text-ink-muted">Force-closed ({shift.forceCloseReason})</p>}
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <button type="button" className={linkButton} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Hide' : 'Show'} {x ? 'X-reading' : 'details'}
+        </button>
+        {x && (
           <SlipButton className={linkButton} title={`X-reading ${header.terminal} ${x.businessDate}`} lines={() => xReadingSlip(x, header, true)}>
             Preview and print
           </SlipButton>
-        </div>
-      )}
+        )}
+      </div>
       {x && open && <ShiftFigures r={x} />}
+      {!x && open && (
+        <section className="mt-3 border-t border-line pt-3">
+          {openingIsOff(shift.openingCheck) ? (
+            <>
+              <Heading>Opening cash</Heading>
+              <OpeningRows check={shift.openingCheck} openingCash={shift.openingFloat ?? null} />
+            </>
+          ) : (
+            <dl><Row label="Opening cash" value={formatMoney(shift.openingFloat)} /></dl>
+          )}
+        </section>
+      )}
+      {open && (
+        <section className="mt-3">
+          <Heading>Cash in, cash out and deposits</Heading>
+          <CashMovements shiftId={shift.sessionId} />
+        </section>
+      )}
     </li>
   );
 };
 
 /** Every shift of a day, each with its X-reading. */
-export const ShiftList: React.FC<{ shifts: DayShift[]; header: SlipHeader }> = ({ shifts, header }) =>
+export const ShiftList: React.FC<{ shifts: DayShift[]; header: SlipHeader; focusShift?: string }> = ({ shifts, header, focusShift }) =>
   shifts.length === 0 ? (
     <p className="text-sm text-ink-muted">No shifts on this reading.</p>
   ) : (
     <ul className="space-y-2">
       {shifts.map((s) => (
-        <ShiftItem key={s.sessionId} shift={s} header={header} />
+        <ShiftItem key={s.sessionId} shift={s} header={header} focused={s.sessionId === focusShift} />
       ))}
     </ul>
   );
 
 /** A saved Z-reading in full. */
-export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader }> = ({ reading: r, header }) => (
+export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader; focusShift?: string }> = ({ reading: r, header, focusShift }) => (
   <div className="space-y-4">
     <HoursRows hours={r.hours} />
     <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -246,7 +273,7 @@ export const ZDetails: React.FC<{ reading: ZReading; header: SlipHeader }> = ({ 
     )}
     <div>
       <h3 className="mb-2 text-sm font-semibold text-ink-primary">Shifts</h3>
-      <ShiftList shifts={r.shifts} header={header} />
+      <ShiftList shifts={r.shifts} header={header} focusShift={focusShift} />
     </div>
     <ReceiptsOfDay reading={r} header={header} />
   </div>

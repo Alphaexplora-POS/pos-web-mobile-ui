@@ -14,8 +14,7 @@ import TerminalTable, { terminalHeaders } from './TerminalTable';
 import TerminalActions from './TerminalActions';
 import type { TerminalAction } from './TerminalActions';
 import type { BranchSeries, InvoiceDetails } from '../models/terminalTypes';
-import EndOfDayDialog from './EndOfDayDialog';
-import ReadingHistoryDialog from './ReadingHistoryDialog';
+import EndOfDayModal from './EndOfDayModal';
 import EndOfDaySettingsForm from './EndOfDaySettingsForm';
 import { formatBusinessDate, formatCutoff, formatMoney } from '../models/readingFormat';
 import { useEndOfDaySettings } from '../viewModels/useReadings';
@@ -23,7 +22,7 @@ import { useEndOfDaySettings } from '../viewModels/useReadings';
 type Dialog =
   | { kind: 'settings' }
   | { kind: 'invoiceDetails' }
-  | { kind: 'actions' | Exclude<TerminalAction, 'shifts'>; row: TerminalRow };
+  | { kind: 'actions' | Exclude<TerminalAction, 'readings'>; row: TerminalRow };
 
 const RowButton: React.FC<{ onClick: () => void; children: React.ReactNode }> = ({ onClick, children }) => (
   <button type="button" onClick={onClick} className="rounded-md border border-line px-3 py-1 text-sm text-ink-secondary transition-colors hover:bg-canvas">
@@ -84,7 +83,7 @@ const TerminalList: React.FC = () => {
   const birAccredited = vm.invoice?.birAccredited !== false;
   const detailsMissing = !details?.registeredName || !details.registeredAddress || (birAccredited && !details.tin);
   const slipHeader = (row: TerminalRow) => ({
-    business: vm.businessName, branch: row.branchName, terminal: row.terminal.name, min: row.terminal.min,
+    business: vm.dayActions.businessName, branch: row.branchName, terminal: row.terminal.name, min: row.terminal.min,
     ptuNumber: row.terminal.ptuNumber, ptuIssuedOn: row.terminal.ptuIssuedOn, birAccredited: row.status?.birAccredited !== false,
   });
 
@@ -193,7 +192,7 @@ const TerminalList: React.FC = () => {
           <TerminalActions
             row={latest(dialog.row)}
             birAccredited={latest(dialog.row).status?.birAccredited !== false}
-            onPick={(kind) => (kind === 'shifts' ? vm.openShifts(dialog.row.terminal.id) : setDialog({ kind, row: latest(dialog.row) }))}
+            onPick={(kind) => (kind === 'readings' ? vm.openReadings(dialog.row.terminal.id) : setDialog({ kind, row: latest(dialog.row) }))}
           />
         </Modal>
       )}
@@ -211,9 +210,9 @@ const TerminalList: React.FC = () => {
         <Modal title="Force-close shift" onClose={close} size="sm">
           <ForceCloseDialog
             status={dialog.row.status}
-            reasons={vm.shiftReasons}
+            reasons={vm.dayActions.shiftReasons}
             onClose={close}
-            onConfirm={(reasonId) => vm.forceClose(dialog.row.status!.sessionId as string, reasonId)}
+            onConfirm={(reasonId) => vm.dayActions.forceClose(dialog.row.status!.sessionId as string, reasonId)}
           />
         </Modal>
       )}
@@ -223,26 +222,7 @@ const TerminalList: React.FC = () => {
         </Modal>
       )}
       {dialog?.kind === 'day' && (
-        <Modal title={`End of day: ${dialog.row.terminal.name}`} onClose={close} size="lg">
-          <EndOfDayDialog
-            terminalId={dialog.row.terminal.id}
-            header={slipHeader(dialog.row)}
-            printedBy={vm.userName}
-            onRunZ={(count) => vm.runZ(dialog.row.terminal.id, count)}
-            onReopen={() => vm.reopenDay(dialog.row.terminal.id)}
-            onForceClose={({ sessionId, cashier }) => {
-              // from the dialog, which may know of a newer shift than the list does
-              const { row } = dialog;
-              if (row.status) setDialog({ kind: 'force', row: { ...row, status: { ...row.status, sessionId, cashier } } });
-            }}
-            onClose={close}
-          />
-        </Modal>
-      )}
-      {dialog?.kind === 'history' && (
-        <Modal title={`Readings: ${dialog.row.terminal.name}`} onClose={close} size="xl">
-          <ReadingHistoryDialog terminalId={dialog.row.terminal.id} header={slipHeader(dialog.row)} />
-        </Modal>
+        <EndOfDayModal terminalId={dialog.row.terminal.id} header={slipHeader(dialog.row)} actions={vm.dayActions} onClose={close} />
       )}
     </>
   );

@@ -43,8 +43,7 @@ src/
    ├─ inventory/      # global inventory + audit
    ├─ transactions/   # transaction history + refunds
    ├─ analytics/      # dashboards + top products
-   ├─ terminals/      # terminals (view only), their changes, end of day (Z), X/Z history
-   ├─ shifts/         # shift logs of every cashier, with CSV
+   ├─ terminals/      # terminals (view only), their changes, end of day (Z), readings by business day, CSV of the shifts
    ├─ superadmin/     # approvals, businesses, and the terminals of a business
    └─ configuration/  # payment methods + reason codes
 ```

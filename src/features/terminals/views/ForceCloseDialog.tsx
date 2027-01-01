@@ -5,7 +5,7 @@ import Select from '../../../shared/components/Select';
 import type { ShiftReason, TerminalStatus } from '../models/terminalTypes';
 
 interface ForceCloseDialogProps {
-  status: TerminalStatus;
+  status: Pick<TerminalStatus, 'name' | 'cashier'>;
   reasons: ShiftReason[];
   onConfirm: (reasonCodeId: string) => Promise<boolean>;
   onClose: () => void;

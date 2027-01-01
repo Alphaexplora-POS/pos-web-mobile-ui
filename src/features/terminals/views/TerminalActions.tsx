@@ -1,8 +1,8 @@
 import type { TerminalRow } from '../viewModels/useTerminalsViewModel';
 import { formatBusinessDate, formatManilaTime } from '../models/readingFormat';
 
-/** What can be done with one terminal. Each opens its own dialog, except the shifts, which have their own tab. */
-export type TerminalAction = 'day' | 'shifts' | 'history' | 'changes' | 'force';
+/** What can be done with one terminal. Each opens its own dialog, except the readings, which have their own tab. */
+export type TerminalAction = 'day' | 'readings' | 'changes' | 'force';
 
 interface TerminalActionsProps {
   row: TerminalRow;
@@ -31,8 +31,7 @@ const TerminalActions: React.FC<TerminalActionsProps> = ({ row: { terminal: t, s
       action: 'day', label: 'End of day', hint: 'See the totals and run the Z-reading',
       tone: s?.day.state === 'awaiting_z' ? 'primary' : undefined,
     },
-    { action: 'shifts', label: 'Shifts', hint: 'Who used this terminal, and if the cash was right' },
-    { action: 'history', label: 'Readings', hint: `See and reprint past readings (${t.zCounter} so far)` },
+    { action: 'readings', label: 'Readings', hint: `Each day with its shifts, to check or reprint (${t.zCounter} Z-readings so far)` },
     { action: 'changes', label: 'Changes', hint: 'What changed on this terminal, who did it and why' },
     shiftOpen && { action: 'force', label: 'Force-close shift', hint: `Close the shift of ${s?.cashier ?? 'the cashier'}`, tone: 'danger' },
   ];

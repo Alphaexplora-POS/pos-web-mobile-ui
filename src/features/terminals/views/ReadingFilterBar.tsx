@@ -1,19 +1,19 @@
 import LoadingButton from '../../../shared/components/LoadingButton';
 import Select from '../../../shared/components/Select';
-import type { ShiftFilters } from '../models/shiftTypes';
-import type { useShiftLogs } from '../viewModels/useShiftLogs';
+import type { DayFilters } from '../models/shiftTypes';
+import type { useReadingDays } from '../viewModels/useReadingDays';
 
 const dateInput = 'rounded-md border border-line bg-white px-3 py-1.5 text-sm text-ink-secondary focus:outline-none focus:border-brand';
 
-const STATUS_OPTIONS: { value: ShiftFilters['status']; label: string }[] = [
-  { value: '', label: 'Open and closed' },
-  { value: 'open', label: 'Open now' },
-  { value: 'closed', label: 'Closed' },
+const STATUS_OPTIONS: { value: DayFilters['status']; label: string }[] = [
+  { value: '', label: 'All days' },
+  { value: 'open', label: 'No Z-reading yet' },
+  { value: 'done', label: 'With Z-reading' },
 ];
 
 const named = (all: string, items: { id: string; name: string }[]) => [{ value: '', label: all }, ...items.map((i) => ({ value: i.id, label: i.name }))];
 
-const ShiftFilterBar: React.FC<{ vm: ReturnType<typeof useShiftLogs> }> = ({ vm }) => {
+const ReadingFilterBar: React.FC<{ vm: ReturnType<typeof useReadingDays> }> = ({ vm }) => {
   const { filters: f, setFilter } = vm;
   return (
     <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white p-4 text-sm text-ink-secondary">
@@ -45,4 +45,4 @@ const ShiftFilterBar: React.FC<{ vm: ReturnType<typeof useShiftLogs> }> = ({ vm 
   );
 };
 
-export default ShiftFilterBar;
+export default ReadingFilterBar;
